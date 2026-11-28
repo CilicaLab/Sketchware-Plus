@@ -310,10 +310,11 @@ public class SkAssistantFragment extends Fragment {
             int drawableRes = AssistantPatternManager.getPatternDrawableRes(selectedPattern);
             if (drawableRes != 0) {
                 patternBg.setVisibility(View.VISIBLE);
-                patternBg.setPattern(patternBg.convertVectorToBitmap(getContext(), drawableRes, 30, 30));
+                int patternSize = AssistantPatternManager.getPatternTileSize(getContext());
+                patternBg.setPattern(patternBg.convertVectorToBitmap(getContext(), drawableRes, patternSize, patternSize));
                 int dotColor = MaterialColors.getColor(view, R.attr.colorOnSurface, 0xFF000000);
                 patternBg.setColor(dotColor);
-                patternBg.setOpacity(40);
+                patternBg.setOpacity(55);
             } else {
                 patternBg.setVisibility(View.GONE);
             }
@@ -2284,10 +2285,11 @@ public class SkAssistantFragment extends Fragment {
                     int drawableRes = AssistantPatternManager.getPatternDrawableRes(selectedPattern);
                     if (drawableRes != 0) {
                         patternBg.setVisibility(View.VISIBLE);
-                        patternBg.setPattern(patternBg.convertVectorToBitmap(v.getContext(), drawableRes, 30, 30));
+                        int patternSize = AssistantPatternManager.getPatternTileSize(v.getContext());
+                        patternBg.setPattern(patternBg.convertVectorToBitmap(v.getContext(), drawableRes, patternSize, patternSize));
                         int dotColor = MaterialColors.getColor(popupView, R.attr.colorOnSurface, 0xFF000000);
                         patternBg.setColor(dotColor);
-                        patternBg.setOpacity(40);
+                        patternBg.setOpacity(55);
                     } else {
                         patternBg.setVisibility(View.GONE);
                     }

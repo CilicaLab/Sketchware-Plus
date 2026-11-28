@@ -13,8 +13,8 @@ public class BlurViewHelper {
         blurView.setTag(rv);
 
         View targetView = findTargetView(rv);
-        blurView.setRadius(6);
-        blurView.setScale(0.2f);
+        blurView.setRadius(3);
+        blurView.setScale(0.3f);
         blurView.setCornerRadius(20);
 
         if (targetView != null) {

@@ -37,4 +37,10 @@ public class AssistantPatternManager {
         if (index < 0 || index >= PATTERN_DRAWABLES.length) return R.drawable.ic_dot_pattern;
         return PATTERN_DRAWABLES[index];
     }
+
+    public static int getPatternTileSize(Context context) {
+        if (context == null) return 108;
+        float density = context.getResources().getDisplayMetrics().density;
+        return Math.max(20, Math.round(20 * density));
+    }
 }
