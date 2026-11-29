@@ -90,6 +90,59 @@ public class FloatingBuildProgressManager {
         return isAppInBackground;
     }
 
+    public void resetProgress() {
+        this.maxStepSeen = 0;
+        this.lastStep = 0;
+        this.lastMessage = "Starting build...";
+        this.isErrorState = false;
+
+        mainHandler.post(() -> {
+            if (overlayView == null) return;
+
+            try {
+                ContextThemeWrapper themedContext = new ContextThemeWrapper(appContext, R.style.Theme_SketchwarePro);
+                int primaryColor = MaterialColors.getColor(themedContext, R.attr.colorPrimary, Color.BLUE);
+                int onSurfaceColor = MaterialColors.getColor(themedContext, R.attr.colorOnSurface, Color.BLACK);
+                int onSurfaceVariant = MaterialColors.getColor(themedContext, R.attr.colorOnSurfaceVariant, Color.GRAY);
+
+                if (tvPercent != null) {
+                    tvPercent.setText("0%");
+                    tvPercent.setTextColor(onSurfaceColor);
+                    tvPercent.setTextSize(12);
+                }
+
+                if (tvStatus != null) {
+                    tvStatus.setText("Starting build...");
+                    tvStatus.setTextColor(onSurfaceVariant);
+                }
+
+                TextView tvTitle = overlayView.findViewById(R.id.tv_floating_title);
+                if (tvTitle != null) {
+                    tvTitle.setText("Building project...");
+                    tvTitle.setTextColor(primaryColor);
+                }
+
+                MaterialButton btnOpenApp = overlayView.findViewById(R.id.btn_floating_open);
+                if (btnOpenApp != null) {
+                    btnOpenApp.setText("Open App");
+                    btnOpenApp.setTextColor(primaryColor);
+                }
+
+                if (circularProgress != null) {
+                    circularProgress.setIndicatorColor(primaryColor);
+                    circularProgress.setIndeterminate(true);
+                }
+
+                if (floatingCard != null) {
+                    floatingCard.setStrokeColor(primaryColor);
+                    floatingCard.setStrokeWidth((int) (appContext.getResources().getDisplayMetrics().density * 2.0f));
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to reset floating progress UI", e);
+            }
+        });
+    }
+
     public synchronized void showOverlay() {
         if (isShowing) return;
         if (!isAppInBackground) return;
@@ -195,7 +248,7 @@ public class FloatingBuildProgressManager {
             int percent = Math.min(100, Math.max(0, (step * 100) / totalSteps));
 
             if (circularProgress != null) {
-                boolean isIndeterminate = (step == -1);
+                boolean isIndeterminate = (step <= 0);
                 circularProgress.setIndeterminate(isIndeterminate);
                 if (!isIndeterminate) {
                     circularProgress.setProgress(percent, true);

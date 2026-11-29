@@ -778,6 +778,9 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 }
                 if (position == 0) {
                     findViewById(R.id.bottom_bar).setVisibility(View.VISIBLE);
+                    if (progressContainer != null && isBuildingActive()) {
+                        progressContainer.setVisibility(View.VISIBLE);
+                    }
                     bottomMenu.findItem(7).setVisible(true);
                     if (viewTabAdapter != null) {
                         viewTabAdapter.showHidePropertyView(true);
@@ -785,6 +788,9 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                     }
                 } else if (position == 1) {
                     findViewById(R.id.bottom_bar).setVisibility(View.VISIBLE);
+                    if (progressContainer != null && isBuildingActive()) {
+                        progressContainer.setVisibility(View.VISIBLE);
+                    }
                     bottomMenu.findItem(7).setVisible(false);
                     if (viewTabAdapter != null) {
                         xmlLayoutOrientation.setImageResource(R.drawable.ic_mtrl_code);
@@ -792,6 +798,9 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                     }
                 } else if (position == 2) {
                     findViewById(R.id.bottom_bar).setVisibility(View.VISIBLE);
+                    if (progressContainer != null && isBuildingActive()) {
+                        progressContainer.setVisibility(View.VISIBLE);
+                    }
                     bottomMenu.findItem(7).setVisible(false);
                     if (viewTabAdapter != null) {
                         xmlLayoutOrientation.setImageResource(R.drawable.ic_mtrl_code);
@@ -799,7 +808,9 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                     }
                 } else {
                     findViewById(R.id.bottom_bar).setVisibility(View.GONE);
-                    findViewById(R.id.progress_container).setVisibility(View.GONE);
+                    if (progressContainer != null) {
+                        progressContainer.setVisibility(View.GONE);
+                    }
                     bottomMenu.findItem(7).setVisible(false);
                     if (viewTabAdapter != null) {
                         xmlLayoutOrientation.setImageResource(R.drawable.ic_mtrl_code);
@@ -820,6 +831,13 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         } else {
             registerReceiver(buildCancelReceiver, filter);
         }
+    }
+
+    public boolean isBuildingActive() {
+        if (buildService != null && buildService.isBuilding()) {
+            return true;
+        }
+        return currentBuildTask != null && !currentBuildTask.isBuildFinished;
     }
 
     private boolean isDebugApkExists() {

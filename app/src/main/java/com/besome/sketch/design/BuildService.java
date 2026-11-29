@@ -142,6 +142,8 @@ public class BuildService extends Service implements BuildProgressReceiver {
         canceled = false;
         isStopping = false;
         
+        FloatingBuildProgressManager.getInstance(this).resetProgress();
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, createNotification("Starting build...", 0, 20), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         } else {
