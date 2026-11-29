@@ -1,9 +1,11 @@
 package sketchware.plus.utility;
 
+import android.animation.ObjectAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.Handler;
 import android.os.Looper;
@@ -19,6 +21,7 @@ import android.widget.TextView;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 
 import com.besome.sketch.design.DesignActivity;
@@ -47,10 +50,13 @@ public class FloatingBuildProgressManager {
 
     private volatile boolean isShowing = false;
     private volatile boolean isAppInBackground = false;
+    private volatile boolean isErrorState = false;
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private String lastMessage = "Starting build...";
     private int lastStep = 0;
+    private int maxStepSeen = 0;
 
     private FloatingBuildProgressManager(Context context) {
         this.appContext = context.getApplicationContext();
@@ -132,8 +138,11 @@ public class FloatingBuildProgressManager {
                 windowManager.addView(overlayView, layoutParams);
                 Log.d(TAG, "Floating progress overlay shown successfully");
 
-                // Apply latest values
-                applyCurrentProgressValues(lastMessage, lastStep);
+                if (isErrorState) {
+                    applyErrorStateValues();
+                } else {
+                    applyCurrentProgressValues(lastMessage, lastStep);
+                }
             } catch (Exception e) {
                 Log.e(TAG, "Failed to show floating progress overlay", e);
                 isShowing = false;
@@ -142,9 +151,9 @@ public class FloatingBuildProgressManager {
         });
     }
 
-    private int maxStepSeen = 0;
-
     public void updateProgress(String message, int step) {
+        if (isErrorState) return;
+
         if (step > maxStepSeen) {
             maxStepSeen = step;
         }
@@ -163,8 +172,23 @@ public class FloatingBuildProgressManager {
         }
     }
 
+    public void showBuildError(String errorMessage) {
+        this.isErrorState = true;
+        this.lastMessage = (errorMessage != null && !errorMessage.isEmpty()) ? errorMessage : "Build failed. Tap to view error details.";
+
+        if (!isShowing) {
+            if (isFeatureEnabled(appContext) && hasOverlayPermission(appContext) && isAppInBackground) {
+                showOverlay();
+            }
+        }
+
+        if (isShowing || overlayView != null) {
+            mainHandler.post(this::applyErrorStateValues);
+        }
+    }
+
     private void applyCurrentProgressValues(String message, int step) {
-        if (overlayView == null) return;
+        if (overlayView == null || isErrorState) return;
 
         try {
             int totalSteps = 20;
@@ -190,10 +214,73 @@ public class FloatingBuildProgressManager {
         }
     }
 
+    private void applyErrorStateValues() {
+        if (overlayView == null) return;
+
+        try {
+            ContextThemeWrapper themedContext = new ContextThemeWrapper(appContext, R.style.Theme_SketchwarePro);
+            int errorColor = MaterialColors.getColor(themedContext, R.attr.colorError, Color.RED);
+
+            // 1. Text updates
+            if (tvPercent != null) {
+                tvPercent.setText("!");
+                tvPercent.setTextColor(errorColor);
+                tvPercent.setTextSize(22);
+            }
+
+            if (tvStatus != null) {
+                tvStatus.setText(lastMessage);
+            }
+
+            TextView tvTitle = overlayView.findViewById(R.id.tv_floating_title);
+            if (tvTitle != null) {
+                tvTitle.setText("Build Failed");
+                tvTitle.setTextColor(errorColor);
+            }
+
+            MaterialButton btnOpenApp = overlayView.findViewById(R.id.btn_floating_open);
+            if (btnOpenApp != null) {
+                btnOpenApp.setText("View Error");
+                btnOpenApp.setTextColor(errorColor);
+            }
+
+            // 2. Circular progress turns red
+            if (circularProgress != null) {
+                circularProgress.setIndeterminate(false);
+                circularProgress.setIndicatorColor(errorColor);
+                circularProgress.setProgress(100, true);
+            }
+
+            // 3. Card stroke turns red
+            if (floatingCard != null) {
+                floatingCard.setStrokeColor(errorColor);
+                floatingCard.setStrokeWidth((int) (appContext.getResources().getDisplayMetrics().density * 2.5f));
+
+                // 4. Smooth shake / error attention animation
+                ObjectAnimator shakeAnimator = ObjectAnimator.ofFloat(floatingCard, "translationX", 0f, 16f, -16f, 12f, -12f, 6f, -6f, 0f);
+                shakeAnimator.setDuration(550);
+                shakeAnimator.start();
+            }
+
+            // Expand details card so error message is immediately visible
+            if (detailsCard != null && detailsCard.getVisibility() != View.VISIBLE) {
+                detailsCard.setVisibility(View.VISIBLE);
+                if (windowManager != null && layoutParams != null) {
+                    windowManager.updateViewLayout(overlayView, layoutParams);
+                }
+            }
+
+            Log.d(TAG, "Floating build error state applied");
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to apply build error state", e);
+        }
+    }
+
     public synchronized void dismissOverlay() {
         if (!isShowing && overlayView == null) return;
 
         isShowing = false;
+        isErrorState = false;
         maxStepSeen = 0;
 
         mainHandler.post(() -> {
@@ -213,6 +300,7 @@ public class FloatingBuildProgressManager {
                 floatingCard = null;
                 windowManager = null;
                 isShowing = false;
+                isErrorState = false;
             }
         });
     }
@@ -293,6 +381,7 @@ public class FloatingBuildProgressManager {
             Intent intent = new Intent(appContext, DesignActivity.class);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             appContext.startActivity(intent);
+            dismissOverlay();
         } catch (Exception e) {
             Log.e(TAG, "Failed to bring app to foreground", e);
         }

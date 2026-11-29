@@ -156,6 +156,7 @@ public class BuildService extends Service implements BuildProgressReceiver {
         BuildStatsManager.clear();
         BuildStatsManager.setResult("Running");
 
+        boolean hasError = false;
         try {
             onProgress("Deleting temporary files...", 1);
             FileUtil.deleteFile(q.projectMyscPath);
@@ -284,17 +285,24 @@ public class BuildService extends Service implements BuildProgressReceiver {
             if (resultListener != null) resultListener.onBuildSuccess();
 
         } catch (MissingFileException e) {
+            hasError = true;
             BuildStatsManager.updateMemoryStats();
             BuildStatsManager.setResult("Failed (Missing File)");
+            FloatingBuildProgressManager.getInstance(this).showBuildError("Missing file: " + e.getMissingFile().getName());
             if (resultListener != null) resultListener.onMissingFile(e);
         } catch (zy zy) {
+            hasError = true;
             BuildStatsManager.updateMemoryStats();
             BuildStatsManager.setResult("Failed (Compiler)");
+            String errMsg = zy.getMessage();
+            FloatingBuildProgressManager.getInstance(this).showBuildError(errMsg != null && !errMsg.isEmpty() ? errMsg : "Compilation failed. Tap to view error.");
             if (resultListener != null) resultListener.onBuildError(zy.getMessage());
         } catch (Throwable tr) {
+            hasError = true;
             BuildStatsManager.updateMemoryStats();
             BuildStatsManager.setResult("Failed (Internal Error)");
             LogUtil.e("BuildService", "Failed to build project", tr);
+            FloatingBuildProgressManager.getInstance(this).showBuildError("Internal build error: " + tr.getMessage());
             if (resultListener != null) resultListener.onBuildError(Log.getStackTraceString(tr));
         } finally {
             isBuilding = false;
@@ -303,9 +311,10 @@ public class BuildService extends Service implements BuildProgressReceiver {
             
             if (canceled && resultListener != null) {
                 resultListener.onBuildCanceled();
+                FloatingBuildProgressManager.getInstance(this).dismissOverlay();
+            } else if (!hasError) {
+                FloatingBuildProgressManager.getInstance(this).dismissOverlay();
             }
-            
-            FloatingBuildProgressManager.getInstance(this).dismissOverlay();
 
             stopForeground(true);
             stopSelf();
