@@ -78,6 +78,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.tabs.TabLayout;
+import sketchware.plus.utility.FloatingBuildProgressManager;
 import com.google.firebase.crashlytics.FirebaseCrashlytics;
 import com.topjohnwu.superuser.Shell;
 
@@ -840,7 +841,25 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
     }
 
     @Override
+    public void onStart() {
+        super.onStart();
+        FloatingBuildProgressManager.getInstance(this).setAppInBackground(false);
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        FloatingBuildProgressManager.getInstance(this).setAppInBackground(true);
+        if (buildService != null && buildService.isBuilding()) {
+            if (FloatingBuildProgressManager.isFeatureEnabled(this) && FloatingBuildProgressManager.hasOverlayPermission(this)) {
+                FloatingBuildProgressManager.getInstance(this).showOverlay();
+            }
+        }
+    }
+
+    @Override
     public void onDestroy() {
+        FloatingBuildProgressManager.getInstance(this).dismissOverlay();
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
         unregisterReceiver(buildCancelReceiver);
@@ -1393,7 +1412,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         root.addView(heading);
 
         MaterialCardView logCard = new MaterialCardView(this);
-        logCard.setCardBackgroundColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.BLACK));
+        logCard.setCardBackgroundColor(MaterialColors.getColor(this, R.attr.colorSurfaceContainerHigh, Color.BLACK));
         logCard.setStrokeWidth(0);
         logCard.setRadius(SketchwareUtil.getDip(12));
         
@@ -1404,7 +1423,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         TextView tv = new TextView(this);
         tv.setTypeface(Typeface.MONOSPACE);
         tv.setTextSize(11);
-        tv.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.WHITE));
+        tv.setTextColor(MaterialColors.getColor(this, R.attr.colorOnSurfaceVariant, Color.WHITE));
         int padding = (int) SketchwareUtil.getDip(14);
         tv.setPadding(padding, padding, padding, padding);
         
@@ -1521,6 +1540,8 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             }
         }
 
+        private int maxStepSeen = 0;
+
         @Override
         public void onProgress(String progress, int step) {
             DesignActivity activity = getActivity();
@@ -1528,12 +1549,16 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
 
             activity.runOnUiThread(() -> {
                 if (isCanceled) return;
+                if (step > maxStepSeen) {
+                    maxStepSeen = step;
+                }
                 progressBar.setIndeterminate(step == -1);
                 progressText.setText(progress);
                 int totalSteps = 20;
-                int progressInt = (step * 100) / totalSteps;
+                int displayStep = (step == -1) ? maxStepSeen : Math.max(step, maxStepSeen);
+                int progressInt = (displayStep * 100) / totalSteps;
                 progressBar.setProgress(progressInt, true);
-                Log.d("DesignActivity$BuildTask", step + " / " + totalSteps);
+                Log.d("DesignActivity$BuildTask", displayStep + " / " + totalSteps);
             });
         }
 

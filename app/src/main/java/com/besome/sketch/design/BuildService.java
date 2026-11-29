@@ -43,6 +43,7 @@ import sketchware.plus.security.SecurityGuardHandler;
 import sketchware.plus.utility.AppIconManager;
 import sketchware.plus.utility.BuildStatsManager;
 import sketchware.plus.utility.FileUtil;
+import sketchware.plus.utility.FloatingBuildProgressManager;
 import mod.jbk.util.LogUtil;
 
 public class BuildService extends Service implements BuildProgressReceiver {
@@ -204,7 +205,7 @@ public class BuildService extends Service implements BuildProgressReceiver {
             builder.maybeExtractAapt2();
             if (canceled || Thread.interrupted()) return;
             
-            onProgress("Extracting built-in libraries...", 2);
+            onProgress("Extracting built-in libraries...", 3);
             start = System.currentTimeMillis();
             BuiltInLibraries.extractCompileAssets(this);
             BuildStatsManager.recordStat("Lib Extraction", System.currentTimeMillis() - start);
@@ -215,7 +216,7 @@ public class BuildService extends Service implements BuildProgressReceiver {
 
             if (canceled || Thread.interrupted()) return;
 
-            onProgress("Generating view binding...", 4);
+            onProgress("Generating view binding...", 6);
             start = System.currentTimeMillis();
             if (canceled || Thread.interrupted()) return;
             builder.generateViewBinding();
@@ -229,14 +230,14 @@ public class BuildService extends Service implements BuildProgressReceiver {
 
             if (canceled || Thread.interrupted()) return;
 
-            onProgress("Java is compiling...", 10);
+            onProgress("Java is compiling...", 8);
             start = System.currentTimeMillis();
             if (canceled || Thread.interrupted()) return;
             builder.compileJavaCode();
             BuildStatsManager.recordStat("Java Compilation", System.currentTimeMillis() - start);
 
             if (canceled || Thread.interrupted()) return;
-            new SecurityGuardHandler(sc_id).reportProgress(this, 12);
+            new SecurityGuardHandler(sc_id).reportProgress(this, 11);
 
             start = System.currentTimeMillis();
             new StringfogHandler(sc_id).start(this, builder);
@@ -250,7 +251,7 @@ public class BuildService extends Service implements BuildProgressReceiver {
 
             if (canceled || Thread.interrupted()) return;
 
-            onProgress(builder.getDxRunningText(), 16);
+            onProgress(builder.getDxRunningText(), 15);
             start = System.currentTimeMillis();
             builder.createDexFilesFromClasses();
             BuildStatsManager.recordStat("Dexing", System.currentTimeMillis() - start);
@@ -304,6 +305,8 @@ public class BuildService extends Service implements BuildProgressReceiver {
                 resultListener.onBuildCanceled();
             }
             
+            FloatingBuildProgressManager.getInstance(this).dismissOverlay();
+
             stopForeground(true);
             stopSelf();
         }
@@ -317,6 +320,10 @@ public class BuildService extends Service implements BuildProgressReceiver {
         
         if (activityReceiver != null) {
             activityReceiver.onProgress(progress, step);
+        }
+
+        if (FloatingBuildProgressManager.isFeatureEnabled(this)) {
+            FloatingBuildProgressManager.getInstance(this).updateProgress(progress, step);
         }
     }
 

@@ -1,12 +1,17 @@
 package mod.hilal.saif.activities.tools;
 
+import android.content.Context;
 import android.content.DialogInterface;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -22,6 +27,7 @@ import mod.hey.studios.util.Helper;
 import sketchware.plus.R;
 import sketchware.plus.databinding.DialogCreateNewFileLayoutBinding;
 import sketchware.plus.databinding.FragmentConfigBinding;
+import sketchware.plus.utility.FloatingBuildProgressManager;
 import sketchware.plus.utility.HapticManager;
 
 public class ConfigFragment extends qA {
@@ -48,6 +54,21 @@ public class ConfigFragment extends qA {
         applySegmentedStyle();
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (binding != null && isAdded()) {
+            boolean enabled = FloatingBuildProgressManager.isFeatureEnabled(requireContext());
+            if (enabled && !FloatingBuildProgressManager.hasOverlayPermission(requireContext())) {
+                binding.switchFloatingBuildProgress.setChecked(false);
+                requireContext().getSharedPreferences("P12", Context.MODE_PRIVATE)
+                        .edit().putBoolean(FloatingBuildProgressManager.PREF_KEY_FLOATING_PROGRESS, false).apply();
+            } else {
+                binding.switchFloatingBuildProgress.setChecked(enabled);
+            }
+        }
+    }
+
     private void initializeSettings() {
         // Switches
         binding.switchBuiltInBlocks.setChecked(ConfigActivity.isSettingEnabled(ConfigActivity.SETTING_SHOW_BUILT_IN_BLOCKS));
@@ -58,6 +79,7 @@ public class ConfigFragment extends qA {
         binding.switchRootAutoInstall.setChecked(ConfigActivity.isSettingEnabled(ConfigActivity.SETTING_ROOT_AUTO_INSTALL_PROJECTS));
         binding.switchRootAutoOpen.setChecked(ConfigActivity.isSettingEnabled(ConfigActivity.SETTING_ROOT_AUTO_OPEN_AFTER_INSTALLING));
         binding.switchUseNewVersionControl.setChecked(ConfigActivity.isSettingEnabled(ConfigActivity.SETTING_USE_NEW_VERSION_CONTROL));
+        binding.switchFloatingBuildProgress.setChecked(FloatingBuildProgressManager.isFeatureEnabled(requireContext()));
 
         // Summaries
         updateBackupDirSummary();
@@ -122,6 +144,39 @@ public class ConfigFragment extends qA {
         binding.switchUseNewVersionControl.setOnCheckedChangeListener((buttonView, isChecked) -> {
             HapticManager.vibrateSwitch(buttonView, isChecked);
             ConfigActivity.setSetting(ConfigActivity.SETTING_USE_NEW_VERSION_CONTROL, isChecked);
+        });
+
+        // Background floating build progress
+        binding.cardFloatingBuildProgress.setOnClickListener(v -> binding.switchFloatingBuildProgress.setChecked(!binding.switchFloatingBuildProgress.isChecked()));
+        binding.switchFloatingBuildProgress.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            HapticManager.vibrateSwitch(buttonView, isChecked);
+            if (isChecked && !FloatingBuildProgressManager.hasOverlayPermission(requireContext())) {
+                new MaterialAlertDialogBuilder(requireContext())
+                        .setTitle(R.string.overlay_permission_title)
+                        .setMessage(R.string.overlay_permission_message)
+                        .setPositiveButton(R.string.overlay_permission_grant, (dialog, which) -> {
+                            try {
+                                Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                        Uri.parse("package:" + requireContext().getPackageName()));
+                                startActivity(intent);
+                            } catch (Exception e) {
+                                Toast.makeText(requireContext(), "Unable to open overlay permission settings", Toast.LENGTH_SHORT).show();
+                            }
+                        })
+                        .setNegativeButton(android.R.string.cancel, (dialog, which) -> {
+                            binding.switchFloatingBuildProgress.setChecked(false);
+                            requireContext().getSharedPreferences("P12", Context.MODE_PRIVATE)
+                                    .edit().putBoolean(FloatingBuildProgressManager.PREF_KEY_FLOATING_PROGRESS, false).apply();
+                        })
+                        .setOnCancelListener(dialog -> {
+                            binding.switchFloatingBuildProgress.setChecked(false);
+                            requireContext().getSharedPreferences("P12", Context.MODE_PRIVATE)
+                                    .edit().putBoolean(FloatingBuildProgressManager.PREF_KEY_FLOATING_PROGRESS, false).apply();
+                        })
+                        .show();
+            }
+            requireContext().getSharedPreferences("P12", Context.MODE_PRIVATE)
+                    .edit().putBoolean(FloatingBuildProgressManager.PREF_KEY_FLOATING_PROGRESS, isChecked).apply();
         });
 
         // Backup directory card
@@ -225,11 +280,12 @@ public class ConfigFragment extends qA {
                 binding.cardUseAsdHighlighter
         );
 
-        // Section 2: Advanced Settings
+        // Section 2: Advanced Settings (Building & Installation)
         sketchware.plus.utility.SegmentedListHelper.applySegmentedGroup(requireContext(),
                 binding.cardRootAutoInstall,
                 binding.cardRootAutoOpen,
-                binding.cardUseNewVersionControl
+                binding.cardUseNewVersionControl,
+                binding.cardFloatingBuildProgress
         );
 
         // Section 3: Backup Settings

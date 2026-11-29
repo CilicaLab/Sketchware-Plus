@@ -1,0 +1,300 @@
+package sketchware.plus.utility;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.PixelFormat;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.util.Log;
+import android.view.ContextThemeWrapper;
+import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.TextView;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.progressindicator.CircularProgressIndicator;
+
+import com.besome.sketch.design.DesignActivity;
+
+import sketchware.plus.R;
+
+public class FloatingBuildProgressManager {
+
+    private static final String TAG = "FloatingBuildProgress";
+    public static final String PREF_KEY_FLOATING_PROGRESS = "P12_FLOATING_BUILD_PROGRESS";
+    private static final String PREFS_NAME = "P12";
+
+    @SuppressLint("StaticFieldLeak")
+    private static FloatingBuildProgressManager instance;
+
+    private final Context appContext;
+    private WindowManager windowManager;
+    private View overlayView;
+    private WindowManager.LayoutParams layoutParams;
+
+    private CircularProgressIndicator circularProgress;
+    private TextView tvPercent;
+    private TextView tvStatus;
+    private MaterialCardView detailsCard;
+    private MaterialCardView floatingCard;
+
+    private volatile boolean isShowing = false;
+    private volatile boolean isAppInBackground = false;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private String lastMessage = "Starting build...";
+    private int lastStep = 0;
+
+    private FloatingBuildProgressManager(Context context) {
+        this.appContext = context.getApplicationContext();
+    }
+
+    public static synchronized FloatingBuildProgressManager getInstance(Context context) {
+        if (instance == null) {
+            instance = new FloatingBuildProgressManager(context);
+        }
+        return instance;
+    }
+
+    public static boolean isFeatureEnabled(Context context) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        return prefs.getBoolean(PREF_KEY_FLOATING_PROGRESS, false);
+    }
+
+    public static boolean hasOverlayPermission(Context context) {
+        return Settings.canDrawOverlays(context);
+    }
+
+    public void setAppInBackground(boolean inBackground) {
+        this.isAppInBackground = inBackground;
+        Log.d(TAG, "setAppInBackground: " + inBackground);
+        if (!inBackground) {
+            dismissOverlay();
+        }
+    }
+
+    public boolean isAppInBackground() {
+        return isAppInBackground;
+    }
+
+    public synchronized void showOverlay() {
+        if (isShowing) return;
+        if (!isAppInBackground) return;
+        if (!isFeatureEnabled(appContext) || !hasOverlayPermission(appContext)) return;
+
+        isShowing = true;
+
+        mainHandler.post(() -> {
+            try {
+                if (overlayView != null) return;
+
+                windowManager = (WindowManager) appContext.getSystemService(Context.WINDOW_SERVICE);
+                if (windowManager == null) {
+                    isShowing = false;
+                    return;
+                }
+
+                layoutParams = new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        PixelFormat.TRANSLUCENT
+                );
+
+                layoutParams.gravity = Gravity.TOP | Gravity.END;
+                layoutParams.x = 48;
+                layoutParams.y = 220;
+
+                ContextThemeWrapper themedContext = new ContextThemeWrapper(appContext, R.style.Theme_SketchwarePro);
+                overlayView = LayoutInflater.from(themedContext).inflate(R.layout.floating_build_progress_overlay, null);
+
+                circularProgress = overlayView.findViewById(R.id.floating_circular_progress);
+                tvPercent = overlayView.findViewById(R.id.tv_floating_percent);
+                tvStatus = overlayView.findViewById(R.id.tv_floating_status);
+                detailsCard = overlayView.findViewById(R.id.floating_details_card);
+                floatingCard = overlayView.findViewById(R.id.floating_card);
+                MaterialButton btnOpenApp = overlayView.findViewById(R.id.btn_floating_open);
+
+                setupTouchAndDragListener();
+
+                if (btnOpenApp != null) {
+                    btnOpenApp.setOnClickListener(v -> bringAppToForeground());
+                }
+
+                windowManager.addView(overlayView, layoutParams);
+                Log.d(TAG, "Floating progress overlay shown successfully");
+
+                // Apply latest values
+                applyCurrentProgressValues(lastMessage, lastStep);
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to show floating progress overlay", e);
+                isShowing = false;
+                overlayView = null;
+            }
+        });
+    }
+
+    private int maxStepSeen = 0;
+
+    public void updateProgress(String message, int step) {
+        if (step > maxStepSeen) {
+            maxStepSeen = step;
+        }
+        int displayStep = maxStepSeen;
+        this.lastMessage = message;
+        this.lastStep = displayStep;
+
+        if (isAppInBackground && !isShowing) {
+            if (isFeatureEnabled(appContext) && hasOverlayPermission(appContext)) {
+                showOverlay();
+            }
+        }
+
+        if (isShowing) {
+            mainHandler.post(() -> applyCurrentProgressValues(message, displayStep));
+        }
+    }
+
+    private void applyCurrentProgressValues(String message, int step) {
+        if (overlayView == null) return;
+
+        try {
+            int totalSteps = 20;
+            int percent = Math.min(100, Math.max(0, (step * 100) / totalSteps));
+
+            if (circularProgress != null) {
+                boolean isIndeterminate = (step == -1);
+                circularProgress.setIndeterminate(isIndeterminate);
+                if (!isIndeterminate) {
+                    circularProgress.setProgress(percent, true);
+                }
+            }
+
+            if (tvPercent != null) {
+                tvPercent.setText(percent + "%");
+            }
+
+            if (tvStatus != null && message != null) {
+                tvStatus.setText(message);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to update floating progress overlay", e);
+        }
+    }
+
+    public synchronized void dismissOverlay() {
+        if (!isShowing && overlayView == null) return;
+
+        isShowing = false;
+        maxStepSeen = 0;
+
+        mainHandler.post(() -> {
+            try {
+                if (overlayView != null && windowManager != null) {
+                    windowManager.removeView(overlayView);
+                    Log.d(TAG, "Floating progress overlay dismissed");
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Error dismissing floating progress overlay", e);
+            } finally {
+                overlayView = null;
+                circularProgress = null;
+                tvPercent = null;
+                tvStatus = null;
+                detailsCard = null;
+                floatingCard = null;
+                windowManager = null;
+                isShowing = false;
+            }
+        });
+    }
+
+    public boolean isShowing() {
+        return isShowing;
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void setupTouchAndDragListener() {
+        if (floatingCard == null) return;
+
+        floatingCard.setOnTouchListener(new View.OnTouchListener() {
+            private int initialX;
+            private int initialY;
+            private float initialTouchX;
+            private float initialTouchY;
+            private boolean isClick = false;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (layoutParams == null || windowManager == null || overlayView == null) return false;
+
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        initialX = layoutParams.x;
+                        initialY = layoutParams.y;
+                        initialTouchX = event.getRawX();
+                        initialTouchY = event.getRawY();
+                        isClick = true;
+                        return true;
+
+                    case MotionEvent.ACTION_MOVE:
+                        float deltaX = event.getRawX() - initialTouchX;
+                        float deltaY = event.getRawY() - initialTouchY;
+
+                        if (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10) {
+                            isClick = false;
+                        }
+
+                        layoutParams.x = initialX - (int) deltaX;
+                        layoutParams.y = initialY + (int) deltaY;
+
+                        try {
+                            windowManager.updateViewLayout(overlayView, layoutParams);
+                        } catch (Exception e) {
+                            Log.e(TAG, "Error updating window layout", e);
+                        }
+                        return true;
+
+                    case MotionEvent.ACTION_UP:
+                        if (isClick) {
+                            toggleDetailsVisibility();
+                        }
+                        return true;
+                }
+                return false;
+            }
+        });
+    }
+
+    private void toggleDetailsVisibility() {
+        if (detailsCard != null) {
+            int currentVis = detailsCard.getVisibility();
+            detailsCard.setVisibility(currentVis == View.VISIBLE ? View.GONE : View.VISIBLE);
+            if (windowManager != null && overlayView != null && layoutParams != null) {
+                try {
+                    windowManager.updateViewLayout(overlayView, layoutParams);
+                } catch (Exception e) {
+                    Log.e(TAG, "Error updating window layout after toggle", e);
+                }
+            }
+        }
+    }
+
+    private void bringAppToForeground() {
+        try {
+            Intent intent = new Intent(appContext, DesignActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            appContext.startActivity(intent);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to bring app to foreground", e);
+        }
+    }
+}

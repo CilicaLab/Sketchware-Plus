@@ -2161,6 +2161,11 @@ Please try again later"</string>
     <string name="system_settings_title_ai_model_name">AI Model Name</string>
     <string name="system_settings_title_show_build_details">Show build details</string>
     <string name="system_settings_description_show_build_details">Show technical details when tapping the build progress bar</string>
+    <string name="system_settings_title_floating_build_progress">Background floating build progress</string>
+    <string name="system_settings_description_floating_build_progress">Show a round floating Material progress circle over other apps while project builds in background</string>
+    <string name="overlay_permission_title">Display Over Other Apps Permission</string>
+    <string name="overlay_permission_message">To show the floating build progress widget when Sketchware Plus is in the background, please grant the permission to display over other apps.</string>
+    <string name="overlay_permission_grant">Grant Permission</string>
     <string name="title_besome_blog">Medium</string>
     <string name="title_community">Social Network</string>
     <string name="title_company_addr">Address</string>

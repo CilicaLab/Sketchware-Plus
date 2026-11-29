@@ -750,7 +750,7 @@ public class BuiltInLibraries {
             File tempDir = tempDirFor("android.jar");
 
             extractWithRetry(assetPath, () -> {
-                report(receivers, "Extracting built-in android.jar...", 7);
+                report(receivers, "Extracting built-in android.jar...", 3);
 
                 stampFile.delete();
                 // Also wipes the case where android.jar somehow ended up being a directory.

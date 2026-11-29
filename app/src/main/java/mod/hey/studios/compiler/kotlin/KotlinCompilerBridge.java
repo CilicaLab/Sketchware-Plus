@@ -12,7 +12,7 @@ import sketchware.plus.utility.FileUtil;
 public class KotlinCompilerBridge {
     public static void compileKotlinCodeIfPossible(BuildProgressReceiver receiver, ProjectBuilder builder) throws Throwable {
         if (KotlinCompilerUtil.areAnyKtFilesPresent(builder)) {
-            receiver.onProgress("Kotlin is compiling...", 12);
+            receiver.onProgress("Kotlin is compiling...", 7);
             new KotlinCompiler(builder).compile();
         }
     }
