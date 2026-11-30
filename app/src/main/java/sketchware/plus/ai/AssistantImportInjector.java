@@ -16,7 +16,7 @@ import java.util.Map;
 import a.a.a.eC;
 import a.a.a.jC;
 import a.a.a.wq;
-import mod.hilal.saif.blocks.BlocksHandler;
+import mod.hey.studios.moreblock.ReturnMoreblockManager;
 import sketchware.plus.utility.SketchwareUtil;
 
 /**
@@ -252,7 +252,20 @@ public class AssistantImportInjector {
             String targetEventKey = (eventKey != null && !eventKey.trim().isEmpty())
                     ? eventKey.trim() : "onCreate_initializeLogic";
 
-            LogicIrBridge.ensureEventRegistered(screenConfigHandler, javaName, targetEventKey);
+            if (targetEventKey.endsWith("_moreBlock")) {
+                String requested = targetEventKey.substring(0, targetEventKey.length() - "_moreBlock".length());
+                String key = null;
+                for (var mb : screenConfigHandler.i(javaName)) {
+                    if (requested.equals(mb.first) || requested.equals(ReturnMoreblockManager.getMbName(mb.first))) {
+                        key = mb.first + "_moreBlock";
+                        break;
+                    }
+                }
+                if (key == null) return false;
+                targetEventKey = key;
+            } else {
+                LogicIrBridge.ensureEventRegistered(screenConfigHandler, javaName, targetEventKey);
+            }
 
             ArrayList<BlockBean> blocks = screenConfigHandler.a(javaName, targetEventKey);
             if (blocks == null) {
@@ -270,37 +283,19 @@ public class AssistantImportInjector {
             }
             int newId = maxId + 1;
 
-            String opCode = "addSourceDirectly";
-            ArrayList<HashMap<String, Object>> blockList = new ArrayList<>();
-            BlocksHandler.builtInBlocks(blockList);
-            String type = " ", typeName = "", spec = "add source directly %s.inputOnly";
-            int blockColor = Color.parseColor("#5cb722");
-            for (HashMap<String, Object> bDef : blockList) {
-                if (opCode.equals(bDef.get("name"))) {
-                    type = (String) bDef.getOrDefault("type", " ");
-                    typeName = (String) bDef.getOrDefault("typeName", "");
-                    spec = (String) bDef.getOrDefault("spec", spec);
-                    String colorStr = (String) bDef.get("color");
-                    if (colorStr != null) {
-                        try {
-                            blockColor = Color.parseColor(colorStr);
-                        } catch (Exception ignored) {}
-                    }
-                    break;
-                }
-            }
-
-            BlockBean block = new BlockBean(String.valueOf(newId), spec, type, typeName, opCode);
-            block.color = blockColor;
-            block.nextBlock = -1;
-            block.subStack1 = -1;
-            block.subStack2 = -1;
-            block.parameters = new ArrayList<>();
-            block.parameters.add(code.trim());
+            BlockBean block = LogicIrBridge.sourceBlock(newId, code);
 
             if (!blocks.isEmpty()) {
-                BlockBean lastBlock = blocks.get(blocks.size() - 1);
-                lastBlock.nextBlock = newId;
+                // The serialized list also contains expressions and nested stacks.
+                var byId = new HashMap<String, BlockBean>();
+                for (BlockBean item : blocks) byId.put(item.id, item);
+                BlockBean tail = blocks.get(0);
+                while (tail.nextBlock != -1) {
+                    byId.remove(tail.id);
+                    tail = byId.get(String.valueOf(tail.nextBlock));
+                    if (tail == null) return false;
+                }
+                tail.nextBlock = newId;
             }
 
             blocks.add(block);

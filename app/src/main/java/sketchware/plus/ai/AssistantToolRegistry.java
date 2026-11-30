@@ -34,9 +34,11 @@ public class AssistantToolRegistry {
 
         t.put(createTool("update_layout_xml", "Create/modify activity layout views (never manifest)",
                 new ParameterBuilder()
-                        .addProperty("xml", "string", "full layout XML")
+                        .addProperty("xml", "string", "Full layout XML for a rewrite. Alternatively supply find and replacement.")
+                        .addProperty("find", "string", "Exact unique snippet from the current layout")
+                        .addProperty("replacement", "string", "New XML for that snippet, or empty to remove it")
                         .addProperty("summary", "string", "what changed")
-                        .setRequired("xml", "summary").build()));
+                        .setRequired("summary").build()));
 
         t.put(createTool("find_manifest_entries", "Search AndroidManifest.xml for permissions, activities, services, tags",
                 new ParameterBuilder().addProperty("query", "string", "keyword/tag/permission, or 'all'").setRequired("query").build()));
@@ -165,12 +167,12 @@ public class AssistantToolRegistry {
         t.put(createTool("add_more_block", "Create More Block (custom function). 'body_java' is added via 'Add source directly' block",
                 new ParameterBuilder()
                         .addProperty("javaName", "string", "optional activity")
-                        .addProperty("name", "string", "optional, auto-generated if empty")
+                        .addProperty("name", "string", "More Block name without the generated underscore prefix")
                         .addProperty("params", "array", "optional; strings or {name, type} (string|number|boolean|map|list string|list map|view), default string")
                         .addPropertyEnum("returnType", "string", "optional", new String[]{"void", "string", "number", "boolean", "map", "list string", "list map", "view"})
-                        .addProperty("body_java", "string", "optional Java body")
+                        .addProperty("body_java", "string", "Java statements only. Refer to parameter name as _name. Return a compatible value for non-void functions.")
                         .addProperty("allow_empty_on_body_error", "boolean", "optional, default false")
-                        .build()));
+                        .setRequired("name").build()));
 
         t.put(createTool("register_event", "Register activity/view/component event listener, returns eventKey",
                 new ParameterBuilder()

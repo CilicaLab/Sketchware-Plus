@@ -150,22 +150,7 @@ public class ToolExecutor {
                 ToolCallInfo info = toolCalls.get(i);
                 
                 // Pre-validation Guardrails
-                if ("update_layout_xml".equals(info.toolName) || "apply_layout_xml".equals(info.toolName)) {
-                    String xml = info.args.optString("xml", "");
-                    if (xml.isEmpty()) {
-                        throw new IllegalArgumentException("Layout XML cannot be empty.");
-                    }
-                    // Validate XML well-formedness before touching project state
-                    try {
-                        javax.xml.parsers.DocumentBuilderFactory dbf = javax.xml.parsers.DocumentBuilderFactory.newInstance();
-                        dbf.setNamespaceAware(true);
-                        javax.xml.parsers.DocumentBuilder db = dbf.newDocumentBuilder();
-                        db.parse(new org.xml.sax.InputSource(new java.io.StringReader(xml)));
-                    } catch (Exception xmlEx) {
-                        Log.e("SketchwarePlusAI", "Pre-validation failed for " + info.toolName + ": " + xmlEx.getMessage(), xmlEx);
-                        throw new IllegalArgumentException("Invalid layout XML syntax: " + xmlEx.getMessage());
-                    }
-                } else if ("modify_java_file".equals(info.toolName) || "patch_java_file".equals(info.toolName) || "modify_manifest_xml".equals(info.toolName) || "patch_manifest_xml".equals(info.toolName) || "add_java_patch".equals(info.toolName) || "add_xml_patch".equals(info.toolName)) {
+                if ("modify_java_file".equals(info.toolName) || "patch_java_file".equals(info.toolName) || "modify_manifest_xml".equals(info.toolName) || "patch_manifest_xml".equals(info.toolName) || "add_java_patch".equals(info.toolName) || "add_xml_patch".equals(info.toolName)) {
                     String inputCode = info.args.optString("inputCode", "");
                     if (inputCode.isEmpty()) {
                         Log.e("SketchwarePlusAI", "Pre-validation failed for " + info.toolName + ": patch inputCode is empty.");
@@ -177,9 +162,14 @@ public class ToolExecutor {
                 ToolResult result = executeToolInternal(info);
                 
                 // Check if result indicates an error response
-                if (result.content != null && (result.content.startsWith("Error:") || result.content.startsWith("Error"))) {
+                if (result.content != null && (result.content.startsWith("Error") || ("add_more_block".equals(info.toolName)
+                        && !new JSONObject(result.content).optBoolean("ok")))) {
                     Log.w("SketchwarePlusAI", "Tool '" + info.toolName + "' returned an error response: " + result.content);
-                    callback.onToolFinish(info.toolName, false, info.args);
+                    if (i == 0 && ("add_more_block".equals(info.toolName) || "update_layout_xml".equals(info.toolName)
+                            || "apply_layout_xml".equals(info.toolName))) {
+                        // These tools return an error string only before committing. No rollback is needed.
+                        snapshot = null;
+                    }
                     throw new RuntimeException(result.content);
                 }
                 
@@ -218,7 +208,7 @@ public class ToolExecutor {
                     }
                 }
 
-                String errorDetails = "Execution error in tool '" + toolCalls.get(i).toolName + "' (Workspace safely rolled back): " + (e.getMessage() != null ? e.getMessage() : e.toString());
+                String errorDetails = "Execution error in tool '" + toolCalls.get(i).toolName + "': " + (e.getMessage() != null ? e.getMessage() : e.toString());
                 if (e.getCause() != null && e.getCause().getMessage() != null) {
                     errorDetails += " | Cause: " + e.getCause().getMessage();
                 }
@@ -231,6 +221,11 @@ public class ToolExecutor {
                     true
                 );
                 results.add(errorResult);
+                for (int skipped = i + 1; skipped < toolCalls.size(); skipped++) {
+                    ToolCallInfo pending = toolCalls.get(skipped);
+                    results.add(new ToolResult(pending.toolName, "Skipped because an earlier tool failed.",
+                            pending.id, 0, false, true));
+                }
                 break; // Stop remaining operations in batch on failure
             }
         }

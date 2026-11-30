@@ -172,7 +172,7 @@ public class CodeSpecialist extends BaseSpecialist {
                             "   - REGISTER_EVENT: {\"type\": \"REGISTER_EVENT\", \"javaName\": \"MainActivity.java\", \"targetKind\": \"view|component|activity\", \"targetId\": \"button1\", \"eventName\": \"onClick\"}\n" +
                             "   - ADD_VARIABLES: {\"type\": \"ADD_VARIABLES\", \"javaName\": \"MainActivity.java\", \"items\": [{\"name\": \"count\", \"type\": \"number\"}, {\"name\": \"name\", \"type\": \"string\"}]}\n" +
                             "   - ADD_LISTS: {\"type\": \"ADD_LISTS\", \"javaName\": \"MainActivity.java\", \"items\": [{\"name\": \"userList\", \"type\": \"string\"}]}\n" +
-                            "   - ADD_MORE_BLOCK: {\"type\": \"ADD_MORE_BLOCK\", \"javaName\": \"MainActivity.java\", \"name\": \"greetUser\", \"params\": [{\"name\": \"username\", \"type\": \"string\"}], \"returnType\": \"void\", \"body_java\": \"...\"} (Manual code in 'body_java' is placed inside an 'Add source directly' block. You can also use ADD_BLOCK with opCode 'addSourceDirectly'.)\n" +
+                            "   - ADD_MORE_BLOCK: {\"type\": \"ADD_MORE_BLOCK\", \"javaName\": \"MainActivity.java\", \"name\": \"greetUser\", \"params\": [{\"name\": \"username\", \"type\": \"string\"}], \"returnType\": \"void\", \"body_java\": \"...\"} (Use _username in the Java body to refer to the username parameter. You can also use ADD_BLOCK with opCode 'addSourceDirectly'.)\n" +
                             "   - CREATE_ACTIVITY: {\"type\": \"CREATE_ACTIVITY\", \"name\": \"DetailActivity\", \"options\": {\"toolbar\": true, \"fullscreen\": false}, \"orientation\": 0, \"keyboard\": 0, \"layout_xml\": \"...\"}\n" +
                             "   - GET_PROJECT_STRUCTURE: {\"type\": \"GET_PROJECT_STRUCTURE\", \"javaName\": \"MainActivity.java\"}\n" +
                             "   - GET_LOGIC_IR: {\"type\": \"GET_LOGIC_IR\", \"javaName\": \"MainActivity.java\", \"eventKey\": \"onCreate_initializeLogic\"}\n" +
@@ -440,14 +440,19 @@ public class CodeSpecialist extends BaseSpecialist {
                 log("[CodeSpecialist.handleAction -> ADD_MORE_BLOCK] Creating More Block...");
                 String javaName = action.optString("javaName", getProjectFile() != null ? getProjectFile().getJavaName() : "MainActivity.java");
                 String mbName = action.optString("name", action.optString("funcName", ""));
-                JSONArray params = action.optJSONArray("params");
+                JSONArray params = action.has("params") ? action.getJSONArray("params") : null;
                 String returnType = action.optString("returnType", null);
                 String bodyJava = action.optString("body_java", action.optString("bodyJava", null));
 
-                fragment.undoSnapshot = new ProjectSnapshot(getScId(), getProjectFile() != null ? getProjectFile().getXmlName() : "main.xml");
-                fragment.setUndoVisible(true);
-
+                ProjectSnapshot previous = new ProjectSnapshot(getScId(), getProjectFile() != null ? getProjectFile().getXmlName() : "main.xml");
                 String result = ProjectStructureAide.addMoreBlock(getContext(), getScId(), javaName, mbName, params, returnType, bodyJava);
+                JSONObject outcome = new JSONObject(result);
+                if (!outcome.optBoolean("ok")) {
+                    fragment.addSystemMessage(outcome.optString("error", "Could not create More Block."));
+                    break;
+                }
+                fragment.undoSnapshot = previous;
+                fragment.setUndoVisible(true);
                 log("  - Add More Block Result: " + result);
                 stepHistory.add("ADD_MORE_BLOCK: " + result);
 

@@ -24,6 +24,7 @@ public class LayoutPreviewer {
             
             ViewBeanParser parser = new ViewBeanParser(stableXml);
             parser.setSkipRoot(true);
+            parser.setRejectDuplicateIds(true);
             ArrayList<ViewBean> views = parser.parse();
 
             ViewPane pane = new ViewPane(context);
@@ -36,12 +37,6 @@ public class LayoutPreviewer {
             pane.setResourceManager(jC.d(scId));
 
             for (ViewBean view : views) {
-                if (views.indexOf(view) == 0) {
-                    view.parent = "root";
-                    view.parentType = 0;
-                    view.preParent = null;
-                    view.preParentType = -1;
-                }
                 var itemView = pane.createItemView(view);
                 pane.addViewAndUpdateIndex(itemView);
                 if (itemView instanceof ItemView sy) {

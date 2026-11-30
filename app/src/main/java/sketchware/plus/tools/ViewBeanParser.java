@@ -39,6 +39,11 @@ public class ViewBeanParser {
     private static final int[] viewsCount = new int[49];
     private final XmlPullParser parser;
     private boolean skipRoot;
+    private boolean rejectDuplicateIds;
+
+    public void setRejectDuplicateIds(boolean reject) {
+        rejectDuplicateIds = reject;
+    }
     private Pair<String, Map<String, String>> rootAttributes;
 
     public ViewBeanParser(String xml) throws XmlPullParserException {
@@ -199,6 +204,10 @@ public class ViewBeanParser {
                         id = generateUniqueId(ids, type, className);
                     }
 
+                    if (rejectDuplicateIds && attrIdName != null && !id.equals(attrIdName)) {
+                        throw new IOException("Duplicate view ID: " + attrIdName);
+                    }
+
                     // Special case for 'include' tag with layout reference, treated as ID in
                     // ViewBean
                     if (className.equals("include")) {
@@ -208,6 +217,9 @@ public class ViewBeanParser {
                         }
                     }
 
+                    if (rejectDuplicateIds && (id.equals("root") || beansAttributes.containsKey(id))) {
+                        throw new IOException("Duplicate or reserved view ID: " + id);
+                    }
                     ViewBean bean = new ViewBean(id, type);
 
                     bean.convert = name;

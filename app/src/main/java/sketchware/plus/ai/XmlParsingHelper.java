@@ -24,7 +24,7 @@ public class XmlParsingHelper {
     }
 
     public static boolean validateXml(String xml) {
-        if (xml == null || xml.trim().isEmpty()) {
+        if (xml == null || xml.trim().isEmpty() || xml.contains("<!DOCTYPE")) {
             return false;
         }
         try {

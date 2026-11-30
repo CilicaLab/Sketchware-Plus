@@ -1,7 +1,6 @@
 package sketchware.plus.ai;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.util.Log;
 import android.util.Pair;
 
@@ -17,7 +16,6 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -27,7 +25,6 @@ import a.a.a.hC;
 import a.a.a.jC;
 import a.a.a.uq;
 import mod.hey.studios.moreblock.ReturnMoreblockManager;
-import mod.hilal.saif.blocks.BlocksHandler;
 
 /**
  * Static helper utilities for SK Assistant project structure operations.
@@ -671,6 +668,14 @@ public class ProjectStructureAide {
             return resJson.toString();
         }
 
+        if (!returnTypeEncoded.isEmpty() && (bodyJava == null || bodyJava.trim().isEmpty())) {
+            try {
+                resJson.put("ok", false);
+                resJson.put("error", "Supply a Java body for a More Block with a return type.");
+            } catch (Exception ignored) {}
+            return resJson.toString();
+        }
+
         StringBuilder specBuilder = new StringBuilder(funcName).append(returnTypeEncoded);
         Set<String> seenParams = new HashSet<>();
 
@@ -740,8 +745,8 @@ public class ProjectStructureAide {
                     case "boolean", "bool" -> "%b." + pName;
                     case "number", "double", "int", "integer", "d" -> "%d." + pName;
                     case "string", "str", "s" -> "%s." + pName;
-                    case "map" -> "%m.map." + pName;
-                    case "list string", "liststring" -> "%m.listString." + pName;
+                    case "map" -> "%m.varMap." + pName;
+                    case "list string", "liststring" -> "%m.listStr." + pName;
                     case "list map", "listmap" -> "%m.listMap." + pName;
                     case "view" -> "%m.view." + pName;
                     default -> null;
@@ -787,35 +792,13 @@ public class ProjectStructureAide {
 
             if (bodyJava != null && !bodyJava.trim().isEmpty()) {
                 try {
-                    // Manual code in More Block uses the 'Add source directly' block
-                    String opCode = "addSourceDirectly";
-                    ArrayList<HashMap<String, Object>> blockList = new ArrayList<>();
-                    BlocksHandler.builtInBlocks(blockList);
-                    String type = " ", typeName = "", specDef = "add source directly %s.inputOnly";
-                    int blockColor = Color.parseColor("#5cb722");
-                    for (HashMap<String, Object> bDef : blockList) {
-                        if (opCode.equals(bDef.get("name"))) {
-                            type = (String) bDef.getOrDefault("type", " ");
-                            typeName = (String) bDef.getOrDefault("typeName", "");
-                            specDef = (String) bDef.getOrDefault("spec", specDef);
-                            String colorStr = (String) bDef.get("color");
-                            if (colorStr != null) {
-                                try {
-                                    blockColor = Color.parseColor(colorStr);
-                                } catch (Exception ignored) {}
-                            }
-                            break;
-                        }
+                    var parser = new com.github.javaparser.JavaParser(new com.github.javaparser.ParserConfiguration()
+                            .setLanguageLevel(com.github.javaparser.ParserConfiguration.LanguageLevel.JAVA_17));
+                    var parsed = parser.parseBlock("{\n" + bodyJava + "\n}");
+                    if (!parsed.isSuccessful()) {
+                        throw new IllegalArgumentException(parsed.getProblems().get(0).getMessage());
                     }
-
-                    BlockBean rawBlock = new BlockBean("1", specDef, type, typeName, opCode);
-                    rawBlock.color = blockColor;
-                    rawBlock.nextBlock = -1;
-                    rawBlock.subStack1 = -1;
-                    rawBlock.subStack2 = -1;
-                    rawBlock.parameters = new ArrayList<>();
-                    rawBlock.parameters.add(bodyJava.trim());
-                    initialBlocks.add(rawBlock);
+                    initialBlocks.add(LogicIrBridge.sourceBlock(1, bodyJava));
                     convertedCount = 1;
                 } catch (Exception e) {
                     bodyError = e.getMessage();
@@ -823,7 +806,7 @@ public class ProjectStructureAide {
 
                 if (bodyError != null) {
                     Log.w(TAG, "bodyJava processing failed for More Block '" + funcName + "': " + bodyError);
-                    if (!allowEmptyOnBodyError) {
+                    if (!allowEmptyOnBodyError || !returnTypeEncoded.isEmpty()) {
                         try {
                             resJson.put("ok", false);
                             resJson.put("error", "Failed to add bodyJava into 'Add source directly' block: " + bodyError);
@@ -841,7 +824,9 @@ public class ProjectStructureAide {
 
             if (fragment != null && fragment.getActivity() instanceof LogicEditorActivity logicEditorActivity) {
                 try {
-                    logicEditorActivity.c(bodyKeyBase, spec);
+                    if (logicEditorActivity.M != null && javaName.equals(logicEditorActivity.M.getJavaName())) {
+                        logicEditorActivity.a(8, 0xff8a55d7);
+                    }
                 } catch (Exception e) {
                     Log.w(TAG, "Failed to refresh open LogicEditorActivity palette", e);
                 }
@@ -851,6 +836,7 @@ public class ProjectStructureAide {
                 resJson.put("ok", true);
                 resJson.put("name", funcName);
                 resJson.put("spec", spec);
+                resJson.put("eventKey", blockKey);
                 resJson.put("javaName", javaName);
                 resJson.put("blocksCreated", convertedCount + 1);
                 resJson.put("warnings", warnings);

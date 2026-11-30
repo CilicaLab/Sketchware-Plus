@@ -15,8 +15,6 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -271,7 +269,7 @@ public class ToolOrchestrator {
             return "You're SK Assistant, helping edit " + p.getFileName() + " in Sketchware Plus's code editor.\n" +
                     "Current file:\n" + p.getCodeText() + "\n\n" +
                     "If the user is just chatting or asking something, answer normally. " +
-                    "If they want a change, use update_layout_xml, modify_java_file or modify_manifest_xml with the full updated code in 'xml' or 'inputCode'. " +
+                    "For a small layout change use update_layout_xml with find and replacement. For a full layout use xml. For Java and manifest changes use their respective tools. " +
                     "Use search_chat_history only if you need earlier context. " +
                     "Only use tools you were given, never repeat a tool call that already worked, and finish with a short summary.\n" +
                     "Always keep the 'package <name>;' line at the top of Java/Kotlin files.";
@@ -283,13 +281,13 @@ public class ToolOrchestrator {
                 "and reuse what you already found instead of re-fetching. Don't loop on searches, stop after about 6 and answer. " +
                 "Use search_chat_history only if you need earlier context. Only use tools you were given, and use list_components for component IDs instead of web searching.\n\n" +
                 "Important stuff:\n" +
-                "- Layout/view XML goes through update_layout_xml only. AndroidManifest.xml goes through modify_manifest_xml only.\n" +
+                "- Read the current layout with get_layout_xml. For small changes use update_layout_xml with an exact unique find and replacement; use full xml for structural rewrites. Preserve existing IDs. AndroidManifest.xml goes through modify_manifest_xml only.\n" +
                 "- toggle_local_library works on local libs only, using the exact folder name (with version) from AVAILABLE LOCAL LIBRARIES. Built-in libs are read-only.\n" +
                 "- Tool args must be strict valid JSON, never raw XML tool tags.\n" +
                 "- Never repeat a tool call that already succeeded. Do it once, then reply.\n" +
                 "- Refuse anything destructive, out of scope, or likely to corrupt the project, and say why.\n\n" +
-                "Good to know: if the user doesn't name a new variable/list/activity/More Block/component, leave the name empty and it gets auto-generated. " +
-                "For a More Block with manual Java, put the code in 'body_java' of add_more_block. " +
+                "Good to know: if the user doesn't name a new variable/list/activity/component, leave the name empty and it gets auto-generated. " +
+                "For a More Block with manual Java, create its signature and body together with add_more_block. Java parameters and method calls have an underscore prefix. Use the returned eventKey for later edits. " +
                 "To add manual Java to any event (view, component, or activity) or More Block, use add_source_code. For view/component events, specify 'eventKey' (e.g. button1_onClick, net_onResponse, auth_onSignInUserComplete) or 'targetId' + 'eventName'. For More Blocks use 'moreBlockName'. For onCreate use 'onCreate_initializeLogic' or leave eventKey empty.\n\n" +
                 "When done, give a short summary and stop calling tools.";
     }
@@ -648,28 +646,7 @@ public class ToolOrchestrator {
 
             case "update_layout_xml":
             case "apply_layout_xml":
-                if (fragment.getActivity() instanceof SkAssistantDialog.CodeEditorProvider) {
-                    SkAssistantDialog.CodeEditorProvider provider = (SkAssistantDialog.CodeEditorProvider) fragment.getActivity();
-                    String xml = args.getString("xml");
-                    provider.setCodeText(xml);
-                    return "Success: Layout XML updated directly in editor for " + provider.getFileName();
-                }
-                fragment.undoSnapshot = new ProjectSnapshot(fragment.scId, fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml");
-                fragment.setUndoVisible(true);
-                String xml = args.getString("xml");
-                String summary = args.optString("summary", "Modified layout");
-                final boolean[] success = new boolean[1];
-                runOnMainSync(() -> {
-                    try {
-                        success[0] = SketchwareXmlBridge.applyAiXmlToSketchware(context, fragment.scId, fragment.projectFile.getXmlName(), xml);
-                    } catch (Exception e) {
-                        throw new RuntimeException(e);
-                    }
-                });
-                if (success[0]) {
-                    runOnMainSync(() -> fragment.refreshDesigner());
-                }
-                return success[0] ? "Success: " + summary : "Error: Failed to apply XML. Check syntax.";
+                return updateLayout(args);
 
             // case "get_manifest_xml":
             //     String mSection = args.optString("section", "full");
@@ -716,7 +693,7 @@ public class ToolOrchestrator {
                 }
                 boolean added = AssistantImportInjector.injectSourceDirectly(fragment.scId, targetJava, evKey, codeToAdd, fragment.getActivity());
                 if (added) runOnMainSync(() -> fragment.refreshDesigner());
-                return added ? "Code successfully added via 'Add source directly' block." : "Failed to add code via 'Add source directly'.";
+                return added ? "Code successfully added via 'Add source directly' block." : "Error: Could not append code. Verify the activity, More Block name and block chain.";
 
             case "list_methods":
             case "get_full_code":
@@ -989,23 +966,23 @@ public class ToolOrchestrator {
                 String rawJavaName = args.optString("javaName", defaultJava);
                 String resolvedJavaName = ProjectStructureAide.findActivityJavaName(fragment.scId, rawJavaName, defaultJava);
 
-                if (resolvedJavaName != null) {
-                    fragment.undoSnapshot = new ProjectSnapshot(fragment.scId, resolvedJavaName);
-                    fragment.setUndoVisible(true);
-                }
-
-                JSONArray params = args.optJSONArray("params");
+                if (resolvedJavaName == null) return "Error: Unknown activity " + rawJavaName;
+                JSONArray params = args.has("params") ? args.getJSONArray("params") : null;
                 String returnType = args.optString("returnType", null);
                 String bodyJava = args.optString("body_java", null);
-                boolean allowEmptyOnBodyError = args.optBoolean("allow_empty_on_body_error", false);
-
-                final String[] res = new String[1];
-                final String finalJavaName = rawJavaName;
-                runOnMainSync(() -> {
-                    res[0] = ProjectStructureAide.addMoreBlock(getContext(), fragment.scId, finalJavaName, rawMbName, params, returnType, bodyJava, allowEmptyOnBodyError, fragment);
-                    fragment.refreshDesigner();
+                boolean allowEmpty = args.optBoolean("allow_empty_on_body_error", false);
+                return onMain(() -> {
+                    String xmlName = fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml";
+                    ProjectSnapshot previous = new ProjectSnapshot(fragment.scId, xmlName);
+                    String result = ProjectStructureAide.addMoreBlock(context, fragment.scId, resolvedJavaName,
+                            rawMbName, params, returnType, bodyJava, allowEmpty, fragment);
+                    if (new JSONObject(result).optBoolean("ok")) {
+                        fragment.undoSnapshot = previous;
+                        fragment.setUndoVisible(true);
+                        fragment.refreshDesigner();
+                    }
+                    return result;
                 });
-                return res[0];
             }
 
             case "register_event": {
@@ -1047,6 +1024,44 @@ public class ToolOrchestrator {
             default:
                 return "Error: Unknown tool '" + name + "'";
         }
+    }
+
+    private String updateLayout(JSONObject args) throws Exception {
+        boolean partial = args.has("find") || args.has("replacement");
+        if (partial == args.has("xml")) return "Error: Supply either full xml or find and replacement.";
+        String find = partial ? args.getString("find") : null;
+        String replacement = partial ? args.getString("replacement") : null;
+        String fullXml = partial ? null : args.getString("xml");
+        return onMain(() -> {
+            var editor = fragment.getActivity() instanceof SkAssistantDialog.CodeEditorProvider provider ? provider : null;
+            if (editor != null && (editor.getFileName() == null || !editor.getFileName().endsWith(".xml")
+                    || editor.getFileName().equalsIgnoreCase("AndroidManifest.xml"))) {
+                return "Error: Open a layout XML file to use this tool.";
+            }
+            if (editor == null && fragment.projectFile == null) return "Error: No layout selected.";
+            String current = partial ? (editor == null
+                    ? SketchwareXmlBridge.getRawXml(context, fragment.scId, fragment.projectFile)
+                    : editor.getCodeText()) : null;
+            String xml;
+            try {
+                xml = partial ? LayoutXmlEdit.replaceOnce(current, find, replacement) : fullXml;
+            } catch (IllegalArgumentException error) {
+                return "Error: " + error.getMessage();
+            }
+            if (editor != null) {
+                if (!XmlParsingHelper.validateXml(xml)) return "Error: Invalid XML. The editor was not changed.";
+                editor.setCodeText(xml);
+                return "Updated " + editor.getFileName();
+            }
+            String file = fragment.projectFile.getXmlName();
+            ProjectSnapshot previous = new ProjectSnapshot(fragment.scId, file);
+            var unchanged = partial ? LayoutXmlEdit.unchangedViews(current, xml) : null;
+            SketchwareXmlBridge.applyAiXmlToSketchwareInternal(context, fragment.scId, file, xml, unchanged);
+            fragment.undoSnapshot = previous;
+            fragment.setUndoVisible(true);
+            fragment.refreshDesigner();
+            return "Updated " + file;
+        });
     }
 
     private String searchChatHistory(JSONObject args) throws JSONException {
@@ -1124,26 +1139,29 @@ public class ToolOrchestrator {
         return resultObj.toString();
     }
 
-    private void runOnMainSync(Runnable runnable) {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            runnable.run();
-        } else {
-            CountDownLatch latch = new CountDownLatch(1);
-            mainHandler.post(() -> {
-                try {
-                    runnable.run();
-                } finally {
-                    latch.countDown();
-                }
-            });
-            try {
-                latch.await(5, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+    private <T> T onMain(java.util.concurrent.Callable<T> action) throws Exception {
+        if (Looper.myLooper() == Looper.getMainLooper()) return action.call();
+        var task = new java.util.concurrent.FutureTask<>(action);
+        if (!mainHandler.post(task)) throw new IllegalStateException("Editor is closing");
+        try {
+            return task.get();
+        } catch (java.util.concurrent.ExecutionException e) {
+            if (e.getCause() instanceof Exception cause) throw cause;
+            throw new IllegalStateException(e.getCause());
+        } catch (InterruptedException e) {
+            task.cancel(false);
+            Thread.currentThread().interrupt();
+            throw e;
         }
     }
-    
+
+    private void runOnMainSync(Runnable runnable) throws Exception {
+        onMain(() -> {
+            runnable.run();
+            return null;
+        });
+    }
+
     private String resolveUniqueComponentId(String scId, String javaName, String requestedId) {
         if (scId == null || javaName == null || requestedId == null) return requestedId;
         eC dataManager = jC.a(scId);

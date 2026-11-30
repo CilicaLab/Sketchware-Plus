@@ -511,6 +511,18 @@ public class LogicIrBridge {
         }
     }
 
+    static BlockBean sourceBlock(int id, String code) {
+        ensureBlockSpecCache();
+        BlockSpecDef def = blockSpecCache.get("addSourceDirectly");
+        if (def == null) throw new IllegalStateException("Missing addSourceDirectly block definition");
+        BlockBean block = new BlockBean(String.valueOf(id), def.spec, def.type, def.typeName, def.opCode);
+        block.color = def.color;
+        block.nextBlock = block.subStack1 = block.subStack2 = -1;
+        block.parameters = new ArrayList<>();
+        block.parameters.add(code.trim());
+        return block;
+    }
+
     private static synchronized void ensureBlockSpecCache() {
         if (!blockSpecCache.isEmpty()) return;
 
