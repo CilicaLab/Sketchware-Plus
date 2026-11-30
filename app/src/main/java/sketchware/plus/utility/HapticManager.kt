@@ -123,25 +123,21 @@ object HapticManager {
         val vib = getVibrator(SketchApplication.getContext()) ?: return
         if (!vib.hasVibrator()) return
 
-        try {
-            val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val played = try {
+            val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && vib.hasAmplitudeControl()) {
                 // Unique success pattern: [pause, pulse 1, pause, pulse 2]
                 VibrationEffect.createWaveform(longArrayOf(0, 35, 45, 60), intArrayOf(0, 160, 0, 255), -1)
             } else {
-                VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE)
+                VibrationEffect.createWaveform(longArrayOf(0, 35, 45, 60), -1)
             }
+            vibrateWithAttrs(vib, effect)
+            true
+        } catch (_: Exception) {
+            false
+        }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val attrs = accessibilityAttrs ?: VibrationAttributes.Builder()
-                    .setUsage(VibrationAttributes.USAGE_ACCESSIBILITY)
-                    .build()
-                    .also { accessibilityAttrs = it }
-                vib.vibrate(effect, attrs)
-            } else {
-                vib.vibrate(effect)
-            }
-        } catch (_: RuntimeException) {
-            playEffect(VibrationEffect.EFFECT_CLICK, 40)
+        if (!played) {
+            playOneShot(60)
         }
     }
 
@@ -166,7 +162,7 @@ object HapticManager {
         }
         playEffect(
             if (isChecked) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_TICK,
-            if (isChecked) 35 else 20
+            if (isChecked) 35 else 20,
         )
     }
 
@@ -202,28 +198,64 @@ object HapticManager {
         return target.performHapticFeedback(constant)
     }
 
-    /** Same as Tremor.playEffect(): createPredefined, no support check, USAGE_ACCESSIBILITY on 33+. */
-    private fun playEffect(effectId: Int, legacyMs: Long) {
+    private fun isHapticSupported(vib: Vibrator, effectId: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        if (!vib.hasAmplitudeControl()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                if (vib.areAllEffectsSupported(effectId) == Vibrator.VIBRATION_EFFECT_SUPPORT_NO) {
+                    return false
+                }
+            } catch (_: Exception) {
+                return false
+            }
+        }
+        return true
+    }
+
+    private fun vibrateWithAttrs(vib: Vibrator, effect: VibrationEffect) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val attrs = accessibilityAttrs ?: VibrationAttributes.Builder()
+                .setUsage(VibrationAttributes.USAGE_ACCESSIBILITY)
+                .build()
+                .also { accessibilityAttrs = it }
+            vib.vibrate(effect, attrs)
+        } else {
+            vib.vibrate(effect)
+        }
+    }
+
+    private fun playOneShot(legacyMs: Long) {
         val vib = getVibrator(SketchApplication.getContext()) ?: return
         if (!vib.hasVibrator()) return
 
         try {
-            val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                VibrationEffect.createPredefined(effectId)
-            } else {
-                VibrationEffect.createOneShot(legacyMs, VibrationEffect.DEFAULT_AMPLITUDE)
-            }
+            val ms = legacyMs.coerceAtLeast(10L)
+            val effect = VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE)
+            vibrateWithAttrs(vib, effect)
+        } catch (_: Exception) {
+        }
+    }
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val attrs = accessibilityAttrs ?: VibrationAttributes.Builder()
-                    .setUsage(VibrationAttributes.USAGE_ACCESSIBILITY)
-                    .build()
-                    .also { accessibilityAttrs = it }
-                vib.vibrate(effect, attrs)
-            } else {
-                vib.vibrate(effect)
+    private fun playEffect(effectId: Int, legacyMs: Long) {
+        val vib = getVibrator(SketchApplication.getContext()) ?: return
+        if (!vib.hasVibrator()) return
+
+        var played = false
+        if (isHapticSupported(vib, effectId)) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val effect = VibrationEffect.createPredefined(effectId)
+                    vibrateWithAttrs(vib, effect)
+                    played = true
+                }
+            } catch (_: Exception) {
+                played = false
             }
-        } catch (_: RuntimeException) {
+        }
+
+        if (!played) {
+            playOneShot(legacyMs)
         }
     }
 
