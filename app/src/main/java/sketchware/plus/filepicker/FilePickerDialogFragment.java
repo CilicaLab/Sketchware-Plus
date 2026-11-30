@@ -4,12 +4,15 @@ import android.app.Dialog;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.ComponentDialog;
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -36,6 +39,8 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
     private FilePickerCallback callback;
 
     private File currentDirectory;
+    private final List<File> directoryHistory = new ArrayList<>();
+    private boolean isNavigatingBack = false;
     private FilePickerAdapter adapter;
     private TextView tvCurrentPath;
     private int sortMode = 0; // 0=A-Z, 1=Z-A, 2=Modified Newest, 3=Modified Oldest, 4=Size Largest, 5=Size Smallest
@@ -185,6 +190,48 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
         return view;
     }
 
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+
+        Dialog dialog = getDialog();
+        if (dialog != null) {
+            dialog.setOnKeyListener((dialogInterface, keyCode, event) -> {
+                if (keyCode == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+                    return navigateBack();
+                }
+                return false;
+            });
+
+            if (dialog instanceof ComponentDialog) {
+                ((ComponentDialog) dialog).getOnBackPressedDispatcher().addCallback(
+                        getViewLifecycleOwner(),
+                        new OnBackPressedCallback(true) {
+                            @Override
+                            public void handleOnBackPressed() {
+                                if (!navigateBack()) {
+                                    setEnabled(false);
+                                    dismiss();
+                                }
+                            }
+                        }
+                );
+            }
+        }
+    }
+
+    private boolean navigateBack() {
+        while (!directoryHistory.isEmpty()) {
+            File previousDir = directoryHistory.remove(directoryHistory.size() - 1);
+            if (previousDir != null && previousDir.exists() && previousDir.isDirectory() && previousDir.canRead()) {
+                isNavigatingBack = true;
+                loadDirectory(previousDir);
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void loadDirectory(File dir) {
         if (dir == null || !dir.exists() || !dir.isDirectory()) {
             Toast.makeText(requireContext(), "Directory does not exist or is invalid", Toast.LENGTH_SHORT).show();
@@ -196,6 +243,11 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
             checkPermissionAndReload(dir);
             return;
         }
+
+        if (!isNavigatingBack && currentDirectory != null && !currentDirectory.equals(dir)) {
+            directoryHistory.add(currentDirectory);
+        }
+        isNavigatingBack = false;
 
         currentDirectory = dir;
         tvCurrentPath.setText(currentDirectory.getAbsolutePath());
