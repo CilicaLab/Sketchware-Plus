@@ -37,6 +37,7 @@ import sketchware.plus.activities.editor.view.CodeViewerActivity;
 import sketchware.plus.databinding.AndroidManifestInjectionBinding;
 import sketchware.plus.utility.FileUtil;
 import sketchware.plus.utility.SketchwareUtil;
+import sketchware.plus.xml.ManifestEdits;
 
 @SuppressLint("SetTextI18n")
 public class AndroidManifestInjection extends BaseAppCompatActivity {
@@ -113,6 +114,16 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
         LibraryCategoryView basicCategoryView = new LibraryCategoryView(this);
         basicCategoryView.setTitle(null);
         options.add(basicCategoryView);
+
+        basicCategoryView.addLibraryItem(createOption("Edit AndroidManifest.xml",
+                "Edit the full XML and keep future project additions", R.drawable.ic_mtrl_code, v -> {
+                    Intent intent = new Intent(this, SrcCodeEditor.class);
+                    intent.putExtra(SrcCodeEditor.FLAG_EDIT_PROJECT_MANIFEST, true);
+                    intent.putExtra("sc_id", sc_id);
+                    intent.putExtra("xml", "");
+                    intent.putExtra("title", "AndroidManifest.xml");
+                    startActivity(intent);
+                }), true);
 
         basicCategoryView.addLibraryItem(createOption("Application", "Default properties for the app", R.drawable.ic_mtrl_settings_applications, v -> {
             Intent intent = new Intent();
@@ -329,6 +340,7 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         menu.add(Menu.NONE, Menu.NONE, Menu.NONE, "Show Manifest Source").setIcon(getDrawable(R.drawable.ic_mtrl_code)).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        menu.add("Restore generated manifest");
         return true;
     }
 
@@ -337,16 +349,39 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
         String title = menuItem.getTitle().toString();
         if (title.equals("Show Manifest Source")) {
             showQuickManifestSourceDialog();
+        } else if (title.equals("Restore generated manifest")) {
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("Restore generated manifest?")
+                    .setMessage("Remove all direct XML edits for this project? Sketchware will generate the manifest from your current project settings and injections.")
+                    .setNegativeButton(R.string.common_word_cancel, null)
+                    .setPositiveButton("Restore", (d, which) -> {
+                        try {
+                            ManifestEdits.reset(sc_id);
+                            SketchwareUtil.toast("Restored generated manifest");
+                        } catch (Exception e) {
+                            SketchwareUtil.toastError(e.getMessage());
+                        }
+                    }).show();
         } else {
             return false;
         }
-        return super.onOptionsItemSelected(menuItem);
+        return true;
     }
 
     private void showQuickManifestSourceDialog() {
         k();
         new Thread(() -> {
-            String source = new yq(getApplicationContext(), sc_id).getFileSrc("AndroidManifest.xml", jC.b(sc_id), jC.a(sc_id), jC.c(sc_id));
+            String source;
+            try {
+                source = new yq(getApplicationContext(), sc_id).getFileSrc("AndroidManifest.xml", jC.b(sc_id), jC.a(sc_id), jC.c(sc_id));
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    h();
+                    SketchwareUtil.toastError(e.getMessage());
+                });
+                return;
+            }
 
             runOnUiThread(() -> {
                 if (isFinishing()) return;

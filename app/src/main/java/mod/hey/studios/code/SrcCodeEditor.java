@@ -47,6 +47,9 @@ import javax.xml.xpath.XPathFactory;
 
 import a.a.a.Lx;
 import a.a.a.jC;
+import a.a.a.yq;
+import sketchware.plus.xml.ManifestEdits;
+import sketchware.plus.xml.ManifestMerge;
 import com.besome.sketch.beans.ProjectFileBean;
 import io.github.rosemoe.sora.langs.java.JavaLanguage;
 import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme;
@@ -81,6 +84,10 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
 
     @Override
     public void setCodeText(String code) {
+        if (editProjectManifest) {
+            binding.editor.setText(code);
+            return;
+        }
         String newCodeText = code;
         String currentText = getCodeText();
         if (currentText != null && !currentText.isEmpty()) {
@@ -112,6 +119,7 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
     }
 
     public static final String FLAG_FROM_ANDROID_MANIFEST = "from_android_manifest";
+    public static final String FLAG_EDIT_PROJECT_MANIFEST = "edit_project_manifest";
     public static final List<Pair<String, Class<? extends EditorColorScheme>>> KNOWN_COLOR_SCHEMES = List.of(
             new Pair<>("Default", EditorColorScheme.class),
             new Pair<>("GitHub (Sora)", SchemeGitHub.class),
@@ -130,6 +138,10 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
     private String beforeContent = "";
     private CodeEditorHsBinding binding;
     private boolean fromAndroidManifest;
+    private boolean editProjectManifest;
+    private String manifestBaseline;
+    private String manifestSnapshot;
+    private String generatedManifest;
     private String scId;
     private String activityName;
 
@@ -211,6 +223,7 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
         if (xml == null || xml.trim().isEmpty()) return xml;
 
         try {
+            if (xml.contains("<!DOCTYPE")) return null;
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             DocumentBuilder builder = factory.newDocumentBuilder();
             Document document = builder.parse(new InputSource(
@@ -341,6 +354,7 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
         setContentView(binding.getRoot());
 
         fromAndroidManifest = getIntent().getBooleanExtra(FLAG_FROM_ANDROID_MANIFEST, false);
+        editProjectManifest = getIntent().getBooleanExtra(FLAG_EDIT_PROJECT_MANIFEST, false);
         String title = getIntent().getStringExtra("title");
         scId = getIntent().getStringExtra("sc_id");
         activityName = getIntent().getStringExtra("activity_name");
@@ -361,7 +375,7 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
             }
         }
 
-        if (!fromAndroidManifest)
+        if (!fromAndroidManifest && !editProjectManifest)
             beforeContent = FileUtil.readFile(getIntent().getStringExtra("content"));
         binding.editor.setText(beforeContent);
 
@@ -387,9 +401,73 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
 
         UI.addSystemWindowInsetToPadding(binding.appBarLayout, true, true, true, false);
         UI.addSystemWindowInsetToMargin(binding.editor, true, false, true, true);
+        if (editProjectManifest) openProjectManifest();
+    }
+
+    private void openProjectManifest() {
+        binding.editor.setEditable(false);
+        k();
+        new Thread(() -> {
+            try {
+                String generated = new yq(getApplicationContext(), scId).getGeneratedManifest();
+                ManifestMerge.validate(generated);
+                String snapshot = ManifestEdits.read(scId);
+                String source;
+                try {
+                    source = ManifestEdits.apply(snapshot, generated);
+                } catch (Exception conflict) {
+                    ManifestEdits saved = ManifestEdits.decode(snapshot);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        displayManifest(snapshot, saved.baseline, generated, saved.edited);
+                        new MaterialAlertDialogBuilder(this).setTitle("Review saved manifest edits")
+                                .setMessage(conflict.getMessage() + "\n\nYou are viewing the last saved XML. Undo the conflicting edit and save to merge again.")
+                                .setPositiveButton(android.R.string.ok, null).show();
+                    });
+                    return;
+                }
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) displayManifest(snapshot, generated, generated, source);
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    h();
+                    new MaterialAlertDialogBuilder(this).setTitle("Could not open manifest")
+                            .setMessage(error.getMessage()).setPositiveButton(android.R.string.ok, null)
+                            .setOnDismissListener(d -> finish()).show();
+                });
+            }
+        }).start();
+    }
+
+    private void displayManifest(String snapshot, String baseline, String generated, String source) {
+        manifestSnapshot = snapshot;
+        manifestBaseline = baseline;
+        generatedManifest = generated;
+        beforeContent = source;
+        binding.editor.setText(source);
+        binding.editor.setEditable(true);
+        h();
     }
 
     public void save() {
+        if (editProjectManifest) {
+            if (manifestBaseline == null) return;
+            try {
+                String edited = getCodeText();
+                String merged = ManifestMerge.merge(manifestBaseline, edited, generatedManifest);
+                manifestSnapshot = ManifestEdits.save(scId, manifestSnapshot, generatedManifest, merged);
+                manifestBaseline = generatedManifest;
+                beforeContent = merged;
+                if (!edited.equals(merged)) binding.editor.setText(merged);
+                SketchwareUtil.toast("Saved");
+            } catch (Exception error) {
+                new MaterialAlertDialogBuilder(this).setTitle("Manifest edits could not be saved")
+                        .setMessage(error.getMessage()).setPositiveButton(android.R.string.ok, null).show();
+            }
+            return;
+        }
         beforeContent = binding.editor.getText().toString();
 
         if (fromAndroidManifest) {

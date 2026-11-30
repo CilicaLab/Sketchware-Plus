@@ -8,7 +8,6 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.List;
 
-import a.a.a.Ix;
 import a.a.a.eC;
 import a.a.a.jC;
 import a.a.a.jq;
@@ -17,7 +16,6 @@ import mod.hey.studios.util.Helper;
 import sketchware.plus.ai.ProjectSnapshot;
 import sketchware.plus.ai.SkAssistantFragment;
 import sketchware.plus.ai.SourceCodeAide;
-import sketchware.plus.util.library.BuiltInLibraryManager;
 import sketchware.plus.utility.FilePathUtil;
 import sketchware.plus.utility.FileUtil;
 import sketchware.plus.utility.GsonUtils;
@@ -279,10 +277,7 @@ public class ManifestSpecialist extends BaseSpecialist {
             }
 
             yq workspace = new yq(getContext(), getScId());
-            BuiltInLibraryManager builtInLibManager = new BuiltInLibraryManager(getScId());
-            Ix ix = new Ix(dataManager.l, jC.b(getScId()).c, builtInLibManager);
-            ix.setYq(workspace);
-            String regeneratedManifest = ix.a();
+            String regeneratedManifest = workspace.getFileSrc("AndroidManifest.xml", jC.b(getScId()), dataManager, jC.c(getScId()));
             workspace.a("AndroidManifest.xml", regeneratedManifest);
             log("[ManifestSpecialist.applyPermission] Regenerated Manifest successfully (" + (regeneratedManifest != null ? regeneratedManifest.length() : 0) + " chars) and updated workspace.");
 

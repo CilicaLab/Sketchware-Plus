@@ -5,12 +5,10 @@ import android.content.Context;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import a.a.a.Ix;
 import a.a.a.eC;
 import a.a.a.hC;
 import a.a.a.jC;
 import a.a.a.yq;
-import sketchware.plus.util.library.BuiltInLibraryManager;
 
 public class SketchwareManifestBridge {
 
@@ -29,13 +27,8 @@ public class SketchwareManifestBridge {
         try {
             eC dataManager = jC.a(scId);
             hC fileManager = jC.b(scId);
-            BuiltInLibraryManager builtInLibManager = new BuiltInLibraryManager(scId);
-
             yq workspace = new yq(context, scId);
-            Ix ix = new Ix(dataManager.l, fileManager.c, builtInLibManager);
-            ix.setYq(workspace);
-
-            String manifest = ix.a();
+            String manifest = workspace.getFileSrc("AndroidManifest.xml", fileManager, dataManager, jC.c(scId));
             boolean success = manifest != null && !manifest.isEmpty();
             String result = success ? manifest : "<!-- Empty manifest -->";
             log(scId, "[getRawManifest] Success: " + success + " | Generated Manifest Length: " + (manifest != null ? manifest.length() : 0) + " chars.");

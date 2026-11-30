@@ -30,6 +30,8 @@ import mod.jbk.util.LogUtil;
 import mod.hey.studios.project.ProjectSettings;
 import mod.hey.studios.util.ProjectFile;
 import mod.hilal.saif.blocks.CommandBlock;
+import mod.hilal.saif.android_manifest.AndroidManifestInjector;
+import sketchware.plus.xml.ManifestEdits;
 import mod.pranav.viewbinding.ViewBindingBuilder;
 import sketchware.plus.SketchApplication;
 import sketchware.plus.util.library.BuiltInLibraryManager;
@@ -520,7 +522,7 @@ public class yq {
         if (fileName.endsWith("java")) {
             fileUtil.b(javaFilesPath + File.separator + packageNameAsFolders + File.separator + fileName, fileContent);
         } else if (fileName.equals("AndroidManifest.xml")) {
-            fileUtil.b(androidManifestPath, mod.hilal.saif.android_manifest.AndroidManifestInjector.cleanManifestXml(fileContent));
+            fileUtil.b(androidManifestPath, fileContent);
         } else if (fileName.equals("colors.xml") || fileName.equals("styles.xml") || fileName.equals("strings.xml")) {
             fileUtil.b(resDirectoryPath + File.separator + "values" + File.separator + fileName, fileContent);
         } else if (fileName.equals("provider_paths.xml")) {
@@ -988,7 +990,7 @@ public class yq {
             }
         }
 
-        srcCodeBeans.add(new SrcCodeBean("AndroidManifest.xml", CommandBlock.applyCommands("AndroidManifest.xml", ix.a())));
+        srcCodeBeans.add(new SrcCodeBean("AndroidManifest.xml", manifestSource(ix, true)));
         srcCodeBeans.add(new SrcCodeBean("styles.xml", getXMLStyle()));
         srcCodeBeans.add(new SrcCodeBean("colors.xml", getXMLColor()));
         srcCodeBeans.add(new SrcCodeBean("strings.xml", getXMLString()));
@@ -1006,6 +1008,20 @@ public class yq {
      * @return The file's code or an empty String if not found
      */
     public String getFileSrc(String filename, hC projectFileManager, eC projectDataManager, iC projectLibraryManager) {
+        return getFileSrc(filename, projectFileManager, projectDataManager, projectLibraryManager, true);
+    }
+
+    public String getGeneratedManifest() {
+        return getFileSrc("AndroidManifest.xml", jC.b(sc_id), jC.a(sc_id), jC.c(sc_id), false);
+    }
+
+    private String manifestSource(Ix generator, boolean includeDirectEdits) {
+        String generated = AndroidManifestInjector.cleanManifestXml(CommandBlock.applyCommands("AndroidManifest.xml", generator.a()));
+        return includeDirectEdits ? ManifestEdits.forBuild(sc_id, generated) : generated;
+    }
+
+    private String getFileSrc(String filename, hC projectFileManager, eC projectDataManager,
+                              iC projectLibraryManager, boolean includeDirectEdits) {
         a(projectLibraryManager, projectFileManager, projectDataManager);
         CommandBlock.x();
         CommandBlock.loadCommands(wq.b(sc_id) + "/command");
@@ -1045,7 +1061,7 @@ public class yq {
             builder.buildBuiltInLibraryInformation();
             Ix ix = new Ix(N, projectFileManager.b(), builder.getBuiltInLibraryManager());
             ix.setYq(this);
-            return CommandBlock.applyCommands("AndroidManifest.xml", ix.a());
+            return manifestSource(ix, includeDirectEdits);
         }
 
         for (ProjectFileBean file : files) {

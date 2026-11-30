@@ -318,13 +318,18 @@ public class ManageXMLCommandActivity extends BaseAppCompatActivity {
         Executors.newSingleThreadExecutor()
                 .execute(
                         () -> {
-                            String source =
-                                    new yq(getApplicationContext(), sc_id)
-                                            .getFileSrc(
-                                                    filename,
-                                                    jC.b(sc_id),
-                                                    jC.a(sc_id),
-                                                    jC.c(sc_id));
+                            String source;
+                            try {
+                                source = new yq(getApplicationContext(), sc_id)
+                                        .getFileSrc(filename, jC.b(sc_id), jC.a(sc_id), jC.c(sc_id));
+                            } catch (IllegalStateException error) {
+                                runOnUiThread(() -> {
+                                    if (isFinishing() || isDestroyed()) return;
+                                    h();
+                                    SketchwareUtil.toastError(error.getMessage());
+                                });
+                                return;
+                            }
 
                             var dialogBuilder =
                                     new MaterialAlertDialogBuilder(this)

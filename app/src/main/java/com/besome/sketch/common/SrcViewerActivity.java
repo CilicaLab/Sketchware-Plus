@@ -84,7 +84,18 @@ public class SrcViewerActivity extends BaseAppCompatActivity {
             yq.a(libraryManager, fileManager, dataManager, a.a.a.yq.ExportType.SOURCE_CODE_VIEWING);
             ProjectBuilder builder = new ProjectBuilder(this, yq);
             builder.buildBuiltInLibraryInformation();
-            sourceCodeBeans = yq.a(fileManager, dataManager, builder.getBuiltInLibraryManager());
+            try {
+                sourceCodeBeans = yq.a(fileManager, dataManager, builder.getBuiltInLibraryManager());
+            } catch (IllegalStateException error) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    h();
+                    new MaterialAlertDialogBuilder(this).setTitle("Could not generate source")
+                            .setMessage(error.getMessage()).setPositiveButton(android.R.string.ok, null)
+                            .setOnDismissListener(d -> finish()).show();
+                });
+                return;
+            }
 
             try {
                 runOnUiThread(() -> {

@@ -16,8 +16,6 @@ import a.a.a.jC;
 import a.a.a.yq;
 import a.a.a.wq;
 import a.a.a.hC;
-import a.a.a.Ix;
-import sketchware.plus.util.library.BuiltInLibraryManager;
 import mod.hey.studios.util.Helper;
 import sketchware.plus.utility.FileUtil;
 import sketchware.plus.utility.GsonUtils;
@@ -426,10 +424,7 @@ public class SourceCodeAide {
             eC dataManager = jC.a(scId);
             hC fileManager = jC.b(scId);
             yq workspace = new yq(context, scId);
-            BuiltInLibraryManager builtInLibManager = new BuiltInLibraryManager(scId);
-            Ix manifestGenerator = new Ix(dataManager.l, fileManager.b(), builtInLibManager);
-            manifestGenerator.setYq(workspace);
-            return manifestGenerator.a();
+            return workspace.getFileSrc("AndroidManifest.xml", fileManager, dataManager, jC.c(scId));
         } catch (Exception e) {
             return null;
         }
