@@ -597,6 +597,20 @@ public class SkAssistantFragment extends Fragment {
         toolOrchestrator.start(prompt);
     }
 
+    private void ensureStatusInFullHistory(Message statusMsg, int msgIndex) {
+        if (!fullHistoryList.contains(statusMsg)) {
+            if (msgIndex > 0 && msgIndex - 1 < messages.size()) {
+                Message prevMsg = messages.get(msgIndex - 1);
+                int prevPosInFull = fullHistoryList.indexOf(prevMsg);
+                if (prevPosInFull != -1) {
+                    fullHistoryList.add(prevPosInFull + 1, statusMsg);
+                    return;
+                }
+            }
+            fullHistoryList.add(statusMsg);
+        }
+    }
+
     public void setStatus(String status) {
         final boolean isStatusPresent = status != null && !status.isEmpty();
         final boolean isThinking = (isAiRunning || isStatusPresent) && !isRequestCanceled;
@@ -617,10 +631,12 @@ public class SkAssistantFragment extends Fragment {
                     if (existingStatusIndex != -1) {
                         Message statusMsg = messages.get(existingStatusIndex);
                         statusMsg.content = status;
+                        ensureStatusInFullHistory(statusMsg, existingStatusIndex);
                         adapter.notifyItemChanged(existingStatusIndex);
                     } else {
                         Message statusMsg = new Message("status", status);
                         messages.add(statusMsg);
+                        ensureStatusInFullHistory(statusMsg, messages.size() - 1);
                         adapter.notifyItemInserted(messages.size() - 1);
                     }
                     scrollToBottom(false);
@@ -641,6 +657,7 @@ public class SkAssistantFragment extends Fragment {
                                         s.status = isRequestCanceled ? ActivityStep.Status.FAILED : ActivityStep.Status.DONE;
                                     }
                                 }
+                                ensureStatusInFullHistory(statusMsg, existingStatusIndex);
                                 adapter.notifyItemChanged(existingStatusIndex, "payload_steps");
                                 saveHistory();
                             } else {
@@ -650,6 +667,7 @@ public class SkAssistantFragment extends Fragment {
                         } else {
                             if (!isAiRunning) {
                                 messages.remove(existingStatusIndex);
+                                fullHistoryList.remove(statusMsg);
                                 adapter.notifyItemRemoved(existingStatusIndex);
                             }
                         }
@@ -1798,6 +1816,7 @@ public class SkAssistantFragment extends Fragment {
                     if ("status".equals(role)) {
                         msg.isLogFinished = obj.optBoolean("isLogFinished", true);
                         msg.elapsedSeconds = obj.optInt("elapsedSeconds", 0);
+                        msg.isExpanded = obj.optBoolean("isExpanded", false);
                         if (obj.has("steps")) {
                             JSONArray stepsArray = obj.getJSONArray("steps");
                             List<ActivityStep> steps = new ArrayList<>();
@@ -1892,6 +1911,7 @@ public class SkAssistantFragment extends Fragment {
                 if ("status".equals(msg.role)) {
                     obj.put("isLogFinished", msg.isLogFinished);
                     obj.put("elapsedSeconds", msg.elapsedSeconds);
+                    obj.put("isExpanded", msg.isExpanded);
                     if (msg.steps != null) {
                         JSONArray stepsArray = new JSONArray();
                         for (ActivityStep step : msg.steps) {
@@ -2829,10 +2849,11 @@ public class SkAssistantFragment extends Fragment {
             Message statusMsg;
             if (existingStatusIndex != -1) {
                 statusMsg = messages.get(existingStatusIndex);
+                ensureStatusInFullHistory(statusMsg, existingStatusIndex);
             } else {
                 statusMsg = new Message("status", "Working...");
                 messages.add(statusMsg);
-                if (!fullHistoryList.contains(statusMsg)) fullHistoryList.add(statusMsg);
+                ensureStatusInFullHistory(statusMsg, messages.size() - 1);
                 existingStatusIndex = messages.size() - 1;
                 adapter.notifyItemInserted(existingStatusIndex);
             }
@@ -2853,6 +2874,7 @@ public class SkAssistantFragment extends Fragment {
                 adapter.notifyItemChanged(existingStatusIndex, "payload_steps");
             }
             scrollToBottom(false);
+            saveHistory();
         });
     }
 
@@ -2900,6 +2922,7 @@ public class SkAssistantFragment extends Fragment {
             }
 
             adapter.notifyItemChanged(existingStatusIndex, "payload_steps");
+            saveHistory();
         });
     }
 
