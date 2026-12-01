@@ -7,6 +7,7 @@ import androidx.annotation.Nullable;
 import com.besome.sketch.lib.base.BaseAppCompatActivity;
 
 import a.a.a.Lx;
+import mod.hey.studios.code.SrcCodeEditor;
 import mod.hey.studios.util.Helper;
 import sketchware.plus.databinding.ActivityCodeViewerBinding;
 import sketchware.plus.utility.EditorUtils;
@@ -27,9 +28,17 @@ public class CodeViewerActivity extends BaseAppCompatActivity {
         binding = ActivityCodeViewerBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        var code = getIntent().getStringExtra("code");
+        var rawCode = getIntent().getStringExtra("code");
         var scheme = getIntent().getStringExtra("scheme");
         var scId = getIntent().getStringExtra("sc_id");
+
+        String code = rawCode;
+        if (SCHEME_XML.equals(scheme) && code != null && !code.trim().isEmpty()) {
+            String formatted = SrcCodeEditor.prettifyXml(code, 4, getIntent());
+            if (formatted != null && !formatted.trim().isEmpty()) {
+                code = formatted;
+            }
+        }
 
         binding.toolbar.setNavigationOnClickListener(Helper.getBackPressedClickListener(this));
         binding.toolbar.setSubtitle(scId);

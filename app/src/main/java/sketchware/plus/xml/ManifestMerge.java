@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.Objects;
 
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
@@ -50,8 +52,11 @@ public final class ManifestMerge {
         Element fresh = parse(generated);
         mergeElement(base, result, fresh);
         StringWriter output = new StringWriter();
-        TransformerFactory.newInstance().newTransformer().transform(
-                new DOMSource(result.getOwnerDocument()), new StreamResult(output));
+        Transformer transformer = TransformerFactory.newInstance().newTransformer();
+        transformer.setOutputProperty(OutputKeys.ENCODING, "UTF-8");
+        transformer.setOutputProperty(OutputKeys.INDENT, "yes");
+        transformer.setOutputProperty("{http://xml.apache.org/xslt}indent-amount", "4");
+        transformer.transform(new DOMSource(result.getOwnerDocument()), new StreamResult(output));
         String xml = output.toString();
         validate(xml);
         return xml;

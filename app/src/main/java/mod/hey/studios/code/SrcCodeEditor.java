@@ -445,8 +445,13 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
         manifestSnapshot = snapshot;
         manifestBaseline = baseline;
         generatedManifest = generated;
-        beforeContent = source;
-        binding.editor.setText(source);
+        String contentToDisplay = source;
+        String formatted = prettifyXml(source, 4, getIntent());
+        if (formatted != null && !formatted.trim().isEmpty()) {
+            contentToDisplay = formatted;
+        }
+        beforeContent = contentToDisplay;
+        binding.editor.setText(contentToDisplay);
         binding.editor.setEditable(true);
         h();
     }
@@ -457,6 +462,10 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
             try {
                 String edited = getCodeText();
                 String merged = ManifestMerge.merge(manifestBaseline, edited, generatedManifest);
+                String formattedMerged = prettifyXml(merged, 4, getIntent());
+                if (formattedMerged != null && !formattedMerged.trim().isEmpty()) {
+                    merged = formattedMerged;
+                }
                 manifestSnapshot = ManifestEdits.save(scId, manifestSnapshot, generatedManifest, merged);
                 manifestBaseline = generatedManifest;
                 beforeContent = merged;

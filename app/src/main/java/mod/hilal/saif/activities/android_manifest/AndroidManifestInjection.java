@@ -371,9 +371,9 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
     private void showQuickManifestSourceDialog() {
         k();
         new Thread(() -> {
-            String source;
+            String rawSource;
             try {
-                source = new yq(getApplicationContext(), sc_id).getFileSrc("AndroidManifest.xml", jC.b(sc_id), jC.a(sc_id), jC.c(sc_id));
+                rawSource = new yq(getApplicationContext(), sc_id).getFileSrc("AndroidManifest.xml", jC.b(sc_id), jC.a(sc_id), jC.c(sc_id));
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
@@ -383,11 +383,14 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
                 return;
             }
 
+            String formatted = SrcCodeEditor.prettifyXml(rawSource, 4, null);
+            final String finalSource = (formatted != null && !formatted.trim().isEmpty()) ? formatted : rawSource;
+
             runOnUiThread(() -> {
                 if (isFinishing()) return;
                 h();
                 var intent = new Intent(this, CodeViewerActivity.class);
-                intent.putExtra("code", !source.isEmpty() ? source : "Failed to generate source.");
+                intent.putExtra("code", !finalSource.isEmpty() ? finalSource : "Failed to generate source.");
                 intent.putExtra("sc_id", sc_id);
                 intent.putExtra("scheme", CodeViewerActivity.SCHEME_XML);
                 startActivity(intent);
