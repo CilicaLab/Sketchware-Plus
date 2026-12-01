@@ -93,6 +93,7 @@ public class ManageCompatActivity extends BaseAppCompatActivity implements View.
 
         compatLibraryBean = getIntent().getParcelableExtra("compat");
         firebaseLibraryBean = getIntent().getParcelableExtra("firebase");
+        binding.libSwitch.setOnCheckedChangeListener(sketchware.plus.utility.HapticManager::vibrateSwitch);
         binding.layoutSwitch.setOnClickListener(this);
         binding.tvDesc.setText(Helper.getResString(R.string.design_library_appcompat_description));
         binding.tvEnable.setText(Helper.getResString(R.string.design_library_settings_title_enabled));

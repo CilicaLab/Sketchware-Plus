@@ -214,6 +214,7 @@ public class ManageAdmobActivity extends BaseAppCompatActivity implements View.O
         testDeviceAdapter = new TestDeviceAdapter();
         binding.listTestDevice.setAdapter(testDeviceAdapter);
 
+        binding.libSwitch.setOnCheckedChangeListener(sketchware.plus.utility.HapticManager::vibrateSwitch);
         binding.layoutSwitch.setOnClickListener(this);
 
         binding.btnConsole.setText(Helper.getResString(R.string.design_library_admob_button_goto_console));

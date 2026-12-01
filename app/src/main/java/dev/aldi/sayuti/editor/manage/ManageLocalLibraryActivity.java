@@ -483,16 +483,17 @@ public class ManageLocalLibraryActivity extends BaseAppCompatActivity {
                 return true;
             });
 
+            binding.materialSwitch.setOnCheckedChangeListener(null);
             binding.materialSwitch.setChecked(false);
             if (!notAssociatedWithProject) {
-
-                binding.materialSwitch.setOnClickListener(v -> onItemClicked(binding, library.getName()));
 
                 for (Map<String, Object> libraryMap : projectUsedLibs) {
                     if (library.getName().equals(libraryMap.get("name").toString())) {
                         binding.materialSwitch.setChecked(true);
                     }
                 }
+                binding.materialSwitch.setOnCheckedChangeListener(sketchware.plus.utility.HapticManager::vibrateSwitch);
+                binding.materialSwitch.setOnClickListener(v -> onItemClicked(binding, library.getName()));
             } else {
                 binding.materialSwitch.setEnabled(false);
             }

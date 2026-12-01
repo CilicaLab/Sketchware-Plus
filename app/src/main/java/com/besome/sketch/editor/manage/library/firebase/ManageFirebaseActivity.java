@@ -40,6 +40,7 @@ import sketchware.plus.filepicker.FilePickerDialogFragment;
 import sketchware.plus.filepicker.FilePickerOptions;
 import mod.hey.studios.util.Helper;
 import sketchware.plus.R;
+import sketchware.plus.utility.HapticManager;
 import sketchware.plus.utility.FileUtil;
 import sketchware.plus.utility.SketchwareUtil;
 
@@ -200,6 +201,7 @@ public class ManageFirebaseActivity extends BaseAppCompatActivity implements Vie
         LinearLayout switchLayout = findViewById(R.id.layout_switch);
         switchLayout.setOnClickListener(this);
         libSwitch = findViewById(R.id.lib_switch);
+        libSwitch.setOnCheckedChangeListener(HapticManager::vibrateSwitch);
         ((TextView) findViewById(R.id.tv_enable)).setText(Helper.getResString(R.string.design_library_settings_title_enabled));
         ((TextView) findViewById(R.id.tv_title_project_id)).setText(
                 Helper.getResString(R.string.design_library_firebase_title_project_id));

@@ -52,6 +52,7 @@ public class ReviewStepView extends LinearLayout implements Uu {
         binding.listTestDevice.setLayoutManager(new LinearLayoutManager(getContext(), RecyclerView.VERTICAL, false));
         adapter = new TestDevicesAdapter();
         binding.listTestDevice.setAdapter(adapter);
+        binding.libSwitch.setOnCheckedChangeListener(sketchware.plus.utility.HapticManager::vibrateSwitch);
         binding.layoutSwitch.setOnClickListener(view -> binding.libSwitch.setChecked(!binding.libSwitch.isChecked()));
     }
 

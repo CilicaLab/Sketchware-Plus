@@ -43,6 +43,8 @@ public class kv extends LinearLayout implements nv {
     private void initialize() {
         gB.b(this, 600, 200, null);
 
+        binding.libSwitch.setOnCheckedChangeListener(sketchware.plus.utility.HapticManager::vibrateSwitch);
+
         binding.layoutSwitch.setOnClickListener(v -> {
             if (binding.libSwitch.isChecked() || hasFirebaseDetails()) {
                 binding.libSwitch.setChecked(!binding.libSwitch.isChecked());

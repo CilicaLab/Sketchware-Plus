@@ -55,6 +55,7 @@ public class Material3LibraryActivity extends BaseAppCompatActivity {
         }
 
         binding.libSwitch.setOnCheckedChangeListener(getOnCheckedChangeListener());
+        binding.dynamicColorsSwitch.setOnCheckedChangeListener(HapticManager::vibrateSwitch);
 
         binding.layoutSwitchLib.setOnClickListener(view -> binding.libSwitch.setChecked(!binding.libSwitch.isChecked()));
         binding.layoutSwitchDynamicColors.setOnClickListener(view -> {
