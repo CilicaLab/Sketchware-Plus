@@ -337,8 +337,11 @@ public class yq {
      */
 
     public void aa(String iconPath) {
+        if (iconPath == null) return;
+        File iconFile = new File(iconPath);
+        if (!iconFile.exists()) return;
         try {
-            FileUtil.copyDirectory(new File(iconPath), new File(resDirectoryPath + File.separator));
+            FileUtil.copyDirectory(iconFile, new File(resDirectoryPath + File.separator));
         } catch (Exception e2) {
             e2.printStackTrace();
         }

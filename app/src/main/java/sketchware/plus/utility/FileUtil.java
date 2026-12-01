@@ -274,6 +274,9 @@ public class FileUtil {
      * @throws IOException Thrown when something goes wrong while copying.
      */
     public static void copyDirectory(File source, File copyInto) throws IOException {
+        if (source == null || !source.exists()) {
+            return;
+        }
         if (!source.isDirectory()) {
             File parentFile = copyInto.getParentFile();
             if (parentFile == null || parentFile.exists() || parentFile.mkdirs()) {
