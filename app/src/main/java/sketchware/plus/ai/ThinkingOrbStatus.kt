@@ -68,22 +68,6 @@ fun ThinkingOrbStatus(
         startBounce = true
     }
 
-    val bounceY = if (startBounce) {
-        val bounceTransition = rememberInfiniteTransition(label = "bounce_transition")
-        val value by bounceTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = -3f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(650, easing = LinearOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "bounce_y"
-        )
-        value
-    } else {
-        0f
-    }
-
     val targetColor = when (state) {
         OrbState.WORKING -> Color(0xFF2C9BA8)   // Electric Cyan
         OrbState.SEARCHING -> Color(0xFFFFB300) // Golden Amber
@@ -121,15 +105,28 @@ fun ThinkingOrbStatus(
 
         if (statusText != null) {
             Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = statusText,
-                color = effectiveDotColor,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.graphicsLayer {
-                    translationY = bounceY.dp.toPx()
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                statusText.forEachIndexed { index, char ->
+                    if (char == ' ') {
+                        Spacer(modifier = Modifier.width(3.5.dp))
+                    } else {
+                        val charPhase = (time * 1.25f) - (index * 0.28f)
+                        val waveY = if (startBounce) sin(charPhase) * -2.2f else 0f
+
+                        Text(
+                            text = char.toString(),
+                            color = effectiveDotColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.graphicsLayer {
+                                translationY = waveY.dp.toPx()
+                            }
+                        )
+                    }
                 }
-            )
+            }
         }
     }
 }
