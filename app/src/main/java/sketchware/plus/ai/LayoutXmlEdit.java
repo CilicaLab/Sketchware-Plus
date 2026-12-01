@@ -7,9 +7,11 @@ import org.xml.sax.InputSource;
 
 import java.io.StringReader;
 import java.io.StringWriter;
-import java.util.Map;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.OutputKeys;
@@ -22,11 +24,138 @@ final class LayoutXmlEdit {
             + " xmlns:app=\"http://schemas.android.com/apk/res-auto\" xmlns:tools=\"http://schemas.android.com/tools\"";
 
     static String replaceOnce(String current, String find, String replacement) {
-        int start = current.indexOf(find);
-        if (find.isEmpty() || start < 0 || current.indexOf(find, start + 1) >= 0) {
-            throw new IllegalArgumentException("Read the current layout and supply a find string that matches exactly once.");
+        if (current == null) return null;
+        String searchFind = find != null ? find : "";
+        String searchReplacement = replacement != null ? replacement : "";
+
+        // Tier 1: Exact string match
+        if (!searchFind.isEmpty()) {
+            int start = current.indexOf(searchFind);
+            if (start >= 0 && current.indexOf(searchFind, start + 1) < 0) {
+                return current.substring(0, start) + searchReplacement + current.substring(start + searchFind.length());
+            }
         }
-        return current.substring(0, start) + replacement + current.substring(start + find.length());
+
+        // Tier 2: Normalized line-ending match (\r\n -> \n)
+        String currentLf = current.replace("\r\n", "\n");
+        String findLf = searchFind.replace("\r\n", "\n");
+        if (!findLf.isEmpty()) {
+            int start = currentLf.indexOf(findLf);
+            if (start >= 0 && currentLf.indexOf(findLf, start + 1) < 0) {
+                String replacementLf = searchReplacement.replace("\r\n", "\n");
+                return currentLf.substring(0, start) + replacementLf + currentLf.substring(start + findLf.length());
+            }
+        }
+
+        // Tier 3: Flexible whitespace regex match
+        if (!searchFind.isEmpty()) {
+            String regex = buildFlexibleRegex(findLf);
+            if (regex != null) {
+                Pattern p = Pattern.compile(regex, Pattern.DOTALL);
+                Matcher m = p.matcher(currentLf);
+                if (m.find()) {
+                    int start = m.start();
+                    int end = m.end();
+                    if (!m.find()) { // Ensure single unique match
+                        String replacementLf = searchReplacement.replace("\r\n", "\n");
+                        return currentLf.substring(0, start) + replacementLf + currentLf.substring(end);
+                    }
+                }
+            }
+        }
+
+        // Tier 4: ID-based view element replacement
+        String idFromFind = extractViewId(searchFind);
+        String targetId = idFromFind != null ? idFromFind : extractViewId(searchReplacement);
+        if (targetId != null) {
+            int[] range = findViewElementRange(currentLf, targetId);
+            if (range != null) {
+                return currentLf.substring(0, range[0]) + searchReplacement + currentLf.substring(range[1]);
+            }
+        }
+
+        // Diagnostic information on failure
+        Set<String> availableIds;
+        try {
+            availableIds = viewTags(current).keySet();
+        } catch (Exception ignored) {
+            availableIds = null;
+        }
+
+        String idMsg = availableIds != null && !availableIds.isEmpty() ? " Available view IDs in layout: " + availableIds + "." : "";
+        throw new IllegalArgumentException("Read the current layout using get_layout_xml and supply a matching find string or target an existing view ID." + idMsg);
+    }
+
+    private static String extractViewId(String xml) {
+        if (xml == null || xml.isEmpty()) return null;
+        Pattern p = Pattern.compile("android:id=[\"']@\\+?id/([^\"']+)[\"']");
+        Matcher m = p.matcher(xml);
+        if (m.find()) {
+            return m.group(1);
+        }
+        return null;
+    }
+
+    private static int[] findViewElementRange(String xml, String viewId) {
+        if (xml == null || viewId == null) return null;
+        Pattern idPattern = Pattern.compile("android:id=[\"']@\\+?id/" + Pattern.quote(viewId) + "[\"']");
+        Matcher matcher = idPattern.matcher(xml);
+        if (!matcher.find()) return null;
+        int idPos = matcher.start();
+
+        int startPos = -1;
+        for (int i = idPos; i >= 0; i--) {
+            if (xml.charAt(i) == '<' && i + 1 < xml.length() && Character.isLetter(xml.charAt(i + 1))) {
+                startPos = i;
+                break;
+            }
+        }
+        if (startPos < 0) return null;
+
+        int tagEnd = startPos + 1;
+        while (tagEnd < xml.length() && (Character.isLetterOrDigit(xml.charAt(tagEnd)) || xml.charAt(tagEnd) == '.' || xml.charAt(tagEnd) == '_')) {
+            tagEnd++;
+        }
+        String tagName = xml.substring(startPos + 1, tagEnd);
+
+        int depth = 0;
+        int endPos = -1;
+        int pos = startPos;
+        Pattern tagPattern = Pattern.compile("<(/?)" + Pattern.quote(tagName) + "(?>\\s+[^>]*)?>|/>");
+        Matcher tagMatcher = tagPattern.matcher(xml);
+        while (tagMatcher.find(pos)) {
+            String matched = tagMatcher.group(0);
+            if ("/>".equals(matched) && depth == 1) {
+                endPos = tagMatcher.end();
+                break;
+            } else if (matched != null && matched.startsWith("</")) {
+                depth--;
+                if (depth == 0) {
+                    endPos = tagMatcher.end();
+                    break;
+                }
+            } else if (matched != null && matched.startsWith("<")) {
+                depth++;
+            }
+            pos = tagMatcher.end();
+        }
+
+        if (endPos > startPos) {
+            return new int[]{startPos, endPos};
+        }
+        return null;
+    }
+
+    private static String buildFlexibleRegex(String find) {
+        if (find == null || find.trim().isEmpty()) return null;
+        String[] tokens = find.trim().split("\\s+");
+        if (tokens.length == 0) return null;
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < tokens.length; i++) {
+            if (i > 0) sb.append("\\s+");
+            sb.append(Pattern.quote(tokens[i]));
+        }
+        return sb.toString();
     }
 
     // Compare the tag and its attributes only. A changed child doesn't make its
