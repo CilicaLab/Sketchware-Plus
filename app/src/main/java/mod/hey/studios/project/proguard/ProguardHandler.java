@@ -84,23 +84,32 @@ public class ProguardHandler {
                     -dontwarn android.support.**
                     
                     -keep class android.support.annotation.Keep
-                    
                     -keep @android.support.annotation.Keep class * {*;}
-                    
                     -keepclasseswithmembers class * {
                         @android.support.annotation.Keep <methods>;
                     }
-                    
                     -keepclasseswithmembers class * {
                         @android.support.annotation.Keep <fields>;
                     }
-                    
                     -keepclasseswithmembers class * {
                         @android.support.annotation.Keep <init>(...);
                     }
                     
+                    -dontwarn androidx.annotation.**
+                    -keep class androidx.annotation.Keep
+                    -keep @androidx.annotation.Keep class * {*;}
+                    -keepclasseswithmembers class * {
+                        @androidx.annotation.Keep <methods>;
+                    }
+                    -keepclasseswithmembers class * {
+                        @androidx.annotation.Keep <fields>;
+                    }
+                    -keepclasseswithmembers class * {
+                        @androidx.annotation.Keep <init>(...);
+                    }
+                    
                     -keepclassmembers class * {
-                        @android.webkit.JavascriptInterface <methods>;\
+                        @android.webkit.JavascriptInterface <methods>;
                     }
                     
                     -dontwarn android.arch.**
@@ -112,6 +121,9 @@ public class ProguardHandler {
                     -dontwarn androidx.lifecycle.**
                     -keep class androidx.arch.** { *; }
                     -keep class androidx.lifecycle.** { *; }
+                    
+                    -dontwarn kotlinx.coroutines.**
+                    -keep class kotlinx.coroutines.** { *; }
                     """);
 
         return rulePath;
@@ -137,6 +149,7 @@ public class ProguardHandler {
 
         defaultConfig.put("enabled", "false");
         defaultConfig.put("debug", "false");
+        defaultConfig.put("r8", "true");
 
         return new Gson().toJson(defaultConfig);
     }
@@ -201,14 +214,12 @@ public class ProguardHandler {
                 var config = new Gson().fromJson(FileUtil.readFile(config_path), Helper.TYPE_STRING_MAP);
 
                 String enabled = config.get("r8");
-                if (enabled == null) {
-                    r8Enabled = false;
-                } else {
+                if (enabled != null) {
                     r8Enabled = enabled.equals("true");
                 }
 
             } catch (Exception e) {
-                r8Enabled = false;
+                r8Enabled = true;
             }
         }
 

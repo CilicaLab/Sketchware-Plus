@@ -5,6 +5,8 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.CompoundButton;
 
+import androidx.annotation.NonNull;
+
 import com.besome.sketch.lib.base.BaseAppCompatActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
@@ -15,6 +17,7 @@ import mod.agus.jcoderz.editor.manage.library.locallibrary.ManageLocalLibrary;
 import mod.hey.studios.code.SrcCodeEditor;
 import sketchware.plus.R;
 import sketchware.plus.databinding.ManageProguardBinding;
+import sketchware.plus.utility.HapticManager;
 
 public class ManageProguardActivity extends BaseAppCompatActivity
         implements View.OnClickListener, CompoundButton.OnCheckedChangeListener {
@@ -24,16 +27,14 @@ public class ManageProguardActivity extends BaseAppCompatActivity
     private ManageProguardBinding binding;
 
     @Override
-    public void onClick(View v) {
+    public void onClick(@NonNull View v) {
         int id = v.getId();
-        if (id == R.id.ig_toolbar_back) {
-            finish();
-        } else if (id == R.id.ln_pg_rules) {
+        if (id == binding.lnPgRules.getId()) {
             Intent intent = new Intent(this, SrcCodeEditor.class);
             intent.putExtra("title", "proguard-rules.pro");
             intent.putExtra("content", pg.getCustomProguardRules());
             startActivity(intent);
-        } else if (id == R.id.ln_pg_fm) {
+        } else if (id == binding.lnPgFm.getId()) {
             fmDialog();
         }
     }
@@ -81,15 +82,33 @@ public class ManageProguardActivity extends BaseAppCompatActivity
     }
 
     @Override
-    public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+    public void onCheckedChanged(@NonNull CompoundButton buttonView, boolean isChecked) {
+        HapticManager.vibrateSwitch(buttonView, isChecked);
         int id = buttonView.getId();
         if (id == binding.swPgEnabled.getId()) {
             pg.setProguardEnabled(isChecked);
+            updateSubOptionsState(isChecked);
         } else if (id == binding.r8Enabled.getId()) {
             pg.setR8Enabled(isChecked);
         } else if (id == binding.swPgDebug.getId()) {
             pg.setDebugEnabled(isChecked);
         }
+    }
+
+    private void updateSubOptionsState(boolean enabled) {
+        float alpha = enabled ? 1.0f : 0.4f;
+
+        binding.r8Enabled.setEnabled(enabled);
+        binding.r8Enabled.setAlpha(alpha);
+
+        binding.swPgDebug.setEnabled(enabled);
+        binding.swPgDebug.setAlpha(alpha);
+
+        binding.lnPgRules.setEnabled(enabled);
+        binding.lnPgRules.setAlpha(alpha);
+
+        binding.lnPgFm.setEnabled(enabled);
+        binding.lnPgFm.setAlpha(alpha);
     }
 
     @Override
@@ -113,9 +132,11 @@ public class ManageProguardActivity extends BaseAppCompatActivity
     private void initializeLogic() {
         _initToolbar();
         pg = new ProguardHandler(getIntent().getStringExtra("sc_id"));
-        binding.swPgEnabled.setChecked(pg.isShrinkingEnabled());
+        boolean enabled = pg.isShrinkingEnabled();
+        binding.swPgEnabled.setChecked(enabled);
         binding.swPgDebug.setChecked(pg.isDebugFilesEnabled());
         binding.r8Enabled.setChecked(pg.isR8Enabled());
+        updateSubOptionsState(enabled);
     }
 
     private void _initToolbar() {

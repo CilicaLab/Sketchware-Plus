@@ -1429,6 +1429,10 @@ public class ProjectBuilder {
         config.add(yq.proguardAaptRules);
         config.add(proguard.getCustomProguardRules());
         var rules = new ArrayList<>(Arrays.asList(getRJavaRules().split("\n")));
+        if (proguard.isDebugFilesEnabled()) {
+            rules.add("-printseeds " + yq.proguardSeedsPath);
+            rules.add("-printusage " + yq.proguardUsagePath);
+        }
         for (Jp library : builtInLibraryManager.getLibraries()) {
             File f = BuiltInLibraries.getLibraryProguardConfiguration(library.getName());
             if (f.exists()) {
@@ -1446,9 +1450,33 @@ public class ProjectBuilder {
             }
         }
         try {
+            System.gc();
             JarBuilder.INSTANCE.generateJar(new File(yq.compiledClassesPath));
             new R8Compiler(rules, config.toArray(new String[0]), getProguardClasspath().split(":"), jars.toArray(new String[0]), settings.getMinSdkVersion(), yq).compile();
+        } catch (OutOfMemoryError oom) {
+            System.gc();
+            throw new IOException("""
+                    R8 Out Of Memory: The app compilation exceeded the device RAM limit (512MB heap).
+                    
+                    How to resolve:
+                    1. Disable R8 / ProGuard in Code Shrinking Manager, OR
+                    2. Disable 'Full Mode' on large local libraries, OR
+                    3. Switch to ProGuard instead of R8.""", oom);
         } catch (Exception e) {
+            Throwable cause = e;
+            while (cause != null) {
+                if (cause instanceof OutOfMemoryError) {
+                    System.gc();
+                    throw new IOException("""
+                            R8 Out Of Memory: The app compilation exceeded the device RAM limit (512MB heap).
+                            
+                            How to resolve:
+                            1. Disable R8 / ProGuard in Code Shrinking Manager, OR
+                            2. Disable 'Full Mode' on large local libraries, OR
+                            3. Switch to ProGuard instead of R8.""", cause);
+                }
+                cause = cause.getCause();
+            }
             throw new IOException(e);
         }
         LogUtil.d(TAG, "R8 took " + (System.currentTimeMillis() - savedTimeMillis) + " ms");
