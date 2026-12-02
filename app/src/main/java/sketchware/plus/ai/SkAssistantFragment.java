@@ -176,6 +176,7 @@ public class SkAssistantFragment extends Fragment {
     private volatile boolean isRequestCanceled = false;
     private volatile boolean isAiRunning = false;
     private boolean isSendButtonThinking = false;
+    private boolean userHasScrolledUp = false;
 
     public long aiRunStartTime = 0;
     private final Handler elapsedTimerHandler = new Handler(Looper.getMainLooper());
@@ -358,9 +359,25 @@ public class SkAssistantFragment extends Fragment {
 
         recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
+            public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+                super.onScrollStateChanged(recyclerView, newState);
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    if (!isAtBottomStrict()) {
+                        userHasScrolledUp = true;
+                    }
+                }
+            }
+
+            @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 super.onScrolled(recyclerView, dx, dy);
                 updateFabScrollBottomVisibility();
+
+                if (dy < 0) {
+                    userHasScrolledUp = true;
+                } else if (isAtBottomStrict()) {
+                    userHasScrolledUp = false;
+                }
 
                 LinearLayoutManager layoutManager = (LinearLayoutManager) recyclerView.getLayoutManager();
                 if (layoutManager != null && dy < 0) {
@@ -520,16 +537,23 @@ public class SkAssistantFragment extends Fragment {
         }
     }
 
-    public boolean isAtBottom() {
+    public boolean isAtBottomStrict() {
         if (recyclerView == null || adapter == null) return true;
         RecyclerView.LayoutManager lm = recyclerView.getLayoutManager();
         if (lm instanceof LinearLayoutManager llm) {
-            int lastVisiblePos = llm.findLastVisibleItemPosition();
+            int lastVisiblePos = llm.findLastCompletelyVisibleItemPosition();
+            if (lastVisiblePos == RecyclerView.NO_POSITION) {
+                lastVisiblePos = llm.findLastVisibleItemPosition();
+            }
             int totalItems = adapter.getItemCount();
             if (totalItems <= 0 || lastVisiblePos == RecyclerView.NO_POSITION) return true;
-            return (totalItems - 1 - lastVisiblePos) <= 3;
+            return lastVisiblePos >= totalItems - 1;
         }
         return true;
+    }
+
+    public boolean isAtBottom() {
+        return isAtBottomStrict();
     }
 
     public void scrollToBottom() {
@@ -538,16 +562,20 @@ public class SkAssistantFragment extends Fragment {
 
     public void scrollToBottom(boolean force) {
         if (recyclerView == null || messages == null || messages.isEmpty()) return;
-        if (!force && !isAtBottom()) {
-            updateFabScrollBottomVisibility();
-            return;
+        if (force) {
+            userHasScrolledUp = false;
+        } else {
+            if (userHasScrolledUp || (recyclerView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) || !isAtBottomStrict()) {
+                updateFabScrollBottomVisibility();
+                return;
+            }
         }
         recyclerView.post(() -> {
             if (adapter != null && messages.size() > 0) {
                 int targetPos = messages.size() - 1;
                 recyclerView.scrollToPosition(targetPos);
                 recyclerView.postDelayed(() -> {
-                    if (adapter != null && messages.size() > 0) {
+                    if (adapter != null && messages.size() > 0 && !userHasScrolledUp && recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) {
                         recyclerView.scrollToPosition(messages.size() - 1);
                         updateFabScrollBottomVisibility();
                     }
@@ -561,6 +589,7 @@ public class SkAssistantFragment extends Fragment {
         this.lastUserPrompt = prompt;
         isRequestCanceled = false;
         isAiRunning = true;
+        userHasScrolledUp = false;
         Context context = getContext();
         if (context == null) return;
         
@@ -2578,6 +2607,7 @@ public class SkAssistantFragment extends Fragment {
                 }
                 composeOrb.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed.INSTANCE);
                 rvSteps.setLayoutManager(new LinearLayoutManager(itemView.getContext()));
+                rvSteps.setNestedScrollingEnabled(false);
                 RecyclerView.ItemAnimator childAnimator = rvSteps.getItemAnimator();
                 if (childAnimator instanceof SimpleItemAnimator) {
                     ((SimpleItemAnimator) childAnimator).setSupportsChangeAnimations(false);

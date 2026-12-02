@@ -113,7 +113,8 @@ fun ThinkingOrbStatus(
                         Spacer(modifier = Modifier.width(3.5.dp))
                     } else {
                         val charPhase = (time * 1.25f) - (index * 0.28f)
-                        val waveY = if (startBounce) sin(charPhase) * -2.2f else 0f
+                        // Smooth wave where 0 is flat at baseline and wave only moves upward
+                        val waveY = if (startBounce) -((sin(charPhase) + 1f) / 2f) * 3.2f else 0f
 
                         Text(
                             text = char.toString(),
