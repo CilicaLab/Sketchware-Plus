@@ -329,10 +329,10 @@ public class SkAssistantFragment extends Fragment {
 
             v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), keyboardHeight);
             
-            if (isKeyboardVisible && !messages.isEmpty()) {
+            if (isKeyboardVisible && !messages.isEmpty() && !userHasScrolledUp && isAtBottomStrict()) {
                 recyclerView.postDelayed(() -> {
-                    if (adapter.getItemCount() > 0) {
-                        recyclerView.smoothScrollToPosition(adapter.getItemCount() - 1);
+                    if (adapter != null && adapter.getItemCount() > 0 && !userHasScrolledUp && isAtBottomStrict()) {
+                        scrollToBottom(false);
                     }
                 }, 100);
             }

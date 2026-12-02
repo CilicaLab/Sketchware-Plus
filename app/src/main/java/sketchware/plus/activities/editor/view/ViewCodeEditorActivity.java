@@ -127,6 +127,8 @@ public class ViewCodeEditorActivity extends BaseAppCompatActivity {
             setNote(null);
         });
         binding.noteCard.setOnClickListener(v -> toAppCompat());
+
+        sketchware.plus.utility.UI.addSystemWindowInsetToPadding(binding.getRoot(), true, true, true, true);
     }
 
     @Override

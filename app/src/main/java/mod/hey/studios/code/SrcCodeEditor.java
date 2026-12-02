@@ -399,8 +399,7 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
         loadCESettings(this, binding.editor, "act", true);
         loadToolbar();
 
-        UI.addSystemWindowInsetToPadding(binding.appBarLayout, true, true, true, false);
-        UI.addSystemWindowInsetToMargin(binding.editor, true, false, true, true);
+        UI.addSystemWindowInsetToPadding(binding.getRoot(), true, true, true, true);
         if (editProjectManifest) openProjectManifest();
     }
 

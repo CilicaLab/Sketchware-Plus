@@ -618,19 +618,9 @@ public class CodeEditorLayout extends LinearLayout implements TextWatcher {
 
         int line = textView.getLayout().getLineForVertical(top);
         int start = textView.getLayout().getLineStart(line);
-        int first = textView.getLayout().getLineStart(line + 1);
 
         line = textView.getLayout().getLineForVertical(top + height);
         int end = textView.getLayout().getLineEnd(line);
-        int last = (line == 0) ? end :
-                textView.getLayout().getLineStart(line - 1);
-
-        // Move selection if outside range
-        if (textView.getSelectionStart() < start)
-            textView.setSelection(first);
-
-        if (textView.getSelectionStart() > end)
-            textView.setSelection(last);
 
         // Get editable
         Editable editable = textView.getEditableText();

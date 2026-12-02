@@ -58,8 +58,7 @@ public class AsdCodeEditorActivity extends BaseAppCompatActivity {
 
         loadToolbar(title);
 
-        UI.addSystemWindowInsetToPadding(binding.appBarLayout, true, true, true, false);
-        UI.addSystemWindowInsetToMargin(binding.editor, true, false, true, true);
+        UI.addSystemWindowInsetToPadding(binding.getRoot(), true, true, true, true);
     }
 
     public void save() {
