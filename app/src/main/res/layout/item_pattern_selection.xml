@@ -3,36 +3,49 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/card"
     style="?attr/materialCardViewFilledStyle"
-    android:layout_width="88dp"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="6dp"
     android:checkable="true"
     android:clickable="true"
     android:focusable="true"
     app:cardBackgroundColor="?attr/colorSurfaceContainer"
-    app:shapeAppearanceOverlay="?attr/shapeAppearanceCornerMedium">
+    app:shapeAppearanceOverlay="?attr/shapeAppearanceCornerLarge">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="8dp">
+        android:padding="12dp">
 
-        <ImageView
-            android:id="@+id/icon"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:scaleType="centerInside"
-            app:tint="?attr/colorPrimary" />
+        <com.google.android.material.card.MaterialCardView
+            style="?attr/materialCardViewFilledStyle"
+            android:layout_width="match_parent"
+            android:layout_height="72dp"
+            android:clickable="false"
+            android:focusable="false"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+            app:cardElevation="0dp"
+            app:shapeAppearanceOverlay="?attr/shapeAppearanceCornerMedium"
+            app:strokeWidth="0dp">
+
+            <ImageView
+                android:id="@+id/icon"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:layout_gravity="center"
+                android:scaleType="fitCenter"
+                app:tint="?attr/colorPrimary" />
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="10dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textAppearance="?attr/textAppearanceLabelMedium" />
+            android:textAppearance="?attr/textAppearanceTitleSmall" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

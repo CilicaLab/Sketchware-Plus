@@ -217,7 +217,7 @@ public class SettingsAppearanceFragment extends qA {
     private void initializePatternSettings() {
         int selectedPattern = AssistantPatternManager.getSelectedPattern(requireContext());
         PatternAdapter adapter = new PatternAdapter(selectedPattern);
-        binding.patternRecycler.setLayoutManager(new GridLayoutManager(requireContext(), 3));
+        binding.patternRecycler.setLayoutManager(new GridLayoutManager(requireContext(), 2));
         binding.patternRecycler.setAdapter(adapter);
     }
 

@@ -36,7 +36,7 @@ import java.util.Locale;
 
 /**
  * Status bar header for the Sketchware layout canvas preview.
- * Live time, signal, Wi-Fi and a One UI 8.5 (Galaxy S26) style battery:
+ * Live time, signal, Wi-Fi and a One UI 8.5 style battery:
  * wide thin capsule, percentage number INSIDE the pill, fill level with
  * inverted text colour over the filled part, green when charging.
  */
@@ -328,7 +328,7 @@ public class CanvasStatusBarView extends LinearLayout {
     }
 
     // =========================================================================
-    // One UI 8.5 (S26) battery: wide thin capsule, number inside
+    // One UI 8.5 battery: wide thin capsule, number inside
     // =========================================================================
     public static class BatteryPillView extends View {
         private int batteryLevel = 85;
