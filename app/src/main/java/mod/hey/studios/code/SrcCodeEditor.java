@@ -171,26 +171,41 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
     }
 
     public static void selectTheme(CodeEditor ed, int which) {
+        boolean isTextMate = ed.getEditorLanguage() instanceof TextMateLanguage;
         EditorColorScheme scheme;
-        switch (which) {
-            case 0 -> scheme = new EditorColorScheme();
-            case 1 -> scheme = new SchemeGitHub();
-            case 2 -> scheme = new SchemeEclipse();
-            case 3 -> scheme = new SchemeDarcula();
-            case 4 -> scheme = new SchemeVS2019();
-            case 5 -> scheme = new SchemeNotepadXX();
-            case 6 -> scheme = CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA);
-            case 7 -> scheme = CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_MONOKAI);
-            case 8 -> scheme = CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_SOLARIZED_DARK);
-            case 9 -> scheme = CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_ONE_DARK);
-            case 10 -> scheme = CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_NORD);
-            default -> {
-                if (which >= 6) {
-                    scheme = CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA);
-                } else {
-                    scheme = new SchemeDarcula();
-                }
-            }
+        if (isTextMate) {
+            scheme = switch (which) {
+                case 1 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_GITHUB);
+                case 2 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_GITHUB);
+                case 3 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA);
+                case 4 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_ONE_DARK);
+                case 5 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_GITHUB);
+                case 6 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA);
+                case 7 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_MONOKAI);
+                case 8 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_SOLARIZED_DARK);
+                case 9 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_ONE_DARK);
+                case 10 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_NORD);
+                default -> ThemeUtils.isDarkThemeEnabled(ed.getContext()) ?
+                        CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA) :
+                        CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_GITHUB);
+            };
+        } else {
+            scheme = switch (which) {
+                case 0 -> new EditorColorScheme();
+                case 1 -> new SchemeGitHub();
+                case 2 -> new SchemeEclipse();
+                case 3 -> new SchemeDarcula();
+                case 4 -> new SchemeVS2019();
+                case 5 -> new SchemeNotepadXX();
+                case 6 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA);
+                case 7 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_MONOKAI);
+                case 8 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_SOLARIZED_DARK);
+                case 9 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_ONE_DARK);
+                case 10 -> CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_NORD);
+                default -> which >= 6 ?
+                        CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA) :
+                        new SchemeDarcula();
+            };
         }
         ed.setColorScheme(scheme);
     }
@@ -379,24 +394,19 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
             beforeContent = FileUtil.readFile(getIntent().getStringExtra("content"));
         binding.editor.setText(beforeContent);
 
-        if (title.endsWith(".java")) {
-            binding.editor.setEditorLanguage(new JavaLanguage());
-            languageId = 0;
-        } else if (title.endsWith(".kt")) {
-            binding.editor.setEditorLanguage(CodeEditorLanguages.loadTextMateLanguage(CodeEditorLanguages.SCOPE_NAME_KOTLIN));
-            binding.editor.setColorScheme(CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA));
-            languageId = 1;
-        } else if (title.endsWith(".xml")) {
-            binding.editor.setEditorLanguage(CodeEditorLanguages.loadTextMateLanguage(CodeEditorLanguages.SCOPE_NAME_XML));
-            if (ThemeUtils.isDarkThemeEnabled(getApplicationContext())) {
-                binding.editor.setColorScheme(CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA));
-            } else {
-                binding.editor.setColorScheme(CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_GITHUB));
-            }
-            languageId = 2;
+        loadCESettings(this, binding.editor, "act", false);
+
+        String lowerTitle = title != null ? title.toLowerCase() : "";
+        if (lowerTitle.endsWith(".java")) {
+            selectLanguage(binding.editor, 0);
+        } else if (lowerTitle.endsWith(".kt") || lowerTitle.endsWith(".kotlin")) {
+            selectLanguage(binding.editor, 1);
+        } else if (lowerTitle.endsWith(".xml") || lowerTitle.contains("manifest") || editProjectManifest || fromAndroidManifest) {
+            selectLanguage(binding.editor, 2);
+        } else {
+            selectLanguage(binding.editor, 0);
         }
 
-        loadCESettings(this, binding.editor, "act", true);
         loadToolbar();
 
         UI.addSystemWindowInsetToPadding(binding.getRoot(), true, true, true, true);
