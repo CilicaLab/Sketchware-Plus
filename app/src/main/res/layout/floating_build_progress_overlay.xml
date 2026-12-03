@@ -10,13 +10,14 @@
     android:orientation="vertical"
     android:padding="20dp">
 
-    <!-- Compact Round Floating Progress Badge -->
+    <!-- Compact round progress badge -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/floating_card"
         style="?attr/materialCardViewFilledStyle"
         android:layout_width="72dp"
         android:layout_height="72dp"
         android:clickable="true"
+        android:contentDescription="Build progress"
         android:focusable="true"
         app:cardCornerRadius="36dp"
         app:cardElevation="8dp"
@@ -25,14 +26,14 @@
 
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:layout_gravity="center">
+            android:layout_height="match_parent">
 
             <com.google.android.material.progressindicator.CircularProgressIndicator
                 android:id="@+id/floating_circular_progress"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:indeterminate="true"
                 app:indicatorColor="?attr/colorPrimary"
                 app:indicatorSize="60dp"
                 app:trackColor="?attr/colorSurfaceContainerHighest"
@@ -52,7 +53,7 @@
 
     </com.google.android.material.card.MaterialCardView>
 
-    <!-- Expanded Details Tooltip Card -->
+    <!-- Expanded details card -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/floating_details_card"
         style="?attr/materialCardViewElevatedStyle"
@@ -84,34 +85,29 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:ellipsize="end"
-                android:maxLines="4"
+                android:maxLines="6"
                 android:text="Starting build..."
                 android:textAppearance="?attr/textAppearanceBodyMedium"
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_floating_open"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_gravity="end"
                 android:layout_marginTop="10dp"
-                android:gravity="end"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_floating_open"
-                    style="?attr/borderlessButtonStyle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:minWidth="0dp"
-                    android:minHeight="36dp"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="4dp"
-                    android:text="Open App"
-                    android:textColor="?attr/colorPrimary"
-                    android:textSize="13sp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp" />
-
-            </LinearLayout>
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="36dp"
+                android:paddingStart="12dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="4dp"
+                android:text="Open App"
+                android:textColor="?attr/colorPrimary"
+                android:textSize="13sp" />
 
         </LinearLayout>
 

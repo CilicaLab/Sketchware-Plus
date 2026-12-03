@@ -33,30 +33,34 @@ public class FloatingBuildProgressManager {
     private static final String TAG = "FloatingBuildProgress";
     public static final String PREF_KEY_FLOATING_PROGRESS = "P12_FLOATING_BUILD_PROGRESS";
     private static final String PREFS_NAME = "P12";
+    private static final int TOTAL_STEPS = 20;
 
     @SuppressLint("StaticFieldLeak")
     private static FloatingBuildProgressManager instance;
 
     private final Context appContext;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    // Only touched on the main thread
     private WindowManager windowManager;
     private View overlayView;
     private WindowManager.LayoutParams layoutParams;
-
     private CircularProgressIndicator circularProgress;
     private TextView tvPercent;
     private TextView tvStatus;
+    private TextView tvTitle;
+    private MaterialButton btnOpenApp;
     private MaterialCardView detailsCard;
     private MaterialCardView floatingCard;
 
     private volatile boolean isShowing = false;
     private volatile boolean isAppInBackground = false;
     private volatile boolean isErrorState = false;
+    private boolean errorApplied = false; // main thread only, stops repeated shake
 
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
-
-    private String lastMessage = "Starting build...";
-    private int lastStep = 0;
-    private int maxStepSeen = 0;
+    private volatile String lastMessage = "Starting build...";
+    private volatile int lastStep = 0;
+    private volatile int maxStepSeen = 0;
 
     private FloatingBuildProgressManager(Context context) {
         this.appContext = context.getApplicationContext();
@@ -97,45 +101,40 @@ public class FloatingBuildProgressManager {
         this.isErrorState = false;
 
         mainHandler.post(() -> {
+            errorApplied = false;
             if (overlayView == null) return;
 
             try {
-                ContextThemeWrapper themedContext = new ContextThemeWrapper(appContext, R.style.Theme_SketchwarePro);
-                int primaryColor = MaterialColors.getColor(themedContext, R.attr.colorPrimary, Color.BLUE);
-                int onSurfaceColor = MaterialColors.getColor(themedContext, R.attr.colorOnSurface, Color.BLACK);
-                int onSurfaceVariant = MaterialColors.getColor(themedContext, R.attr.colorOnSurfaceVariant, Color.GRAY);
+                ContextThemeWrapper themed = themed();
+                int primaryColor = MaterialColors.getColor(themed, R.attr.colorPrimary, Color.BLUE);
+                int onSurfaceColor = MaterialColors.getColor(themed, R.attr.colorOnSurface, Color.BLACK);
+                int onSurfaceVariant = MaterialColors.getColor(themed, R.attr.colorOnSurfaceVariant, Color.GRAY);
 
                 if (tvPercent != null) {
                     tvPercent.setText("0%");
                     tvPercent.setTextColor(onSurfaceColor);
                     tvPercent.setTextSize(12);
                 }
-
                 if (tvStatus != null) {
                     tvStatus.setText("Starting build...");
                     tvStatus.setTextColor(onSurfaceVariant);
                 }
-
-                TextView tvTitle = overlayView.findViewById(R.id.tv_floating_title);
                 if (tvTitle != null) {
                     tvTitle.setText("Building project...");
                     tvTitle.setTextColor(primaryColor);
                 }
-
-                MaterialButton btnOpenApp = overlayView.findViewById(R.id.btn_floating_open);
                 if (btnOpenApp != null) {
                     btnOpenApp.setText("Open App");
                     btnOpenApp.setTextColor(primaryColor);
                 }
-
                 if (circularProgress != null) {
                     circularProgress.setIndicatorColor(primaryColor);
                     circularProgress.setIndeterminate(true);
                 }
-
                 if (floatingCard != null) {
+                    floatingCard.setTranslationX(0f);
                     floatingCard.setStrokeColor(primaryColor);
-                    floatingCard.setStrokeWidth((int) (appContext.getResources().getDisplayMetrics().density * 2.0f));
+                    floatingCard.setStrokeWidth(dp(2f));
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Failed to reset floating progress UI", e);
@@ -154,6 +153,9 @@ public class FloatingBuildProgressManager {
             try {
                 if (overlayView != null) return;
 
+                // dismissed again before this ran
+                if (!isShowing) return;
+
                 windowManager = (WindowManager) appContext.getSystemService(Context.WINDOW_SERVICE);
                 if (windowManager == null) {
                     isShowing = false;
@@ -167,30 +169,30 @@ public class FloatingBuildProgressManager {
                         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                         PixelFormat.TRANSLUCENT
                 );
-
                 layoutParams.gravity = Gravity.TOP | Gravity.END;
                 layoutParams.x = 48;
                 layoutParams.y = 220;
 
-                ContextThemeWrapper themedContext = new ContextThemeWrapper(appContext, R.style.Theme_SketchwarePro);
-                overlayView = LayoutInflater.from(themedContext).inflate(R.layout.floating_build_progress_overlay, null);
+                View view = LayoutInflater.from(themed()).inflate(R.layout.floating_build_progress_overlay, null);
 
-                circularProgress = overlayView.findViewById(R.id.floating_circular_progress);
-                tvPercent = overlayView.findViewById(R.id.tv_floating_percent);
-                tvStatus = overlayView.findViewById(R.id.tv_floating_status);
-                detailsCard = overlayView.findViewById(R.id.floating_details_card);
-                floatingCard = overlayView.findViewById(R.id.floating_card);
-                MaterialButton btnOpenApp = overlayView.findViewById(R.id.btn_floating_open);
+                circularProgress = view.findViewById(R.id.floating_circular_progress);
+                tvPercent = view.findViewById(R.id.tv_floating_percent);
+                tvStatus = view.findViewById(R.id.tv_floating_status);
+                tvTitle = view.findViewById(R.id.tv_floating_title);
+                detailsCard = view.findViewById(R.id.floating_details_card);
+                floatingCard = view.findViewById(R.id.floating_card);
+                btnOpenApp = view.findViewById(R.id.btn_floating_open);
 
                 setupTouchAndDragListener();
-
                 if (btnOpenApp != null) {
                     btnOpenApp.setOnClickListener(v -> bringAppToForeground());
                 }
 
-                windowManager.addView(overlayView, layoutParams);
+                windowManager.addView(view, layoutParams);
+                overlayView = view; // only set after addView succeeded
                 Log.d(TAG, "Floating progress overlay shown successfully");
 
+                errorApplied = false;
                 if (isErrorState) {
                     applyErrorStateValues();
                 } else {
@@ -198,8 +200,8 @@ public class FloatingBuildProgressManager {
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Failed to show floating progress overlay", e);
+                clearViewRefs();
                 isShowing = false;
-                overlayView = null;
             }
         });
     }
@@ -210,14 +212,12 @@ public class FloatingBuildProgressManager {
         if (step > maxStepSeen) {
             maxStepSeen = step;
         }
-        int displayStep = maxStepSeen;
+        final int displayStep = maxStepSeen;
         this.lastMessage = message;
         this.lastStep = displayStep;
 
         if (isAppInBackground && !isShowing) {
-            if (isFeatureEnabled(appContext) && hasOverlayPermission(appContext)) {
-                showOverlay();
-            }
+            showOverlay();
         }
 
         if (isShowing) {
@@ -227,38 +227,37 @@ public class FloatingBuildProgressManager {
 
     public void showBuildError(String errorMessage) {
         this.isErrorState = true;
-        this.lastMessage = (errorMessage != null && !errorMessage.isEmpty()) ? errorMessage : "Build failed. Tap to view error details.";
+        this.lastMessage = (errorMessage != null && !errorMessage.isEmpty())
+                ? errorMessage : "Build failed. Tap to view error details.";
 
-        if (!isShowing) {
-            if (isFeatureEnabled(appContext) && hasOverlayPermission(appContext) && isAppInBackground) {
-                showOverlay();
-            }
+        if (!isShowing && isAppInBackground) {
+            showOverlay();
         }
 
-        if (isShowing || overlayView != null) {
-            mainHandler.post(this::applyErrorStateValues);
-        }
+        // posted after showOverlay's own post, so the view exists by then
+        mainHandler.post(() -> {
+            if (overlayView != null) applyErrorStateValues();
+        });
     }
 
     private void applyCurrentProgressValues(String message, int step) {
         if (overlayView == null || isErrorState) return;
 
         try {
-            int totalSteps = 20;
-            int percent = Math.min(100, Math.max(0, (step * 100) / totalSteps));
+            int percent = Math.min(100, Math.max(0, (step * 100) / TOTAL_STEPS));
 
             if (circularProgress != null) {
-                boolean isIndeterminate = (step <= 0);
-                circularProgress.setIndeterminate(isIndeterminate);
-                if (!isIndeterminate) {
+                boolean indeterminate = step <= 0;
+                if (circularProgress.isIndeterminate() != indeterminate) {
+                    circularProgress.setIndeterminate(indeterminate);
+                }
+                if (!indeterminate) {
                     circularProgress.setProgress(percent, true);
                 }
             }
-
             if (tvPercent != null) {
                 tvPercent.setText(percent + "%");
             }
-
             if (tvStatus != null && message != null) {
                 tvStatus.setText(message);
             }
@@ -271,59 +270,44 @@ public class FloatingBuildProgressManager {
         if (overlayView == null) return;
 
         try {
-            ContextThemeWrapper themedContext = new ContextThemeWrapper(appContext, R.style.Theme_SketchwarePro);
-            int errorColor = MaterialColors.getColor(themedContext, R.attr.colorError, Color.RED);
+            int errorColor = MaterialColors.getColor(themed(), R.attr.colorError, Color.RED);
 
-            // 1. Text updates
             if (tvPercent != null) {
                 tvPercent.setText("!");
                 tvPercent.setTextColor(errorColor);
                 tvPercent.setTextSize(22);
             }
-
             if (tvStatus != null) {
                 tvStatus.setText(lastMessage);
             }
-
-            TextView tvTitle = overlayView.findViewById(R.id.tv_floating_title);
             if (tvTitle != null) {
                 tvTitle.setText("Build Failed");
                 tvTitle.setTextColor(errorColor);
             }
-
-            MaterialButton btnOpenApp = overlayView.findViewById(R.id.btn_floating_open);
             if (btnOpenApp != null) {
                 btnOpenApp.setText("View Error");
                 btnOpenApp.setTextColor(errorColor);
             }
-
-            // 2. Circular progress turns red
             if (circularProgress != null) {
                 circularProgress.setIndeterminate(false);
                 circularProgress.setIndicatorColor(errorColor);
                 circularProgress.setProgress(100, true);
             }
-
-            // 3. Card stroke turns red
             if (floatingCard != null) {
                 floatingCard.setStrokeColor(errorColor);
-                floatingCard.setStrokeWidth((int) (appContext.getResources().getDisplayMetrics().density * 2.5f));
+                floatingCard.setStrokeWidth(dp(2.5f));
 
-                // 4. Smooth shake / error attention animation
-                ObjectAnimator shakeAnimator = ObjectAnimator.ofFloat(floatingCard, "translationX", 0f, 16f, -16f, 12f, -12f, 6f, -6f, 0f);
-                shakeAnimator.setDuration(550);
-                shakeAnimator.start();
-            }
-
-            // Expand details card so error message is immediately visible
-            if (detailsCard != null && detailsCard.getVisibility() != View.VISIBLE) {
-                detailsCard.setVisibility(View.VISIBLE);
-                if (windowManager != null && layoutParams != null) {
-                    windowManager.updateViewLayout(overlayView, layoutParams);
+                if (!errorApplied) { // shake once only
+                    ObjectAnimator shake = ObjectAnimator.ofFloat(floatingCard, "translationX",
+                            0f, 16f, -16f, 12f, -12f, 6f, -6f, 0f);
+                    shake.setDuration(550);
+                    shake.start();
                 }
             }
-
-            Log.d(TAG, "Floating build error state applied");
+            if (detailsCard != null && detailsCard.getVisibility() != View.VISIBLE) {
+                detailsCard.setVisibility(View.VISIBLE);
+            }
+            errorApplied = true;
         } catch (Exception e) {
             Log.e(TAG, "Failed to apply build error state", e);
         }
@@ -333,10 +317,12 @@ public class FloatingBuildProgressManager {
         if (!isShowing && overlayView == null) return;
 
         isShowing = false;
-        isErrorState = false;
         maxStepSeen = 0;
+        isErrorState = false;
 
         mainHandler.post(() -> {
+            // a newer showOverlay() may already be queued/active: don't kill it
+            if (isShowing) return;
             try {
                 if (overlayView != null && windowManager != null) {
                     windowManager.removeView(overlayView);
@@ -345,15 +331,8 @@ public class FloatingBuildProgressManager {
             } catch (Exception e) {
                 Log.e(TAG, "Error dismissing floating progress overlay", e);
             } finally {
-                overlayView = null;
-                circularProgress = null;
-                tvPercent = null;
-                tvStatus = null;
-                detailsCard = null;
-                floatingCard = null;
-                windowManager = null;
-                isShowing = false;
-                isErrorState = false;
+                clearViewRefs();
+                errorApplied = false;
             }
         });
     }
@@ -362,9 +341,31 @@ public class FloatingBuildProgressManager {
         return isShowing;
     }
 
+    private void clearViewRefs() {
+        overlayView = null;
+        circularProgress = null;
+        tvPercent = null;
+        tvStatus = null;
+        tvTitle = null;
+        btnOpenApp = null;
+        detailsCard = null;
+        floatingCard = null;
+        windowManager = null;
+    }
+
+    private ContextThemeWrapper themed() {
+        return new ContextThemeWrapper(appContext, R.style.Theme_SketchwarePro);
+    }
+
+    private int dp(float v) {
+        return (int) (appContext.getResources().getDisplayMetrics().density * v);
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     private void setupTouchAndDragListener() {
         if (floatingCard == null) return;
+
+        final int touchSlop = dp(4f);
 
         floatingCard.setOnTouchListener(new View.OnTouchListener() {
             private int initialX;
@@ -377,7 +378,7 @@ public class FloatingBuildProgressManager {
             public boolean onTouch(View v, MotionEvent event) {
                 if (layoutParams == null || windowManager == null || overlayView == null) return false;
 
-                switch (event.getAction()) {
+                switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         initialX = layoutParams.x;
                         initialY = layoutParams.y;
@@ -387,27 +388,32 @@ public class FloatingBuildProgressManager {
                         return true;
 
                     case MotionEvent.ACTION_MOVE:
-                        float deltaX = event.getRawX() - initialTouchX;
-                        float deltaY = event.getRawY() - initialTouchY;
-
-                        if (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10) {
+                        float dx = event.getRawX() - initialTouchX;
+                        float dy = event.getRawY() - initialTouchY;
+                        if (Math.abs(dx) > touchSlop || Math.abs(dy) > touchSlop) {
                             isClick = false;
                         }
-
-                        layoutParams.x = initialX - (int) deltaX;
-                        layoutParams.y = initialY + (int) deltaY;
-
-                        try {
-                            windowManager.updateViewLayout(overlayView, layoutParams);
-                        } catch (Exception e) {
-                            Log.e(TAG, "Error updating window layout", e);
+                        if (!isClick) {
+                            // gravity END: x grows toward the left
+                            layoutParams.x = initialX - (int) dx;
+                            layoutParams.y = initialY + (int) dy;
+                            try {
+                                windowManager.updateViewLayout(overlayView, layoutParams);
+                            } catch (Exception e) {
+                                Log.e(TAG, "Error updating window layout", e);
+                            }
                         }
                         return true;
 
                     case MotionEvent.ACTION_UP:
                         if (isClick) {
+                            v.performClick();
                             toggleDetailsVisibility();
                         }
+                        return true;
+
+                    case MotionEvent.ACTION_CANCEL:
+                        isClick = false;
                         return true;
                 }
                 return false;
@@ -416,27 +422,30 @@ public class FloatingBuildProgressManager {
     }
 
     private void toggleDetailsVisibility() {
-        if (detailsCard != null) {
-            int currentVis = detailsCard.getVisibility();
-            detailsCard.setVisibility(currentVis == View.VISIBLE ? View.GONE : View.VISIBLE);
-            if (windowManager != null && overlayView != null && layoutParams != null) {
-                try {
-                    windowManager.updateViewLayout(overlayView, layoutParams);
-                } catch (Exception e) {
-                    Log.e(TAG, "Error updating window layout after toggle", e);
-                }
-            }
-        }
+        if (detailsCard == null) return;
+        detailsCard.setVisibility(detailsCard.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+        // WRAP_CONTENT window re-measures itself, no updateViewLayout needed
     }
 
     private void bringAppToForeground() {
         try {
             Intent intent = new Intent(appContext, DesignActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                    | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             appContext.startActivity(intent);
-            dismissOverlay();
         } catch (Exception e) {
-            Log.e(TAG, "Failed to bring app to foreground", e);
+            Log.e(TAG, "DesignActivity launch failed, falling back to launcher intent", e);
+            try {
+                Intent launch = appContext.getPackageManager().getLaunchIntentForPackage(appContext.getPackageName());
+                if (launch != null) {
+                    launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+                    appContext.startActivity(launch);
+                }
+            } catch (Exception e2) {
+                Log.e(TAG, "Failed to bring app to foreground", e2);
+            }
         }
+        // overlay is removed by setAppInBackground(false) when the app resumes
     }
 }

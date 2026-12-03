@@ -105,6 +105,7 @@ public class ViewEditor extends RelativeLayout implements View.OnClickListener, 
     private LinearLayout bgStatus;
     private TextView fileName;
     private ImageView imgPhoneTopBg;
+    private CanvasStatusBarView liveStatusBar;
     private LinearLayout toolbar;
     private ViewPane viewPane;
     private Vibrator vibrator;
@@ -544,14 +545,17 @@ public class ViewEditor extends RelativeLayout implements View.OnClickListener, 
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         fileName.setPadding((int) (dip * 8f), 0, 0, 0);
         fileName.setGravity(Gravity.CENTER_VERTICAL);
-        bgStatus.addView(fileName);
 
         imgPhoneTopBg = new ImageView(context);
         imgPhoneTopBg.setImageResource(R.drawable.phone_bg_top);
         imgPhoneTopBg.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
         imgPhoneTopBg.setScaleType(ImageView.ScaleType.FIT_END);
-        bgStatus.addView(imgPhoneTopBg);
+
+        liveStatusBar = new CanvasStatusBarView(context);
+        liveStatusBar.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        bgStatus.addView(liveStatusBar);
         shape.addView(bgStatus);
 
         toolbar = new LinearLayout(context);
@@ -797,8 +801,14 @@ public class ViewEditor extends RelativeLayout implements View.OnClickListener, 
     }
 
     private void setPreviewColors(String str) {
-        bgStatus.setBackgroundColor(ProjectFile.getColor(str, ProjectFile.COLOR_PRIMARY_DARK));
-        imgPhoneTopBg.setBackgroundColor(ProjectFile.getColor(str, ProjectFile.COLOR_PRIMARY_DARK));
+        int colorDark = ProjectFile.getColor(str, ProjectFile.COLOR_PRIMARY_DARK);
+        bgStatus.setBackgroundColor(colorDark);
+        if (imgPhoneTopBg != null) {
+            imgPhoneTopBg.setBackgroundColor(colorDark);
+        }
+        if (liveStatusBar != null) {
+            liveStatusBar.setBackgroundColor(colorDark);
+        }
         toolbar.setBackgroundColor(ProjectFile.getColor(str, ProjectFile.COLOR_PRIMARY));
     }
 
@@ -833,10 +843,12 @@ public class ViewEditor extends RelativeLayout implements View.OnClickListener, 
         }
         this.projectFileBean = projectFileBean;
         b = projectFileBean.getXmlName();
-        if (projectFileBean.fileType == ProjectFileBean.PROJECT_FILE_TYPE_DRAWER) {
-            fileName.setText(projectFileBean.fileName.substring(1));
-        } else {
-            fileName.setText(projectFileBean.getXmlName());
+        String fName = (projectFileBean.fileType == ProjectFileBean.PROJECT_FILE_TYPE_DRAWER)
+                ? projectFileBean.fileName.substring(1)
+                : projectFileBean.getXmlName();
+        fileName.setText(fName);
+        if (liveStatusBar != null) {
+            liveStatusBar.setFileName(fName);
         }
         removeFab();
         if (projectFileBean.fileType == ProjectFileBean.PROJECT_FILE_TYPE_ACTIVITY) {
