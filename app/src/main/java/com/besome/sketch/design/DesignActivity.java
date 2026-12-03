@@ -233,6 +233,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
     private final ActivityResultLauncher<Intent> openLibraryManager = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
         if (result.getResultCode() == RESULT_OK) {
             refresh();
+            refreshViewTabAdapter();
             if (viewTabAdapter != null) {
                 viewTabAdapter.n();
             }

@@ -766,15 +766,27 @@ public class ToolOrchestrator {
                     return "Error: 'reference' and 'inputCode' parameters cannot be empty.";
                 }
 
-                if ("modify_manifest_xml".equals(name) || "patch_manifest_xml".equals(name) || "add_xml_patch".equals(name)) {
-                    String targetXml = args.optString("xmlName", "");
-                    if (!"AndroidManifest.xml".equalsIgnoreCase(targetXml)) {
-                        return "Error: '" + name + "' is strictly prohibited for layout/view XML files like '" + targetXml + "'. To modify Activity views and layouts, you MUST use the 'update_layout_xml' tool.";
-                    }
+                String targetFileName = args.optString("xmlName", args.optString("javaName", ""));
+                boolean isManifest = "modify_manifest_xml".equals(name) || "patch_manifest_xml".equals(name)
+                        || "AndroidManifest.xml".equalsIgnoreCase(targetFileName)
+                        || targetFileName.toLowerCase().endsWith("manifest.xml");
+
+                if (isManifest) {
                     String manifestSrc = SourceCodeAide.getGeneratedManifest(context, fragment.scId);
                     if (manifestSrc != null && !manifestSrc.contains(ref)) {
                         return "Error: Reference anchor line '" + ref + "' was not found in AndroidManifest.xml. Please use find_manifest_entries to find the exact existing tag or line before patching.";
                     }
+                    JSONObject manifestResult = SketchwareManifestAiHelper.applyXmlPatch(
+                        context, fragment.scId, ref,
+                        args.optInt("distance", 0),
+                        args.optInt("front", args.optInt("after", 0)),
+                        args.optInt("back", args.optInt("before", 0)),
+                        args.optString("command", "insert"),
+                        input,
+                        fragment.getActivity()
+                    );
+                    runOnMainSync(() -> fragment.refreshDesigner());
+                    return manifestResult.toString();
                 } else {
                     String javaName = args.optString("javaName", fragment.projectFile != null ? fragment.projectFile.getJavaName() : "main");
                     String javaSrc;
@@ -791,21 +803,6 @@ public class ToolOrchestrator {
                     if (javaSrc != null && !javaSrc.contains(ref)) {
                         return "Error: Reference anchor line '" + ref + "' was not found in " + javaName + ". Please use grep_code or read_method to find the exact existing line before patching.";
                     }
-                }
-
-                boolean isManifest = "modify_manifest_xml".equals(name) || "patch_manifest_xml".equals(name) || ("add_xml_patch".equals(name) && "AndroidManifest.xml".equalsIgnoreCase(args.optString("xmlName", "")));
-                if (isManifest) {
-                    JSONObject manifestResult = SketchwareManifestAiHelper.applyXmlPatch(
-                        context, fragment.scId, ref,
-                        args.optInt("distance", 0),
-                        args.optInt("front", args.optInt("after", 0)),
-                        args.optInt("back", args.optInt("before", 0)),
-                        args.optString("command", "insert"),
-                        input,
-                        fragment.getActivity()
-                    );
-                    runOnMainSync(() -> fragment.refreshDesigner());
-                    return manifestResult.toString();
                 }
 
                 if (fragment.getActivity() instanceof SkAssistantDialog.CodeEditorProvider) {
@@ -856,11 +853,11 @@ public class ToolOrchestrator {
                 fragment.undoSnapshot = new ProjectSnapshot(fragment.scId, fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml");
                 fragment.setUndoVisible(true);
                 String perm = args.getString("permission");
-                runOnMainSync(() -> {
-                    fragment.manifestSpecialist.applyPermission(perm);
-                    fragment.refreshDesigner();
-                });
-                return "Permission " + perm + " added successfully.";
+                JSONObject permResult = SketchwareManifestAiHelper.addPermission(
+                        context, fragment.scId, perm, fragment.getActivity()
+                );
+                runOnMainSync(() -> fragment.refreshDesigner());
+                return permResult.toString();
 
             case "add_sketchware_component":
             case "add_component": {

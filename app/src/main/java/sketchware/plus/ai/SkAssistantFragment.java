@@ -576,11 +576,13 @@ public class SkAssistantFragment extends Fragment {
                 int targetPos = messages.size() - 1;
                 recyclerView.scrollToPosition(targetPos);
                 recyclerView.postDelayed(() -> {
-                    if (adapter != null && messages.size() > 0 && !userHasScrolledUp && recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) {
-                        recyclerView.scrollToPosition(messages.size() - 1);
-                        updateFabScrollBottomVisibility();
+                    if (adapter != null && messages.size() > 0) {
+                        if (force || (!userHasScrolledUp && recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_IDLE)) {
+                            recyclerView.scrollToPosition(messages.size() - 1);
+                            updateFabScrollBottomVisibility();
+                        }
                     }
-                }, 50);
+                }, 100);
             }
         });
     }
@@ -721,7 +723,10 @@ public class SkAssistantFragment extends Fragment {
         stopElapsedTimer();
         setStatus(null);
         if (getActivity() != null) {
-            getActivity().runOnUiThread(() -> updateSendButtonState(false));
+            getActivity().runOnUiThread(() -> {
+                updateSendButtonState(false);
+                scrollToBottom(true);
+            });
         }
     }
 
@@ -1177,7 +1182,7 @@ public class SkAssistantFragment extends Fragment {
         messages.add(msg);
         if (!fullHistoryList.contains(msg)) fullHistoryList.add(msg);
         adapter.notifyItemInserted(messages.size() - 1);
-        scrollToBottom();
+        scrollToBottom(true);
         saveHistory();
         HapticManager.vibrateAssistantDone();
     }

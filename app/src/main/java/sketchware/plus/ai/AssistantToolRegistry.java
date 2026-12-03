@@ -79,9 +79,9 @@ public class AssistantToolRegistry {
                         .addProperty("contextLines", "integer", "default 2")
                         .setRequired("javaName", "query").build()));
 
-        t.put(createTool("modify_java_file", "Patch generated source",
+        t.put(createTool("modify_java_file", "Patch Java/Kotlin source file (never AndroidManifest.xml or layout XMLs)",
                 new ParameterBuilder()
-                        .addProperty("javaName", "string", "target file")
+                        .addProperty("javaName", "string", "target file, e.g. MainActivity.java")
                         .addProperty("reference", "string", "EXACT anchor line")
                         .addProperty("command", "string", "insert|add|replace|find-replace")
                         .addProperty("inputCode", "string", "new code")
@@ -90,7 +90,7 @@ public class AssistantToolRegistry {
                         .addProperty("back", "integer", "lines to delete after anchor")
                         .setRequired("javaName", "reference", "command", "inputCode").build()));
 
-        t.put(createTool("modify_manifest_xml", "Patch AndroidManifest.xml only (never layouts)",
+        t.put(createTool("modify_manifest_xml", "Patch AndroidManifest.xml only via SketchwareManifestAiHelper (never layouts)",
                 new ParameterBuilder()
                         .addProperty("xmlName", "string", "must be 'AndroidManifest.xml'")
                         .addProperty("reference", "string", "EXACT anchor line")
@@ -107,7 +107,7 @@ public class AssistantToolRegistry {
                         .addProperty("enabled", "boolean", "true=enable")
                         .setRequired("libraryName", "enabled").build()));
 
-        t.put(createTool("add_manifest_permission", "Add manifest permission",
+        t.put(createTool("add_manifest_permission", "Add manifest permission via SketchwareManifestAiHelper",
                 new ParameterBuilder().addProperty("permission", "string", "e.g. android.permission.CAMERA")
                         .setRequired("permission").build()));
 
