@@ -18,6 +18,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -1973,6 +1974,7 @@ public class SkAssistantFragment extends Fragment {
         boolean isLogFinished;
         int elapsedSeconds;
         boolean isExpanded = true;
+        boolean isMessageExpanded = false;
 
         static class Action {
             String type;
@@ -2131,16 +2133,34 @@ public class SkAssistantFragment extends Fragment {
 
         private OrbState getOrbStateForMessage(Message msg) {
             if (msg.isLogFinished) {
-                boolean hasFailed = false;
+                int completedCount = 0;
+                int failedCount = 0;
                 if (msg.steps != null) {
                     for (ActivityStep s : msg.steps) {
-                        if (s.status == ActivityStep.Status.FAILED) {
-                            hasFailed = true;
-                            break;
+                        if (s.status == ActivityStep.Status.DONE) {
+                            completedCount++;
+                        } else if (s.status == ActivityStep.Status.FAILED) {
+                            failedCount++;
                         }
                     }
                 }
-                return hasFailed ? OrbState.ERROR : OrbState.SUCCESS;
+
+                boolean isIncomplete = msg.content != null && (
+                        msg.content.toLowerCase().contains("incomplete") ||
+                        msg.content.toLowerCase().contains("stopped") ||
+                        msg.content.toLowerCase().contains("canceled") ||
+                        msg.content.toLowerCase().contains("cancelled") ||
+                        msg.content.toLowerCase().contains("interrupted")
+                );
+
+                if (isIncomplete) {
+                    return OrbState.WORKING;
+                }
+
+                if (failedCount > 0 && completedCount == 0) {
+                    return OrbState.ERROR;
+                }
+                return OrbState.SUCCESS;
             }
 
             if (msg.steps != null) {
@@ -2166,16 +2186,37 @@ public class SkAssistantFragment extends Fragment {
 
         private String getHeaderTitleForMessage(Message msg) {
             if (msg.isLogFinished) {
-                boolean hasFailed = false;
+                int completedCount = 0;
+                int failedCount = 0;
                 if (msg.steps != null) {
                     for (ActivityStep s : msg.steps) {
-                        if (s.status == ActivityStep.Status.FAILED) {
-                            hasFailed = true;
-                            break;
+                        if (s.status == ActivityStep.Status.DONE) {
+                            completedCount++;
+                        } else if (s.status == ActivityStep.Status.FAILED) {
+                            failedCount++;
                         }
                     }
                 }
-                return hasFailed ? "Processing failed" : "Processing complete";
+
+                boolean isIncomplete = msg.content != null && (
+                        msg.content.toLowerCase().contains("incomplete") ||
+                        msg.content.toLowerCase().contains("stopped") ||
+                        msg.content.toLowerCase().contains("canceled") ||
+                        msg.content.toLowerCase().contains("cancelled") ||
+                        msg.content.toLowerCase().contains("interrupted")
+                );
+
+                if (isIncomplete) {
+                    return "Task incomplete";
+                }
+
+                if (failedCount > 0 && completedCount > 0) {
+                    return "Completed with warnings";
+                } else if (failedCount > 0 && completedCount == 0) {
+                    return "Processing failed";
+                } else {
+                    return "Processing complete";
+                }
             }
 
             if (msg.steps != null) {
@@ -2387,9 +2428,34 @@ public class SkAssistantFragment extends Fragment {
             msgHolder.tvContentLeft.setOnLongClickListener(copyLongClickListener);
             msgHolder.tvRoleLeft.setOnLongClickListener(copyLongClickListener);
 
+            boolean isLong = isLongMessage(contentText);
+
             if ("user".equals(msg.role)) {
                 msgHolder.cardUser.setVisibility(View.VISIBLE);
                 msgHolder.tvContentRight.setText(contentText);
+
+                if (isLong) {
+                    msgHolder.btnToggleRight.setVisibility(View.VISIBLE);
+                    if (msg.isMessageExpanded) {
+                        msgHolder.tvContentRight.setMaxLines(Integer.MAX_VALUE);
+                        msgHolder.tvContentRight.setEllipsize(null);
+                        msgHolder.btnToggleRight.setText("Show less ▴");
+                    } else {
+                        msgHolder.tvContentRight.setMaxLines(5);
+                        msgHolder.tvContentRight.setEllipsize(TextUtils.TruncateAt.END);
+                        msgHolder.btnToggleRight.setText("Show more ▾");
+                    }
+                    msgHolder.btnToggleRight.setOnClickListener(v -> {
+                        HapticManager.vibrateRun(v);
+                        msg.isMessageExpanded = !msg.isMessageExpanded;
+                        notifyItemChanged(position);
+                    });
+                } else {
+                    msgHolder.btnToggleRight.setVisibility(View.GONE);
+                    msgHolder.tvContentRight.setMaxLines(Integer.MAX_VALUE);
+                    msgHolder.tvContentRight.setEllipsize(null);
+                }
+
                 if (position > lastAnimatedPosition) {
                     lastAnimatedPosition = position;
                     runPopInAnimation(msgHolder.cardUser);
@@ -2439,6 +2505,28 @@ public class SkAssistantFragment extends Fragment {
                     markwon.setMarkdown(msgHolder.tvContentLeft, contentText);
                 } else {
                     msgHolder.tvContentLeft.setText(contentText);
+                }
+
+                if (isLong) {
+                    msgHolder.btnToggleLeft.setVisibility(View.VISIBLE);
+                    if (msg.isMessageExpanded) {
+                        msgHolder.tvContentLeft.setMaxLines(Integer.MAX_VALUE);
+                        msgHolder.tvContentLeft.setEllipsize(null);
+                        msgHolder.btnToggleLeft.setText("Show less ▴");
+                    } else {
+                        msgHolder.tvContentLeft.setMaxLines(7);
+                        msgHolder.tvContentLeft.setEllipsize(TextUtils.TruncateAt.END);
+                        msgHolder.btnToggleLeft.setText("Show more ▾");
+                    }
+                    msgHolder.btnToggleLeft.setOnClickListener(v -> {
+                        HapticManager.vibrateRun(v);
+                        msg.isMessageExpanded = !msg.isMessageExpanded;
+                        notifyItemChanged(position);
+                    });
+                } else {
+                    msgHolder.btnToggleLeft.setVisibility(View.GONE);
+                    msgHolder.tvContentLeft.setMaxLines(Integer.MAX_VALUE);
+                    msgHolder.tvContentLeft.setEllipsize(null);
                 }
 
                 // Set up actions
@@ -2520,6 +2608,19 @@ public class SkAssistantFragment extends Fragment {
             }
         }
 
+        private boolean isLongMessage(String content) {
+            if (content == null || content.isEmpty()) return false;
+            if (content.length() > 280) return true;
+            int newlines = 0;
+            for (int i = 0; i < content.length(); i++) {
+                if (content.charAt(i) == '\n') {
+                    newlines++;
+                    if (newlines >= 5) return true;
+                }
+            }
+            return false;
+        }
+
         @Override
         public int getItemCount() {
             return messages.size();
@@ -2527,6 +2628,7 @@ public class SkAssistantFragment extends Fragment {
 
         static class ViewHolder extends RecyclerView.ViewHolder {
             TextView tvRoleLeft, tvContentLeft, tvContentRight;
+            TextView btnToggleLeft, btnToggleRight;
             View cardAssistant, cardUser, actionContainer;
             View containerAssistant, containerUser;
             Button btnApply, btnRevert;
@@ -2537,6 +2639,8 @@ public class SkAssistantFragment extends Fragment {
                 tvRoleLeft = itemView.findViewById(R.id.tv_role_left);
                 tvContentLeft = itemView.findViewById(R.id.tv_content_left);
                 tvContentRight = itemView.findViewById(R.id.tv_content_right);
+                btnToggleLeft = itemView.findViewById(R.id.btn_toggle_left);
+                btnToggleRight = itemView.findViewById(R.id.btn_toggle_right);
                 cardAssistant = itemView.findViewById(R.id.card_assistant);
                 cardUser = itemView.findViewById(R.id.card_user);
                 containerAssistant = itemView.findViewById(R.id.container_assistant);
