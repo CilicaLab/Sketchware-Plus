@@ -63,13 +63,16 @@ public class ManifestSpecialist extends BaseSpecialist {
             log("[ManifestSpecialist.process] Gathered Context Length: " + (contextStr != null ? contextStr.length() : 0) + " chars.");
 
             String systemPrompt = "You are the Sketchware Plus Manifest Specialist.\n" +
-                    "Help the user inspect, search, read, and modify AndroidManifest.xml and its sections.\n" +
+                    "Help the user inspect, search, read, modify, and inject tags into AndroidManifest.xml.\n" +
                     "Full manifest XML is omitted from context to save tokens.\n\n" +
                     "INSTRUCTIONS:\n" +
                     "1. Use SEARCH_MANIFEST to search for permissions, activities, services, receivers, intent-filters, or manifest tags.\n" +
                     "2. Available Actions:\n" +
                     "   - SEARCH_MANIFEST: {\"type\": \"SEARCH_MANIFEST\", \"query\": \"permission|activity|service|receiver|INTERNET|keyword|all\"}\n" +
                     "   - ADD_PERMISSION: {\"type\": \"ADD_PERMISSION\", \"permission\": \"android.permission.INTERNET\"}\n" +
+                    "   - ADD_COMPONENT: {\"type\": \"ADD_COMPONENT\", \"componentXml\": \"<service android:name=\\\".MyService\\\" />\", \"targetActivity\": \"\"}\n" +
+                    "   - MODIFY_APPLICATION_ATTR: {\"type\": \"MODIFY_APPLICATION_ATTR\", \"attrName\": \"usesCleartextTraffic\", \"attrValue\": \"true\"}\n" +
+                    "   - APPLY_DIRECT_MANIFEST: {\"type\": \"APPLY_DIRECT_MANIFEST\", \"newXml\": \"<manifest...>...</manifest>\"}\n" +
                     "   - ADD_XML_PATCH: {\"type\": \"ADD_XML_PATCH\", \"xmlName\": \"AndroidManifest.xml\", \"reference\": \"...\", \"command\": \"insert\", \"inputCode\": \"...\"}\n\n" +
                     "Reasoning: " + reasoning;
 
@@ -114,6 +117,24 @@ public class ManifestSpecialist extends BaseSpecialist {
             case "ADD_PERMISSION":
                 log("[ManifestSpecialist.handleAction] Executing ADD_PERMISSION...");
                 applyPermission(action.optString("permission"));
+                break;
+
+            case "ADD_COMPONENT":
+            case "INJECT_COMPONENT":
+                log("[ManifestSpecialist.handleAction] Executing ADD_COMPONENT...");
+                applyAddComponent(action);
+                break;
+
+            case "MODIFY_APPLICATION_ATTR":
+            case "MODIFY_APP_ATTR":
+                log("[ManifestSpecialist.handleAction] Executing MODIFY_APPLICATION_ATTR...");
+                applyModifyAppAttr(action);
+                break;
+
+            case "APPLY_DIRECT_MANIFEST":
+            case "UPDATE_MANIFEST_XML":
+                log("[ManifestSpecialist.handleAction] Executing APPLY_DIRECT_MANIFEST...");
+                applyDirectManifest(action);
                 break;
 
             case "ADD_XML_PATCH":
@@ -169,6 +190,85 @@ public class ManifestSpecialist extends BaseSpecialist {
         });
     }
 
+    private void applyAddComponent(JSONObject action) {
+        String componentXml = action.optString("componentXml", "");
+        String targetActivity = action.optString("targetActivity", "");
+        setStatus("Adding manifest component...");
+
+        jC.projectOperationsExecutor.execute(() -> {
+            JSONObject result = sketchware.plus.ai.SketchwareManifestAiHelper.addComponentTag(
+                    getContext(),
+                    getScId(),
+                    componentXml,
+                    targetActivity,
+                    fragment.getActivity()
+            );
+
+            Activity activity = fragment.getActivity();
+            if (activity != null) {
+                activity.runOnUiThread(() -> {
+                    if ("success".equals(result.optString("status"))) {
+                        fragment.addSystemMessage(" Manifest component injected successfully.");
+                    } else {
+                        fragment.addSystemMessage(" Failed to inject manifest component: " + result.optString("message"));
+                    }
+                });
+            }
+        });
+    }
+
+    private void applyModifyAppAttr(JSONObject action) {
+        String attrName = action.optString("attrName", "");
+        String attrValue = action.optString("attrValue", "");
+        setStatus("Modifying application attribute '" + attrName + "'...");
+
+        jC.projectOperationsExecutor.execute(() -> {
+            JSONObject result = sketchware.plus.ai.SketchwareManifestAiHelper.modifyApplicationAttribute(
+                    getContext(),
+                    getScId(),
+                    attrName,
+                    attrValue,
+                    fragment.getActivity()
+            );
+
+            Activity activity = fragment.getActivity();
+            if (activity != null) {
+                activity.runOnUiThread(() -> {
+                    if ("success".equals(result.optString("status"))) {
+                        fragment.addSystemMessage(" Application attribute '" + attrName + "' updated to '" + attrValue + "'.");
+                    } else {
+                        fragment.addSystemMessage(" Failed to modify application attribute: " + result.optString("message"));
+                    }
+                });
+            }
+        });
+    }
+
+    private void applyDirectManifest(JSONObject action) {
+        String newXml = action.optString("newXml", "");
+        setStatus("Updating AndroidManifest.xml...");
+
+        jC.projectOperationsExecutor.execute(() -> {
+            JSONObject result = sketchware.plus.ai.SketchwareManifestAiHelper.applyDirectXmlEdit(
+                    getContext(),
+                    getScId(),
+                    newXml,
+                    fragment.getActivity()
+            );
+
+            Activity activity = fragment.getActivity();
+            if (activity != null) {
+                activity.runOnUiThread(() -> {
+                    if ("success".equals(result.optString("status"))) {
+                        fragment.addSystemMessage(" AndroidManifest.xml updated and validated successfully.");
+                    } else {
+                        fragment.addSystemMessage(" Failed to update AndroidManifest.xml: " + result.optString("message"));
+                    }
+                });
+            }
+        });
+    }
+
     private void applyAddXmlPatch(JSONObject action) {
         String xmlName = action.optString("xmlName", "AndroidManifest.xml");
         String reference = action.optString("reference", "");
@@ -188,17 +288,16 @@ public class ManifestSpecialist extends BaseSpecialist {
         log("  - inputCode:\n" + inputCode);
 
         jC.projectOperationsExecutor.execute(() -> {
-            log("[ManifestSpecialist.applyAddXmlPatch] Invoking SourceCodeAide.addXmlCommandToManager...");
-            JSONObject result = SourceCodeAide.addXmlCommandToManager(
+            JSONObject result = sketchware.plus.ai.SketchwareManifestAiHelper.applyXmlPatch(
                     getContext(),
                     getScId(),
-                    xmlName,
                     reference,
                     distance,
                     after,
                     before,
                     command,
-                    inputCode
+                    inputCode,
+                    fragment.getActivity()
             );
 
             log("[ManifestSpecialist.applyAddXmlPatch -> RETURNED TO AI/UI] Result Payload:\n" + formatJson(result));
@@ -225,68 +324,25 @@ public class ManifestSpecialist extends BaseSpecialist {
             return;
         }
 
-        try {
-            String xmlName = getProjectFile() != null ? getProjectFile().getXmlName() : "main";
-            fragment.undoSnapshot = new ProjectSnapshot(getScId(), xmlName);
-            log("[ManifestSpecialist.applyPermission] Snapshot created for undo.");
+        jC.projectOperationsExecutor.execute(() -> {
+            JSONObject result = sketchware.plus.ai.SketchwareManifestAiHelper.addPermission(
+                    getContext(),
+                    getScId(),
+                    permission,
+                    fragment.getActivity()
+            );
 
-            eC dataManager = jC.a(getScId());
-
-            int permMask = 0;
-            if (permission.contains("CALL_PHONE")) permMask = jq.PERMISSION_CALL_PHONE;
-            else if (permission.contains("INTERNET")) permMask = jq.PERMISSION_INTERNET;
-            else if (permission.contains("VIBRATE")) permMask = jq.PERMISSION_VIBRATE;
-            else if (permission.contains("ACCESS_NETWORK_STATE")) permMask = jq.PERMISSION_ACCESS_NETWORK_STATE;
-            else if (permission.contains("CAMERA")) permMask = jq.PERMISSION_CAMERA;
-            else if (permission.contains("READ_EXTERNAL_STORAGE")) permMask = jq.PERMISSION_READ_EXTERNAL_STORAGE;
-            else if (permission.contains("WRITE_EXTERNAL_STORAGE")) permMask = jq.PERMISSION_WRITE_EXTERNAL_STORAGE;
-            else if (permission.contains("RECORD_AUDIO")) permMask = jq.PERMISSION_RECORD_AUDIO;
-            else if (permission.contains("BLUETOOTH")) permMask = jq.PERMISSION_BLUETOOTH;
-            else if (permission.contains("BLUETOOTH_ADMIN")) permMask = jq.PERMISSION_BLUETOOTH_ADMIN;
-            else if (permission.contains("ACCESS_FINE_LOCATION")) permMask = jq.PERMISSION_ACCESS_FINE_LOCATION;
-
-            log("[ManifestSpecialist.applyPermission] Matched permission bitmask mask: " + permMask);
-            if (permMask != 0) {
-                dataManager.l.addPermission(permMask);
-            }
-
-            try {
-                FilePathUtil pathUtil = new FilePathUtil();
-                String permissionFilePath = pathUtil.getPathPermission(getScId());
-                log("[ManifestSpecialist.applyPermission] Writing permission to JSON file at: " + permissionFilePath);
-
-                ArrayList<String> permList = new ArrayList<>();
-                if (FileUtil.isExistFile(permissionFilePath)) {
-                    String existingContent = FileUtil.readFile(permissionFilePath);
-                    if (!existingContent.trim().isEmpty()) {
-                        permList = GsonUtils.getGson().fromJson(existingContent, Helper.TYPE_STRING);
+            Activity activity = fragment.getActivity();
+            if (activity != null) {
+                activity.runOnUiThread(() -> {
+                    if ("success".equals(result.optString("status"))) {
+                        fragment.addSystemMessage(" Permission '" + permission + "' added automatically.");
+                        fragment.setUndoVisible(true);
+                    } else {
+                        fragment.addSystemMessage(" Failed to add permission: " + result.optString("message"));
                     }
-                }
-                if (permList == null) {
-                    permList = new ArrayList<>();
-                }
-                if (!permList.contains(permission)) {
-                    permList.add(permission);
-                    FileUtil.writeFile(permissionFilePath, GsonUtils.getGson().toJson(permList));
-                    log("[ManifestSpecialist.applyPermission] Permission added to permission JSON file.");
-                } else {
-                    log("[ManifestSpecialist.applyPermission] Permission already exists in permission JSON file.");
-                }
-            } catch (Exception ex) {
-                log("[ManifestSpecialist.applyPermission] ERROR writing to Permission Manager json: " + ex.getMessage());
+                });
             }
-
-            yq workspace = new yq(getContext(), getScId());
-            String regeneratedManifest = workspace.getFileSrc("AndroidManifest.xml", jC.b(getScId()), dataManager, jC.c(getScId()));
-            workspace.a("AndroidManifest.xml", regeneratedManifest);
-            log("[ManifestSpecialist.applyPermission] Regenerated Manifest successfully (" + (regeneratedManifest != null ? regeneratedManifest.length() : 0) + " chars) and updated workspace.");
-
-            fragment.addSystemMessage("Permission '" + permission + "' added automatically.");
-            fragment.setUndoVisible(true);
-            log("[ManifestSpecialist.applyPermission] Permission '" + permission + "' successfully applied.");
-        } catch (Exception e) {
-            log("[ManifestSpecialist.applyPermission] FATAL ERROR: " + e.getMessage());
-            fragment.addSystemMessage("Error adding permission: " + e.getMessage());
-        }
+        });
     }
 }

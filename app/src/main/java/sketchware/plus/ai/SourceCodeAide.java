@@ -89,6 +89,12 @@ public class SourceCodeAide {
     public static JSONObject addXmlCommandToManager(Context context, String scId, String xmlName,
                                                     String reference, int distance, int front, int back,
                                                     String command, String inputCode) {
+        if ("AndroidManifest.xml".equalsIgnoreCase(xmlName)) {
+            return SketchwareManifestAiHelper.applyXmlPatch(
+                    context, scId, reference, distance, front, back, command, inputCode, null
+            );
+        }
+
         JSONObject result = new JSONObject();
         try {
             String commandPath = wq.b(scId) + "/command";

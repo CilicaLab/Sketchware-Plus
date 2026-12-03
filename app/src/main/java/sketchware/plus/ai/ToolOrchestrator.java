@@ -648,9 +648,34 @@ public class ToolOrchestrator {
             case "apply_layout_xml":
                 return updateLayout(args);
 
-            // case "get_manifest_xml":
-            //     String mSection = args.optString("section", "full");
-            //     return SketchwareManifestBridge.getManifestSection(context, fragment.scId, mSection);
+            case "get_manifest_xml":
+                String mSection = args.optString("section", "full");
+                return SketchwareManifestBridge.getManifestSection(context, fragment.scId, mSection);
+
+            case "add_manifest_component":
+            case "add_component_tag":
+                return SketchwareManifestAiHelper.addComponentTag(
+                        context, fragment.scId,
+                        args.optString("componentXml", args.optString("xml", "")),
+                        args.optString("targetActivity", ""),
+                        fragment.getActivity()
+                ).toString();
+
+            case "modify_application_attr":
+            case "modify_application_attribute":
+                return SketchwareManifestAiHelper.modifyApplicationAttribute(
+                        context, fragment.scId,
+                        args.getString("attrName"),
+                        args.getString("attrValue"),
+                        fragment.getActivity()
+                ).toString();
+
+            case "apply_direct_manifest":
+                return SketchwareManifestAiHelper.applyDirectXmlEdit(
+                        context, fragment.scId,
+                        args.optString("newXml", args.optString("xml", "")),
+                        fragment.getActivity()
+                ).toString();
 
             case "find_manifest_entries":
             case "search_manifest":
@@ -768,6 +793,21 @@ public class ToolOrchestrator {
                     }
                 }
 
+                boolean isManifest = "modify_manifest_xml".equals(name) || "patch_manifest_xml".equals(name) || ("add_xml_patch".equals(name) && "AndroidManifest.xml".equalsIgnoreCase(args.optString("xmlName", "")));
+                if (isManifest) {
+                    JSONObject manifestResult = SketchwareManifestAiHelper.applyXmlPatch(
+                        context, fragment.scId, ref,
+                        args.optInt("distance", 0),
+                        args.optInt("front", args.optInt("after", 0)),
+                        args.optInt("back", args.optInt("before", 0)),
+                        args.optString("command", "insert"),
+                        input,
+                        fragment.getActivity()
+                    );
+                    runOnMainSync(() -> fragment.refreshDesigner());
+                    return manifestResult.toString();
+                }
+
                 if (fragment.getActivity() instanceof SkAssistantDialog.CodeEditorProvider) {
                     SkAssistantDialog.CodeEditorProvider provider = (SkAssistantDialog.CodeEditorProvider) fragment.getActivity();
                     String inputCode = args.optString("inputCode", args.optString("command", ""));
@@ -782,7 +822,7 @@ public class ToolOrchestrator {
                         finalCode = inputCode;
                     }
                     provider.setCodeText(finalCode);
-                    return "Success: Code/XML patched directly in editor for " + provider.getFileName();
+                    return "Success: Code patched directly in editor for " + provider.getFileName();
                 }
                 fragment.undoSnapshot = new ProjectSnapshot(fragment.scId, fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml");
                 fragment.setUndoVisible(true);
