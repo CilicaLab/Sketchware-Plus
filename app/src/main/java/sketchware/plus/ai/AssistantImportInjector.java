@@ -197,11 +197,11 @@ public class AssistantImportInjector {
     }
 
     /**
-     * Injects an 'Add source directly' block with custom code into the specified event or More Block (e.g. onCreate_initializeLogic or <moreBlock>_moreBlock).
+     * Injects an 'Add source directly' block with custom code into the specified event or More Block (e.g. onCreate_initializeLogic or funcName_moreBlock).
      *
      * @param scId Project ID (sc_id). If null, attempts to resolve from hostActivity.
      * @param javaName Target activity Java name (e.g. "main" or "MainActivity.java"). If null, attempts to resolve from hostActivity.
-     * @param eventKey Target event or More Block key (e.g. "onCreate_initializeLogic", or "<funcName>_moreBlock"). Defaults to "onCreate_initializeLogic".
+     * @param eventKey Target event or More Block key (e.g. "onCreate_initializeLogic", or "funcName_moreBlock"). Defaults to "onCreate_initializeLogic".
      * @param code The Java code snippet to add via 'Add source directly'.
      * @param hostActivity Optional host activity for showing UI feedback toast and refreshing designer.
      * @return true if successfully added; false on failure.
@@ -252,17 +252,29 @@ public class AssistantImportInjector {
             String targetEventKey = (eventKey != null && !eventKey.trim().isEmpty())
                     ? eventKey.trim() : "onCreate_initializeLogic";
 
-            if (targetEventKey.endsWith("_moreBlock")) {
-                String requested = targetEventKey.substring(0, targetEventKey.length() - "_moreBlock".length());
-                String key = null;
-                for (var mb : screenConfigHandler.i(javaName)) {
-                    if (requested.equals(mb.first) || requested.equals(ReturnMoreblockManager.getMbName(mb.first))) {
+            boolean isMbKey = targetEventKey.endsWith("_moreBlock");
+            String requested = isMbKey ? targetEventKey.substring(0, targetEventKey.length() - "_moreBlock".length()) : targetEventKey;
+            String cleanRequested = requested.startsWith("_") ? requested.substring(1) : requested;
+
+            String key = null;
+            var mbs = screenConfigHandler.i(javaName);
+            if (mbs != null) {
+                for (var mb : mbs) {
+                    if (mb == null || mb.first == null) continue;
+                    String mbNameClean = ReturnMoreblockManager.getMbName(mb.first);
+                    if (requested.equals(mb.first) || requested.equals(mbNameClean)
+                            || cleanRequested.equals(mb.first) || cleanRequested.equals(mbNameClean)) {
                         key = mb.first + "_moreBlock";
                         break;
                     }
                 }
-                if (key == null) return false;
+            }
+
+            if (key != null) {
                 targetEventKey = key;
+            } else if (isMbKey) {
+                log(scId, "injectSourceDirectly FAIL - More Block not found for key: " + targetEventKey);
+                return false;
             } else {
                 LogicIrBridge.ensureEventRegistered(screenConfigHandler, javaName, targetEventKey);
             }

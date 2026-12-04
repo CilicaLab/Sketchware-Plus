@@ -51,9 +51,9 @@ public class AssistantToolRegistry {
 
         t.put(createTool("add_source_code", "Add manual Java via 'Add source directly' block in onCreate/initializeLogic, a view/component event, or a More Block",
                 new ParameterBuilder()
-                        .addProperty("code", "string", "Java snippet")
+                        .addProperty("code", "string", "Java snippet. IMPORTANT: Always invoke More Blocks (custom functions) using an underscore prefix '_' in Java (e.g., _toast(...) instead of toast(...)).")
                         .addProperty("javaName", "string", "optional file, e.g. MainActivity.java")
-                        .addProperty("moreBlockName", "string", "optional More Block name")
+                        .addProperty("moreBlockName", "string", "optional More Block name (e.g. 'toast' or '_toast')")
                         .addProperty("eventKey", "string", "optional event key, e.g. onCreate_initializeLogic, button1_onClick, net_onResponse, auth_onSignInUserComplete, <funcName>_moreBlock")
                         .addProperty("targetId", "string", "optional view or component ID, e.g. button1, net, fauth")
                         .addProperty("eventName", "string", "optional event name, e.g. onClick, onResponse, onChildAdded")
@@ -167,10 +167,10 @@ public class AssistantToolRegistry {
         t.put(createTool("add_more_block", "Create More Block (custom function). 'body_java' is added via 'Add source directly' block",
                 new ParameterBuilder()
                         .addProperty("javaName", "string", "optional activity")
-                        .addProperty("name", "string", "More Block name without the generated underscore prefix")
+                        .addProperty("name", "string", "More Block name without the generated underscore prefix (e.g. 'toast', NOT '_toast'). Note: In Java code this is invoked as _name(...)")
                         .addProperty("params", "array", "optional; strings or {name, type} (string|number|boolean|map|list string|list map|view), default string")
                         .addPropertyEnum("returnType", "string", "optional", new String[]{"void", "string", "number", "boolean", "map", "list string", "list map", "view"})
-                        .addProperty("body_java", "string", "Java statements only. Refer to parameter name as _name. Return a compatible value for non-void functions.")
+                        .addProperty("body_java", "string", "Java statements only. Refer to parameter name as _name. Return a compatible value for non-void functions. IMPORTANT: When calling this or another More Block in Java, always prefix the method name with an underscore '_' (e.g. _toast(...) instead of toast(...)).")
                         .addProperty("allow_empty_on_body_error", "boolean", "optional, default false")
                         .setRequired("name").build()));
 

@@ -127,7 +127,8 @@ public class LogicIrBridge {
                     for (Pair<String, String> mb : mbs) {
                         if (mb == null || mb.first == null) continue;
                         String name = ReturnMoreblockManager.getMbName(mb.first);
-                        if (opCode.equalsIgnoreCase(name)) {
+                        String cleanOpCode = opCode.startsWith("_") ? opCode.substring(1) : opCode;
+                        if (opCode.equalsIgnoreCase(name) || cleanOpCode.equalsIgnoreCase(name)) {
                             return true;
                         }
                     }
@@ -361,7 +362,11 @@ public class LogicIrBridge {
         }
 
         if (opCode != null && !opCode.isEmpty()) {
-            StringBuilder call = new StringBuilder(opCode).append("(");
+            String funcName = opCode;
+            if (!blockSpecCache.containsKey(opCode) && !funcName.startsWith("_") && !"addSourceDirectly".equals(funcName)) {
+                funcName = "_" + funcName;
+            }
+            StringBuilder call = new StringBuilder(funcName).append("(");
             for (int i = 0; i < params.size(); i++) {
                 if (i > 0) call.append(", ");
                 call.append(params.get(i));

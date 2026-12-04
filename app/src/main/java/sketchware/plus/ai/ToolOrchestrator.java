@@ -287,7 +287,8 @@ public class ToolOrchestrator {
                 "- Never repeat a tool call that already succeeded. Do it once, then reply.\n" +
                 "- Refuse anything destructive, out of scope, or likely to corrupt the project, and say why.\n\n" +
                 "Good to know: if the user doesn't name a new variable/list/activity/component, leave the name empty and it gets auto-generated. " +
-                "For a More Block with manual Java, create its signature and body together with add_more_block. Java parameters and method calls have an underscore prefix. Use the returned eventKey for later edits. " +
+                "For a More Block with manual Java, create its signature and body together with add_more_block. " +
+                "CRITICAL FOR MORE BLOCKS: Sketchware generates More Block methods in Java with an underscore prefix '_'. For example, a More Block named 'toast' generates Java method '_toast(...)'. When calling a More Block in Java (in add_source_code, body_java, or event logic), ALWAYS call it with the '_' prefix (e.g. _toast(\"msg\"); NOT toast(\"msg\");). When creating a More Block with add_more_block, specify the name WITHOUT the leading underscore (e.g. 'toast'). " +
                 "To add manual Java to any event (view, component, or activity) or More Block, use add_source_code. For view/component events, specify 'eventKey' (e.g. button1_onClick, net_onResponse, auth_onSignInUserComplete) or 'targetId' + 'eventName'. For More Blocks use 'moreBlockName'. For onCreate use 'onCreate_initializeLogic' or leave eventKey empty.\n\n" +
                 "When done, give a short summary and stop calling tools.";
     }
@@ -714,7 +715,8 @@ public class ToolOrchestrator {
                     }
                 }
                 if (!mbName.isEmpty()) {
-                    evKey = mbName.endsWith("_moreBlock") ? mbName : (mbName + "_moreBlock");
+                    String cleanMbName = mbName.startsWith("_") ? mbName.substring(1) : mbName;
+                    evKey = cleanMbName.endsWith("_moreBlock") ? cleanMbName : (cleanMbName + "_moreBlock");
                 }
                 boolean added = AssistantImportInjector.injectSourceDirectly(fragment.scId, targetJava, evKey, codeToAdd, fragment.getActivity());
                 if (added) runOnMainSync(() -> fragment.refreshDesigner());
@@ -998,6 +1000,7 @@ public class ToolOrchestrator {
                     } catch (Exception ignored) {}
                     return errJson.toString();
                 }
+                final String finalMbName = rawMbName.startsWith("_") ? rawMbName.substring(1).trim() : rawMbName;
 
                 String defaultJava = (fragment.projectFile != null) ? fragment.projectFile.getJavaName() : "MainActivity.java";
                 String rawJavaName = args.optString("javaName", defaultJava);
@@ -1012,7 +1015,7 @@ public class ToolOrchestrator {
                     String xmlName = fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml";
                     ProjectSnapshot previous = new ProjectSnapshot(fragment.scId, xmlName);
                     String result = ProjectStructureAide.addMoreBlock(context, fragment.scId, resolvedJavaName,
-                            rawMbName, params, returnType, bodyJava, allowEmpty, fragment);
+                            finalMbName, params, returnType, bodyJava, allowEmpty, fragment);
                     if (new JSONObject(result).optBoolean("ok")) {
                         fragment.undoSnapshot = previous;
                         fragment.setUndoVisible(true);

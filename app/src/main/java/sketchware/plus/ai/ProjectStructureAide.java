@@ -392,7 +392,9 @@ public class ProjectStructureAide {
             if (mbs != null && !mbs.isEmpty()) {
                 List<String> mbStrings = new ArrayList<>();
                 for (Pair<String, String> p : mbs) {
-                    mbStrings.add(p.first + " [spec: " + p.second + "]");
+                    if (p == null || p.first == null) continue;
+                    String mbNameClean = ReturnMoreblockManager.getMbName(p.first);
+                    mbStrings.add(p.first + " [spec: " + p.second + "] (call in Java as: _" + mbNameClean + "(...))");
                 }
                 sb.append(String.join("; ", mbStrings));
             } else {
@@ -629,6 +631,9 @@ public class ProjectStructureAide {
         }
 
         String funcName = name != null ? name.trim() : "";
+        if (funcName.startsWith("_")) {
+            funcName = funcName.substring(1).trim();
+        }
         if (funcName.isEmpty()) {
             funcName = generateUniqueName(scId, javaName, "myFunction", false);
         }
@@ -838,6 +843,8 @@ public class ProjectStructureAide {
                 resJson.put("spec", spec);
                 resJson.put("eventKey", blockKey);
                 resJson.put("javaName", javaName);
+                resJson.put("javaMethodName", "_" + funcName);
+                resJson.put("note", "IMPORTANT: When calling this More Block in Java code (e.g. in add_source_code or event handlers), use '_" + funcName + "(...)'. Always prefix More Block method calls with '_' in Java.");
                 resJson.put("blocksCreated", convertedCount + 1);
                 resJson.put("warnings", warnings);
             } catch (Exception ignored) {}
