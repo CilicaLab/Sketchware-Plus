@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/sketchware-Plus.png" alt="Sketchware Plus Logo" style="width: 30%;" />
+  <img src="assets/sketchware-Plus.png" alt="Sketchware Plus Logo" width="1024" height="1024" style="width: 30%; height: auto; aspect-ratio: 1 / 1;" />
 </p>
 
 # Sketchware Plus
