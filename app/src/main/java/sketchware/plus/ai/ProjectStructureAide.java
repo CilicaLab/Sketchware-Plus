@@ -803,7 +803,9 @@ public class ProjectStructureAide {
                     if (!parsed.isSuccessful()) {
                         throw new IllegalArgumentException(parsed.getProblems().get(0).getMessage());
                     }
-                    initialBlocks.add(LogicIrBridge.sourceBlock(1, bodyJava));
+                    int paramCount = params != null ? params.length() : 0;
+                    int initialBlockId = Math.max(10, paramCount + 1);
+                    initialBlocks.add(LogicIrBridge.sourceBlock(initialBlockId, bodyJava));
                     convertedCount = 1;
                 } catch (Exception e) {
                     bodyError = e.getMessage();

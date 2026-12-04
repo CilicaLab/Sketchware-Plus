@@ -27,6 +27,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import a.a.a.FB;
 import a.a.a.eC;
 import a.a.a.hC;
 import a.a.a.jC;
@@ -517,15 +518,130 @@ public class LogicIrBridge {
     }
 
     static BlockBean sourceBlock(int id, String code) {
+        int safeId = Math.max(10, id);
         ensureBlockSpecCache();
         BlockSpecDef def = blockSpecCache.get("addSourceDirectly");
         if (def == null) throw new IllegalStateException("Missing addSourceDirectly block definition");
-        BlockBean block = new BlockBean(String.valueOf(id), def.spec, def.type, def.typeName, def.opCode);
+        BlockBean block = new BlockBean(String.valueOf(safeId), def.spec, def.type, def.typeName, def.opCode);
         block.color = def.color;
         block.nextBlock = block.subStack1 = block.subStack2 = -1;
         block.parameters = new ArrayList<>();
         block.parameters.add(code.trim());
         return block;
+    }
+
+    public static int getHeaderParamCount(String scId, String javaName, String eventKey) {
+        if (scId == null || scId.isEmpty() || javaName == null || javaName.isEmpty() || eventKey == null || eventKey.isEmpty()) {
+            return 0;
+        }
+        eC dataManager = jC.a(scId);
+        if (dataManager == null) return 0;
+
+        javaName = ProjectStructureAide.resolveJavaName(scId, javaName);
+
+        boolean isMbKey = eventKey.endsWith("_moreBlock");
+        String mbNameReq = isMbKey ? eventKey.substring(0, eventKey.length() - "_moreBlock".length()) : eventKey;
+        String cleanMbNameReq = mbNameReq.startsWith("_") ? mbNameReq.substring(1) : mbNameReq;
+
+        var mbs = dataManager.i(javaName);
+        if (mbs != null) {
+            for (var mb : mbs) {
+                if (mb == null || mb.first == null) continue;
+                String mbNameClean = ReturnMoreblockManager.getMbName(mb.first);
+                if (mbNameReq.equals(mb.first) || mbNameReq.equals(mbNameClean)
+                        || cleanMbNameReq.equals(mb.first) || cleanMbNameReq.equals(mbNameClean)) {
+                    String spec = mb.second;
+                    if (spec != null && !spec.isEmpty()) {
+                        int count = 0;
+                        for (String part : FB.c(spec)) {
+                            if (part != null && !part.isEmpty() && part.charAt(0) == '%') {
+                                count++;
+                            }
+                        }
+                        return count;
+                    }
+                }
+            }
+        }
+        return 0;
+    }
+
+    public static int getMinSafeBlockId(String scId, String javaName, String eventKey) {
+        int paramCount = getHeaderParamCount(scId, javaName, eventKey);
+        return Math.max(10, paramCount + 1);
+    }
+
+    public static boolean sanitizeBlockIds(ArrayList<BlockBean> blocks, int minSafeId) {
+        if (blocks == null || blocks.isEmpty()) return false;
+
+        boolean needsRemap = false;
+        for (BlockBean b : blocks) {
+            if (b == null || b.id == null) continue;
+            try {
+                int bId = Integer.parseInt(b.id);
+                if (bId < minSafeId) {
+                    needsRemap = true;
+                    break;
+                }
+            } catch (NumberFormatException ignored) {}
+        }
+
+        if (!needsRemap) return false;
+
+        Map<Integer, Integer> idMap = new HashMap<>();
+        int currentNextId = minSafeId;
+        for (BlockBean b : blocks) {
+            if (b == null || b.id == null) continue;
+            try {
+                int bId = Integer.parseInt(b.id);
+                if (bId >= currentNextId) {
+                    currentNextId = bId + 1;
+                }
+            } catch (NumberFormatException ignored) {}
+        }
+
+        for (BlockBean b : blocks) {
+            if (b == null || b.id == null) continue;
+            try {
+                int oldId = Integer.parseInt(b.id);
+                if (oldId < minSafeId && !idMap.containsKey(oldId)) {
+                    idMap.put(oldId, currentNextId++);
+                }
+            } catch (NumberFormatException ignored) {}
+        }
+
+        for (BlockBean b : blocks) {
+            if (b == null || b.id == null) continue;
+            try {
+                int oldId = Integer.parseInt(b.id);
+                if (idMap.containsKey(oldId)) {
+                    b.id = String.valueOf(idMap.get(oldId));
+                }
+                if (idMap.containsKey(b.nextBlock)) {
+                    b.nextBlock = idMap.get(b.nextBlock);
+                }
+                if (idMap.containsKey(b.subStack1)) {
+                    b.subStack1 = idMap.get(b.subStack1);
+                }
+                if (idMap.containsKey(b.subStack2)) {
+                    b.subStack2 = idMap.get(b.subStack2);
+                }
+                if (b.parameters != null) {
+                    for (int i = 0; i < b.parameters.size(); i++) {
+                        String param = b.parameters.get(i);
+                        if (param != null) {
+                            try {
+                                int pId = Integer.parseInt(param);
+                                if (idMap.containsKey(pId)) {
+                                    b.parameters.set(i, String.valueOf(idMap.get(pId)));
+                                }
+                            } catch (NumberFormatException ignored) {}
+                        }
+                    }
+                }
+            } catch (NumberFormatException ignored) {}
+        }
+        return true;
     }
 
     private static synchronized void ensureBlockSpecCache() {
@@ -597,12 +713,16 @@ public class LogicIrBridge {
     }
 
     public static ArrayList<BlockBean> irToBlocks(JSONObject ir) {
+        return irToBlocks(ir, 10);
+    }
+
+    public static ArrayList<BlockBean> irToBlocks(JSONObject ir, int startId) {
         ensureBlockSpecCache();
         ArrayList<BlockBean> blocks = new ArrayList<>();
         try {
             JSONArray body = ir.optJSONArray("body");
             if (body != null && body.length() > 0) {
-                IntWrapper idCounter = new IntWrapper(1);
+                IntWrapper idCounter = new IntWrapper(Math.max(10, startId));
                 parseIrArrayToBlocks(body, blocks, idCounter);
             }
         } catch (Exception e) {

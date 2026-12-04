@@ -878,11 +878,14 @@ public class CodeSpecialist extends BaseSpecialist {
                     blocks = new ArrayList<>();
                 }
 
+                int minSafeId = LogicIrBridge.getMinSafeBlockId(getScId(), javaName, normalizedEventKey);
+                LogicIrBridge.sanitizeBlockIds(blocks, minSafeId);
+
                 int maxId = 0;
                 for (BlockBean b : blocks) {
                     try { maxId = Math.max(maxId, Integer.parseInt(b.id)); } catch (Exception ignored) {}
                 }
-                String newBlockId = String.valueOf(maxId + 1);
+                String newBlockId = String.valueOf(Math.max(minSafeId, maxId + 1));
                 log("[CodeSpecialist.applyAddBlock] Calculated new Block ID: " + newBlockId + " (existing blocks: " + blocks.size() + ")");
 
                 ArrayList<HashMap<String, Object>> blockList = new ArrayList<>();

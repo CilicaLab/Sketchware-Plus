@@ -284,6 +284,9 @@ public class AssistantImportInjector {
                 blocks = new ArrayList<>();
             }
 
+            int minSafeId = LogicIrBridge.getMinSafeBlockId(scId, javaName, targetEventKey);
+            LogicIrBridge.sanitizeBlockIds(blocks, minSafeId);
+
             int maxId = 0;
             for (BlockBean b : blocks) {
                 try {
@@ -293,7 +296,7 @@ public class AssistantImportInjector {
                     }
                 } catch (NumberFormatException ignored) {}
             }
-            int newId = maxId + 1;
+            int newId = Math.max(minSafeId, maxId + 1);
 
             BlockBean block = LogicIrBridge.sourceBlock(newId, code);
 
