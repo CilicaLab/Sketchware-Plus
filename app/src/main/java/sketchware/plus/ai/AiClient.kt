@@ -311,6 +311,20 @@ object AiClient {
                 }
                 attempts++
 
+                // Proactive Token-Per-Minute (TPM) & Rate Limit Pacing Check
+                val tpmTracker = TPM.forModel(target.model)
+                val estimatedPromptTokens = TPM.estimatePayloadTokens(systemPrompt) + estimateChatHistoryTokens(chatHistory)
+                val tpmDelayMs = tpmTracker.calculateRequiredDelayMs(estimatedPromptTokens)
+
+                if (tpmDelayMs > 0L) {
+                    retryNumber++
+                    postRetry(callback, retryNumber, tpmDelayMs)
+                    if (!sleepInterruptibly(tpmDelayMs)) {
+                        callback.onError("Canceled")
+                        return
+                    }
+                }
+
                 val apiKey = resolveApiKey(aiPref, target.provider)
                 val jsonBody = buildRequestBody(target.model, systemPrompt, chatHistory, currentTemp, tools)
 
@@ -334,7 +348,7 @@ object AiClient {
 
                 // ---------------- success ----------------
                 if (result.successful) {
-                    deliverSuccess(result.body, callback)
+                    deliverSuccess(result.body, target.model, callback)
                     return
                 }
 
@@ -647,12 +661,28 @@ object AiClient {
         }
     }
 
-    private fun deliverSuccess(responseData: String, callback: AiCallback) {
+    private fun estimateChatHistoryTokens(chatHistory: JSONArray?): Int {
+        if (chatHistory == null || chatHistory.length() == 0) return 0
+        var total = 0
+        for (i in 0 until chatHistory.length()) {
+            val msg = chatHistory.optJSONObject(i) ?: continue
+            val content = msg.optString("content", "")
+            total += TPM.estimateTokens(content)
+        }
+        return total
+    }
+
+    private fun deliverSuccess(responseData: String, targetModel: String, callback: AiCallback) {
         val responseObject = JSONObject(responseData)
         val choice = responseObject.getJSONArray("choices").getJSONObject(0)
         val message = choice.getJSONObject("message")
 
         val (promptTokens, completionTokens, totalTokens) = extractTokenUsage(responseObject)
+
+        val effectiveTokens = if (totalTokens > 0) totalTokens else (promptTokens + completionTokens)
+        if (effectiveTokens > 0) {
+            TPM.forModel(targetModel).recordTokens(effectiveTokens)
+        }
 
         if (message.has("tool_calls")) {
             val toolCalls = message.getJSONArray("tool_calls")

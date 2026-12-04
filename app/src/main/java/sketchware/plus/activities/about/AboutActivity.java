@@ -99,17 +99,20 @@ public class AboutActivity extends BaseAppCompatActivity {
     }
 
     private void initData() {
-        network.get(Helper.getResString(R.string.link_about_team), response -> {
-            if (response != null) {
-                sharedPref.edit().putString("aboutData", response).apply();
-            } else {
-                response = sharedPref.getString("aboutData", null);
+        network.get(Helper.getResString(R.string.link_about_team), networkResponse -> {
+            String dataToParse = (networkResponse != null)
+                    ? networkResponse
+                    : sharedPref.getString("aboutData", null);
+
+            if (networkResponse != null) {
+                sharedPref.edit().putString("aboutData", networkResponse).apply();
             }
-            if (response == null) return;
+
+            if (dataToParse == null) return;
 
             try {
                 Gson gson = new Gson();
-                AboutResponseModel aboutResponseModel = gson.fromJson(response, AboutResponseModel.class);
+                AboutResponseModel aboutResponseModel = gson.fromJson(dataToParse, AboutResponseModel.class);
                 aboutAppData.setDiscordInviteLink(aboutResponseModel.getDiscordInviteLink());
                 aboutAppData.setTeamMembers(aboutResponseModel.getTeam());
                 aboutAppData.setChangelog(aboutResponseModel.getChangelog());

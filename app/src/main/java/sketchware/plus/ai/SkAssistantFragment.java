@@ -912,6 +912,7 @@ public class SkAssistantFragment extends Fragment {
         if (getContext() == null) return;
         SharedPreferences aiPref = getContext().getSharedPreferences("P12", Context.MODE_PRIVATE);
         int limit = aiPref.getInt("P12I10", 32768);
+        String currentModel = aiPref.getString("P12_MODEL", "openai/gpt-oss-20b");
 
         View dialogView = LayoutInflater.from(getContext()).inflate(R.layout.token_usage_dialog, null);
         TextView tvSummary = dialogView.findViewById(R.id.tv_token_summary);
@@ -922,12 +923,22 @@ public class SkAssistantFragment extends Fragment {
         tvSummary.setText(String.format(Locale.US, "Context Usage: %d%%", percent));
         pbUsage.setProgress(Math.min(percent, 100));
 
+        TPM.TpmStatus tpmStatus = TPM.forModel(currentModel).getStatus();
+
         String details = String.format(Locale.US,
                 "Total Tokens: %,d\n" +
                         "Prompt Tokens (In): %,d\n" +
                         "Completion Tokens (Out): %,d\n" +
-                        "Context Limit: %,d",
-                lastTotalTokens, lastPromptTokens, lastCompletionTokens, limit);
+                        "Context Limit: %,d\n\n" +
+                        "--- Rate Limits (%s) ---\n" +
+                        "TPM Usage: %,d / %,d (%d%%)\n" +
+                        "TPS Rate: %,d / %,d (%d%%)\n" +
+                        "RPM Requests: %,d / %,d (%d%%)",
+                lastTotalTokens, lastPromptTokens, lastCompletionTokens, limit,
+                currentModel,
+                tpmStatus.getCurrentTpm(), tpmStatus.getTpmLimit(), tpmStatus.getUsagePercentageMinute(),
+                tpmStatus.getCurrentTps(), tpmStatus.getTpsLimit(), tpmStatus.getUsagePercentageSecond(),
+                tpmStatus.getCurrentRpm(), tpmStatus.getRpmLimit(), tpmStatus.getUsagePercentageRpm());
         tvDetails.setText(details);
 
         new MaterialAlertDialogBuilder(getContext())
