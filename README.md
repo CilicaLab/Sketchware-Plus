@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/sketchware-Plus.png" style="width: 30%;" />
+  <img src="assets/sketchware-Plus.png" alt="Sketchware Plus Logo" style="width: 30%;" />
 </p>
 
 # Sketchware Plus
@@ -9,12 +9,12 @@
 [![Total downloads](https://img.shields.io/github/downloads/CilicaLab/Sketchware-Plus/total)](https://github.com/CilicaLab/Sketchware-Plus/releases)
 [![Telegram Group](https://img.shields.io/badge/Telegram-Join%20Community-blue?logo=telegram)](https://t.me/cilicalab)
 
-Sketchware Plus is a community-driven enhancement of the original Sketchware, built upon the foundations of [Sketchware Pro](https://github.com/Sketchware-Pro/Sketchware-Pro). This project focuses on providing modern development tools and advanced AI integration to the Sketchware ecosystem.
+Sketchware Plus is a community-driven enhancement of the original Sketchware, built upon the foundations of [**Sketchware Pro**](https://github.com/Sketchware-Pro/Sketchware-Pro). This project focuses on providing modern development tools and advanced AI integration to the Sketchware ecosystem.
 
 ## Community & Support
 
 Want to try out the latest builds, discuss features, or request new additions? Join our official community on Telegram:
-[ Join Cilica Lab on Telegram](https://t.me/cilicalab)
+[**Join Cilica Lab on Telegram**](https://t.me/cilicalab)
 
 ## Key Features
 
@@ -49,7 +49,7 @@ Sketchware Plus integrates an advanced AI assistant to streamline the developmen
 | `sketchware.plus.ai.specialists.*` | Domain-specific handlers for code, layouts, manifests, and libraries |
 
 > [!TIP]
-> For a full breakdown of parameter specifiers, component inventories, and code generation mappings, see the [Blocks Analysis Guide](app/src/main/assets/Blocks_Analysis.md).
+> For a full breakdown of parameter specifiers, component inventories, and code generation mappings, see the [**Blocks Analysis Guide**](app/src/main/assets/Blocks_Analysis.md).
 
 ## Building and Contributing
 
@@ -65,9 +65,9 @@ Building the application requires Gradle. For the optimal development experience
 Note: Contributions should adhere to the existing codebase structure. The use of Java is preferred for core modifications unless Kotlin is required for specific functionality.
 
 ## Credits
-This project is a mod of [Sketchware Pro](https://github.com/Sketchware-Pro/Sketchware-Pro). We are grateful to the Sketchware Pro team and the original Sketchware developers for their foundational work in the mobile development space.
+This project is a mod of [**Sketchware Pro**](https://github.com/Sketchware-Pro/Sketchware-Pro). We are grateful to the Sketchware Pro team and the original Sketchware developers for their foundational work in the mobile development space.
 
 ## Disclaimer
 Sketchware Plus is a community-led project and is not affiliated with the original Sketchware developers. It is provided for educational and community preservation purposes. We do not authorize the publication of Sketchware Plus on commercial application stores. 
 
-For those wishing to support the original developers, please visit their [Patreon page](https://www.patreon.com/sketchware).
+For those wishing to support the original developers, please visit their [**Patreon page**](https://www.patreon.com/sketchware).
