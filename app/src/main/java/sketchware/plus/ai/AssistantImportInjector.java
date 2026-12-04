@@ -284,6 +284,30 @@ public class AssistantImportInjector {
                 blocks = new ArrayList<>();
             }
 
+            // Check if an addSourceDirectly block already exists in this event to edit/update in-place
+            BlockBean existingSourceBlock = null;
+            for (BlockBean b : blocks) {
+                if (b != null && "addSourceDirectly".equals(b.opCode)) {
+                    existingSourceBlock = b;
+                    break;
+                }
+            }
+
+            if (existingSourceBlock != null) {
+                if (existingSourceBlock.parameters == null) {
+                    existingSourceBlock.parameters = new ArrayList<>();
+                }
+                if (existingSourceBlock.parameters.isEmpty()) {
+                    existingSourceBlock.parameters.add(code);
+                } else {
+                    existingSourceBlock.parameters.set(0, code);
+                }
+                screenConfigHandler.a(javaName, targetEventKey, blocks);
+                screenConfigHandler.k();
+                log(scId, "injectSourceDirectly - Updated existing addSourceDirectly block in-place with new code.");
+                return true;
+            }
+
             int minSafeId = LogicIrBridge.getMinSafeBlockId(scId, javaName, targetEventKey);
             LogicIrBridge.sanitizeBlockIds(blocks, minSafeId);
 
@@ -320,7 +344,7 @@ public class AssistantImportInjector {
             if (hostActivity != null) {
                 hostActivity.runOnUiThread(() -> {
                     try {
-                        //SketchwareUtil.toast("Assistant successfully added code!");
+                        //SketchwareUtil.toast("Assistant successfully added/updated code!");
                     } catch (Exception ignored) {}
                 });
             }

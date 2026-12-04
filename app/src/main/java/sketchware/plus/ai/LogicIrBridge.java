@@ -692,13 +692,13 @@ public class LogicIrBridge {
 
         for (String line : lines) {
             String trimmed = line.trim();
-            if (trimmed.isEmpty() || trimmed.startsWith("//")) continue;
+            if (trimmed.isEmpty()) continue;
 
             try {
                 JSONObject rawNode = new JSONObject();
                 rawNode.put("type", "raw_code");
                 rawNode.put("opCode", "addSourceDirectly");
-                rawNode.put("code", trimmed);
+                rawNode.put("code", line);
                 body.put(rawNode);
             } catch (JSONException ignored) {}
         }
@@ -765,7 +765,14 @@ public class LogicIrBridge {
                 block.subStack2 = -1;
 
                 block.parameters = new ArrayList<>();
-                block.parameters.add(node.optString("code", ""));
+                String code = node.optString("code", "");
+                if (code.isEmpty() && node.has("parameters")) {
+                    JSONArray params = node.optJSONArray("parameters");
+                    if (params != null && params.length() > 0) {
+                        code = params.optString(0, "");
+                    }
+                }
+                block.parameters.add(code);
 
                 blocks.add(block);
                 previousBlock = block;
@@ -1260,7 +1267,13 @@ public class LogicIrBridge {
                         JSONObject node = new JSONObject();
                         node.put("opCode", b.opCode);
                         node.put("spec", b.spec);
-                        node.put("type", b.type);
+                        if ("addSourceDirectly".equals(b.opCode)) {
+                            node.put("type", "raw_code");
+                            String codeStr = (b.parameters != null && !b.parameters.isEmpty()) ? b.parameters.get(0) : "";
+                            node.put("code", codeStr);
+                        } else {
+                            node.put("type", b.type);
+                        }
                         if (b.parameters != null) {
                             node.put("parameters", new JSONArray(b.parameters));
                         }

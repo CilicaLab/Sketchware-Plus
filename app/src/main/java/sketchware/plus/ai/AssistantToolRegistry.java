@@ -49,7 +49,7 @@ public class AssistantToolRegistry {
                         .addProperty("javaName", "string", "optional file, e.g. MainActivity.java")
                         .setRequired("packages").build()));
 
-        t.put(createTool("add_source_code", "Add manual Java via 'Add source directly' block in onCreate/initializeLogic, a view/component event, or a More Block",
+        t.put(createTool("add_source_code", "Add or edit/update manual Java via 'Add source directly' block. If an 'Add source directly' block already exists in the target event, add_source_code updates or replaces its code in-place.",
                 new ParameterBuilder()
                         .addProperty("code", "string", "Java snippet. IMPORTANT: Always invoke More Blocks (custom functions) using an underscore prefix '_' in Java (e.g., _toast(...) instead of toast(...)).")
                         .addProperty("javaName", "string", "optional file, e.g. MainActivity.java")

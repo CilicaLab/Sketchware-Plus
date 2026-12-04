@@ -289,7 +289,7 @@ public class ToolOrchestrator {
                 "Good to know: if the user doesn't name a new variable/list/activity/component, leave the name empty and it gets auto-generated. " +
                 "For a More Block with manual Java, create its signature and body together with add_more_block. " +
                 "CRITICAL FOR MORE BLOCKS: Sketchware generates More Block methods in Java with an underscore prefix '_'. For example, a More Block named 'toast' generates Java method '_toast(...)'. When calling a More Block in Java (in add_source_code, body_java, or event logic), ALWAYS call it with the '_' prefix (e.g. _toast(\"msg\"); NOT toast(\"msg\");). When creating a More Block with add_more_block, specify the name WITHOUT the leading underscore (e.g. 'toast'). " +
-                "To add manual Java to any event (view, component, or activity) or More Block, use add_source_code. For view/component events, specify 'eventKey' (e.g. button1_onClick, net_onResponse, auth_onSignInUserComplete) or 'targetId' + 'eventName'. For More Blocks use 'moreBlockName'. For onCreate use 'onCreate_initializeLogic' or leave eventKey empty.\n\n" +
+                "To add or edit manual Java in any event (view, component, or activity) or More Block, use add_source_code. If an 'Add source directly' block already exists in the target event, add_source_code will automatically update or replace its code in-place. For view/component events, specify 'eventKey' (e.g. button1_onClick, net_onResponse, auth_onSignInUserComplete) or 'targetId' + 'eventName'. For More Blocks use 'moreBlockName'. For onCreate use 'onCreate_initializeLogic' or leave eventKey empty.\n\n" +
                 "When done, give a short summary and stop calling tools.";
     }
 
