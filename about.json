@@ -7,6 +7,13 @@
       "description": "Lead Developer & Project Maintainer of Sketchware-Plus",
       "is_core_team": true,
       "is_active": true
+    },
+    {
+      "user_username": "alfredterprey-prog",
+      "user_img": "https://github.com/alfredterprey-prog.png",
+      "description": "Contributor to Sketchware-Plus",
+      "is_core_team": false,
+      "is_active": true
     }
   ],
   "changelog": [
