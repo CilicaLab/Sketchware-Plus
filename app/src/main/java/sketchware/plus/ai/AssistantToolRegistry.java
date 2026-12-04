@@ -191,6 +191,9 @@ public class AssistantToolRegistry {
                         .addProperty("layout_xml", "string", "optional initial layout XML")
                         .build()));
 
+        t.put(createTool("run_project", "Compile and build the Sketchware project silently, returning build success status and summarized error logs if compilation fails",
+                new ParameterBuilder().build()));
+
         return t;
     }
 

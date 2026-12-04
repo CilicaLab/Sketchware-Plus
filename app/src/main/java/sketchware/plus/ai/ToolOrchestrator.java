@@ -1056,6 +1056,10 @@ public class ToolOrchestrator {
                 return res[0];
             }
 
+            case "run_project": {
+                return ProjectRunnerAide.runProject(getContext(), fragment.scId);
+            }
+
             case "search_chat_history":
             case "search_conversation":
             case "get_chat_history":
