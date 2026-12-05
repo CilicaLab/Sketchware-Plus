@@ -91,13 +91,51 @@ public class SketchwareManifestBridge {
                 return "<!-- Application tag not found -->";
             }
             default:
-                log(scId, "[getManifestSection -> full] Returning full manifest.");
-                return fullManifest;
+                log(scId, "[getManifestSection -> default] Full manifest request disabled.");
+                return "<!-- Full manifest dumping is disabled. Please query specific sections like 'permissions', 'components', 'activities', or 'application_attributes', or use search_manifest. -->";
         }
     }
 
     /**
-     * Searches for entries in the AndroidManifest.xml matching a query.
+     * Retrieves specific line or line range from AndroidManifest.xml.
+     */
+    public static String getManifestLines(Context context, String scId, int startLine, int endLine) {
+        String fullManifest = getRawManifest(context, scId);
+        if (fullManifest.startsWith("<!-- Error")) {
+            return fullManifest;
+        }
+
+        String[] lines = fullManifest.split("\n");
+        int total = lines.length;
+
+        if (startLine < 1) startLine = 1;
+        if (startLine > total) {
+            return "Requested line " + startLine + " is out of bounds. AndroidManifest.xml has " + total + " lines total.";
+        }
+
+        if (endLine <= 0) {
+            // Single line with context (2 before, 2 after)
+            int ctxStart = Math.max(1, startLine - 2);
+            int ctxEnd = Math.min(total, startLine + 2);
+            StringBuilder sb = new StringBuilder("<!-- MANIFEST CONTENT FOR LINE " + startLine + " (Total lines: " + total + ") -->\n");
+            for (int i = ctxStart; i <= ctxEnd; i++) {
+                sb.append("Line ").append(i).append(i == startLine ? " > " : "   ").append(lines[i - 1]).append("\n");
+            }
+            return sb.toString().trim();
+        } else {
+            // Line range
+            if (endLine < startLine) endLine = startLine;
+            if (endLine > total) endLine = total;
+            StringBuilder sb = new StringBuilder("<!-- MANIFEST CONTENT FOR LINES " + startLine + "-" + endLine + " (Total lines: " + total + ") -->\n");
+            for (int i = startLine; i <= endLine; i++) {
+                sb.append("Line ").append(i).append(": ").append(lines[i - 1]).append("\n");
+            }
+            return sb.toString().trim();
+        }
+    }
+
+    /**
+     * Searches for entries in the AndroidManifest.xml matching a query or line number/range.
      */
     public static String searchManifest(Context context, String scId, String query) {
         log(scId, "[searchManifest] Input Query: '" + query + "' for scId: " + scId);
@@ -107,12 +145,29 @@ public class SketchwareManifestBridge {
             return fullManifest;
         }
 
-        if (query == null || query.trim().isEmpty()) {
-            log(scId, "[searchManifest] Query is empty, returning full manifest.");
-            return fullManifest;
+        if (query == null || query.trim().isEmpty() || "all".equalsIgnoreCase(query.trim()) || "full".equalsIgnoreCase(query.trim())) {
+            log(scId, "[searchManifest] Query is empty, 'all', or 'full'. Returning search instructions.");
+            return "Please provide a specific search query (e.g. 'permission', 'activity', 'service', 'receiver', 'CAMERA', or a line number like '4' or '4-10') to search AndroidManifest.xml.";
         }
 
-        String qLower = query.toLowerCase().trim();
+        String cleanQ = query.trim();
+
+        // Auto-detect line range query: e.g. "4-10", "line 4-10", "4 to 10"
+        Matcher rangeMatcher = Pattern.compile("^(?:line\\s*)?(\\d+)\\s*(?:-|to)\\s*(\\d+)$", Pattern.CASE_INSENSITIVE).matcher(cleanQ);
+        if (rangeMatcher.matches()) {
+            int start = Integer.parseInt(rangeMatcher.group(1));
+            int end = Integer.parseInt(rangeMatcher.group(2));
+            return getManifestLines(context, scId, start, end);
+        }
+
+        // Auto-detect single line query: e.g. "4", "line 4"
+        Matcher singleLineMatcher = Pattern.compile("^(?:line\\s*)?(\\d+)$", Pattern.CASE_INSENSITIVE).matcher(cleanQ);
+        if (singleLineMatcher.matches()) {
+            int targetLine = Integer.parseInt(singleLineMatcher.group(1));
+            return getManifestLines(context, scId, targetLine, 0);
+        }
+
+        String qLower = cleanQ.toLowerCase();
         String[] lines = fullManifest.split("\n");
         StringBuilder sb = new StringBuilder("<!-- SEARCH RESULTS FOR '" + query + "' -->\n");
         int count = 0;

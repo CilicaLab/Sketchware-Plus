@@ -40,8 +40,12 @@ public class AssistantToolRegistry {
                         .addProperty("summary", "string", "what changed")
                         .setRequired("summary").build()));
 
-        t.put(createTool("find_manifest_entries", "Search AndroidManifest.xml for permissions, activities, services, tags",
-                new ParameterBuilder().addProperty("query", "string", "keyword/tag/permission, or 'all'").setRequired("query").build()));
+        t.put(createTool("find_manifest_entries", "Search AndroidManifest.xml for permissions, activities, services, tags, or specific line numbers/ranges (e.g. '4', 'line 4', or '4-10')",
+                new ParameterBuilder()
+                        .addProperty("query", "string", "keyword/tag/permission or line number/range e.g. '4', 'line 4', '4-10'")
+                        .addProperty("line", "integer", "optional specific line number to inspect (1-based)")
+                        .addProperty("end_line", "integer", "optional end line number for line range")
+                        .setRequired("query").build()));
 
         t.put(createTool("add_java_imports", "Add imports to activity",
                 new ParameterBuilder()

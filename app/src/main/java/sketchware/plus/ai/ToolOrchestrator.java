@@ -650,7 +650,7 @@ public class ToolOrchestrator {
                 return updateLayout(args);
 
             case "get_manifest_xml":
-                String mSection = args.optString("section", "full");
+                String mSection = args.optString("section", "permissions");
                 return SketchwareManifestBridge.getManifestSection(context, fragment.scId, mSection);
 
             case "add_manifest_component":
@@ -679,8 +679,14 @@ public class ToolOrchestrator {
                 ).toString();
 
             case "find_manifest_entries":
-            case "search_manifest":
-                return SketchwareManifestBridge.searchManifest(context, fragment.scId, args.getString("query"));
+            case "search_manifest": {
+                int line = args.optInt("line", args.optInt("line_number", 0));
+                int endLine = args.optInt("end_line", 0);
+                if (line > 0) {
+                    return SketchwareManifestBridge.getManifestLines(context, fragment.scId, line, endLine);
+                }
+                return SketchwareManifestBridge.searchManifest(context, fragment.scId, args.optString("query", ""));
+            }
 
             case "add_java_imports":
             case "add_imports":
