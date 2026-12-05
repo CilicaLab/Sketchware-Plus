@@ -118,7 +118,7 @@ public class ToolOrchestrator {
         if (isCanceled) return;
         
         if (iterationCount >= MAX_ITERATIONS) {
-            fragment.setStatus("Reasoning limit reached (10 iterations). Summarizing progress...");
+            fragment.setStatus("Reasoning limit reached (" + MAX_ITERATIONS + " iterations). Summarizing progress...");
 
             // Prepare history for summary generation by appending a summary request prompt
             JSONArray summaryHistory = new JSONArray();
@@ -131,7 +131,7 @@ public class ToolOrchestrator {
             try {
                 JSONObject summaryPrompt = new JSONObject();
                 summaryPrompt.put("role", "user");
-                summaryPrompt.put("content", "Reasoning limit reached (10/10 iterations). Summarize concisely everything that has been accomplished so far, including files, layouts, or settings modified, and what remains to be done. Do NOT attempt to call any tools.");
+                summaryPrompt.put("content", "Reasoning limit reached (" + MAX_ITERATIONS + "/" + MAX_ITERATIONS + " iterations). Summarize concisely everything that has been accomplished so far, including files, layouts, or settings modified, and what remains to be done. Do NOT attempt to call any tools.");
                 summaryHistory.put(summaryPrompt);
             } catch (JSONException ignored) {}
 
@@ -145,7 +145,7 @@ public class ToolOrchestrator {
                     executionMetrics.recordApiCall(promptTokens, completionTokens, totalTokens);
                     mainHandler.post(() -> {
                         fragment.updateTokenUsage(promptTokens, completionTokens, totalTokens);
-                        fragment.addSystemMessage(" Reasoning limit reached (10/10 iterations).\n\nSummary of accomplishments:\n" + response);
+                        fragment.addSystemMessage(" Reasoning limit reached (" + MAX_ITERATIONS + "/" + MAX_ITERATIONS + " iterations).\n\nSummary of accomplishments:\n" + response);
                         fragment.setStatus(null);
                     });
                 }
@@ -154,7 +154,7 @@ public class ToolOrchestrator {
                 public void onError(String error) {
                     mainHandler.post(() -> {
                         fragment.setStatus(null);
-                        fragment.addSystemMessage(" Reasoning limit reached (10/10 iterations).\n" + executionMetrics.summary());
+                        fragment.addSystemMessage(" Reasoning limit reached (" + MAX_ITERATIONS + "/" + MAX_ITERATIONS + " iterations).\n" + executionMetrics.summary());
                     });
                 }
 
