@@ -95,9 +95,13 @@ public class ComponentSpecialist extends BaseSpecialist {
                 typeVal = ComponentsHandler.id(typeStr);
             }
 
+            if (typeVal == -1) {
+                typeVal = sketchware.plus.ai.ComponentMatcher.resolveComponentType(typeStr);
+            }
+
             if (typeVal == -1 || !isValidComponentType(typeVal)) {
                 log("[ComponentSpecialist.applyAddComponent] ERROR: Unknown or non-existent component type: " + typeStr);
-                fragment.addSystemMessage("Unknown or non-existent component type: " + typeStr + ". Use list_components to view valid types.");
+                fragment.addSystemMessage("Unknown or non-existent component type: " + typeStr + ". Use search_components to find valid types.");
                 return;
             }
             final int type = typeVal;
@@ -156,7 +160,7 @@ public class ComponentSpecialist extends BaseSpecialist {
         }
         List<String> addedIds = new ArrayList<>();
         if (!isValidComponentType(type)) {
-            String errMsg = "Error: Component type ID " + type + " does not exist. Use list_components to check valid component types.";
+            String errMsg = "Error: Component type ID " + type + " does not exist. Use search_components to check valid component types.";
             log("[ComponentSpecialist.applyBatchAddComponent] " + errMsg);
             fragment.addSystemMessage(errMsg);
             return addedIds;

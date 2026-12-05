@@ -114,20 +114,23 @@ public class AssistantToolRegistry {
 
         t.put(createTool("add_sketchware_component", "Add component(s) to activity",
                 new ParameterBuilder()
-                        .addProperty("type", "integer", "type ID from list_components")
+                        .addProperty("type", "integer", "type ID or component query (e.g. 2, 'sharedpref', 'timer')")
+                        .addProperty("componentType", "string", "optional component type query or name (e.g. 'sharedpref', 'fauth')")
                         .addProperty("id", "string", "optional name/prefix, auto-generated if empty")
                         .addProperty("count", "integer", "optional batch count, default 1")
                         .addProperty("javaName", "string", "optional activity, e.g. MainActivity.java")
-                        .setRequired("type").build()));
+                        .build()));
 
         t.put(createTool("remove_sketchware_component", "Remove a component from an activity",
                 new ParameterBuilder()
-                        .addProperty("componentId", "string", "ID of component to remove, e.g. sharedpref1, timer1, fauth")
+                        .addProperty("componentId", "string", "ID or query of component to remove, e.g. sharedpref1, timer1, fauth")
                         .addProperty("javaName", "string", "optional target activity, e.g. MainActivity.java")
                         .setRequired("componentId").build()));
 
-        t.put(createTool("list_components", "List built-in + custom components",
-                new ParameterBuilder().build()));
+        t.put(createTool("search_components", "Search component types by query string (e.g. 'firebase', 'timer', 'picker')",
+                new ParameterBuilder()
+                        .addProperty("query", "string", "search query, e.g. 'firebase', 'timer'")
+                        .build()));
 
         t.put(createTool("apply_custom_view", "Create/update custom view XML",
                 new ParameterBuilder()

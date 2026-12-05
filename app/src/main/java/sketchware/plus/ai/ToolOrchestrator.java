@@ -277,9 +277,9 @@ public class ToolOrchestrator {
         return "You're SK Assistant, helping with the Sketchware Plus project " + fragment.scId +
                 " (" + fragment.projectFile.getJavaName() + ").\n\n" +
                 "If the user is just chatting or asking for advice, answer normally. " +
-                "For project work, look before you change things (get_layout_xml, view_file_outline, list_methods, find_manifest_entries, list_files, find_files, grep_code, list_components) " +
+                "For project work, look before you change things (get_layout_xml, view_file_outline, list_methods, find_manifest_entries, list_files, find_files, grep_code, search_components) " +
                 "and reuse what you already found instead of re-fetching. Don't loop on searches, stop after about 6 and answer. " +
-                "Use search_chat_history only if you need earlier context. Only use tools you were given, and use list_components for component IDs instead of web searching.\n\n" +
+                "Use search_chat_history only if you need earlier context. Only use tools you were given, and use search_components for component queries instead of web searching.\n\n" +
                 "Important stuff:\n" +
                 "- Read the current layout with get_layout_xml. For small changes use update_layout_xml with an exact unique find and replacement; use full xml for structural rewrites. Preserve existing IDs. Read AndroidManifest.xml with find_manifest_entries. Use modify_manifest_xml with find and replacement for targeted edits.\n" +
                 "- toggle_local_library works on local libs only, using the exact folder name (with version) from AVAILABLE LOCAL LIBRARIES. Built-in libs are read-only.\n" +
@@ -880,8 +880,13 @@ public class ToolOrchestrator {
                 if (typeId == -1) {
                     typeId = args.optInt("componentType", -1);
                 }
+                if (typeId == -1) {
+                    String typeStr = args.optString("componentType", args.optString("type", ""));
+                    typeId = ComponentMatcher.resolveComponentType(typeStr);
+                }
                 if (!ComponentSpecialist.isValidComponentType(typeId)) {
-                    return "Error: Component type ID " + typeId + " does not exist. Please use list_components to check valid component types.";
+                    String query = args.optString("componentType", args.optString("type", ""));
+                    return "Error: Component type '" + query + "' does not exist. Use search_components to find valid component types.";
                 }
                 fragment.undoSnapshot = new ProjectSnapshot(fragment.scId, fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml");
                 fragment.setUndoVisible(true);
@@ -935,33 +940,21 @@ public class ToolOrchestrator {
                 }
             }
 
-            case "list_components":
-            case "list_available_components":
-                JSONObject components = new JSONObject();
-                JSONArray builtIn = new JSONArray();
-                // Core types from ComponentBean
-                int[] coreTypes = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 31, 32, 33};
-                for (int type : coreTypes) {
-                    JSONObject c = new JSONObject();
-                    c.put("id", type);
-                    c.put("name", ComponentBean.getComponentTypeName(type));
-                    builtIn.put(c);
+            case "search_components":
+            case "find_components": {
+                String query = args.optString("query", "");
+                List<ComponentMatcher.ComponentTypeMatch> matches = ComponentMatcher.searchComponentTypes(query, 10);
+                JSONArray array = new JSONArray();
+                for (ComponentMatcher.ComponentTypeMatch m : matches) {
+                    JSONObject obj = new JSONObject();
+                    obj.put("typeId", m.typeId);
+                    obj.put("name", m.name);
+                    if (m.isCustom) obj.put("isCustom", true);
+                    if (m.description != null && !m.description.isEmpty()) obj.put("description", m.description);
+                    array.put(obj);
                 }
-                components.put("built_in", builtIn);
-
-                JSONArray local = new JSONArray();
-                ArrayList<HashMap<String, Object>> custom = ComponentsHandler.getCustomComponents();
-                if (custom != null) {
-                    for (HashMap<String, Object> map : custom) {
-                        JSONObject c = new JSONObject();
-                        c.put("id", Integer.parseInt(map.get("id").toString()));
-                        c.put("name", map.get("name"));
-                        c.put("typeName", map.get("typeName"));
-                        local.put(c);
-                    }
-                }
-                components.put("local_custom", local);
-                return components.toString();
+                return array.toString();
+            }
 
             case "apply_custom_view":
                 String cvName = args.getString("name");

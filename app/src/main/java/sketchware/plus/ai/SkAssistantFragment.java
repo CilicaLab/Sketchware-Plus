@@ -1545,40 +1545,17 @@ public class SkAssistantFragment extends Fragment {
                             sb.append("Custom Views: ").append(fileManager.d.size()).append("\n");
                             ArrayList<ComponentBean> components = dataManager.e(projectFile.getJavaName());
                             sb.append("Current Components:\n");
-                            for (ComponentBean c : components) {
-                                sb.append("- id:").append(c.componentId).append(", type:").append(c.type).append("\n");
+                            if (components != null && !components.isEmpty()) {
+                                for (ComponentBean c : components) {
+                                    sb.append("- id:").append(c.componentId).append(", type:").append(ComponentBean.getComponentTypeName(c.type)).append("\n");
+                                }
+                            } else {
+                                sb.append("none\n");
                             }
                             if ("COMPONENT_ARCHITECT".equals(category)) {
-                                sb.append("\nAVAILABLE COMPONENT TYPES AND THEIR REQUIREMENTS:\n")
-                                        .append("- INTENT: No extra params.\n")
-                                        .append("- SHAREDPREF: Use the component ID as the file name.\n")
-                                        .append("- CALENDAR: No extra params.\n")
-                                        .append("- VIBRATOR: No extra params.\n")
-                                        .append("- TIMERTASK: No extra params.\n")
-                                        .append("- FIREBASE: Use the component ID as the data path.\n")
-                                        .append("- DIALOG: No extra params.\n")
-                                        .append("- MEDIAPLAYER: No extra params.\n")
-                                        .append("- SOUNDPOOL: No extra params.\n")
-                                        .append("- OBJECTANIMATOR: No extra params.\n")
-                                        .append("- GYROSCOPE: No extra params.\n")
-                                        .append("- FIREBASE_AUTH: No extra params.\n")
-                                        .append("- INTERSTITIAL_AD: No extra params.\n")
-                                        .append("- FIREBASE_STORAGE: Use the component ID as the storage bucket.\n")
-                                        .append("- CAMERA: No extra params.\n")
-                                        .append("- FILE_PICKER: Use 'image/*' as default mime type if not specified.\n")
-                                        .append("- REQUEST_NETWORK: No extra params.\n")
-                                        .append("- TEXT_TO_SPEECH: No extra params.\n")
-                                        .append("- SPEECH_TO_TEXT: No extra params.\n")
-                                        .append("- BLUETOOTH_CONNECT: No extra params.\n")
-                                        .append("- LOCATION_MANAGER: No extra params.\n");
-
-                                ArrayList<HashMap<String, Object>> customComps = ComponentsHandler.getCustomComponents();
-                                if (!customComps.isEmpty()) {
-                                    sb.append("\nCUSTOM COMPONENT TYPES:\n");
-                                    for (HashMap<String, Object> comp : customComps) {
-                                        sb.append("- ").append(comp.get("typeName")).append(": ").append(comp.get("description")).append("\n");
-                                    }
-                                }
+                                sb.append("\nCOMPONENT DISCOVERY:\n")
+                                        .append("Full component catalog is omitted to save tokens. Use tool 'search_components' with a query string to find matching built-in or custom component types.\n")
+                                        .append("Key rules: SHAREDPREF, FIREBASE, FIREBASE_STORAGE use component ID as path/filename. FILE_PICKER defaults to 'image/*'.\n");
                             }
                         } else {
                             return gatherContext(context, prompt); // Fallback to original broad context
