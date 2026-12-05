@@ -278,38 +278,75 @@ public class ProjectSnapshot {
         libraryManager.k();
     }
 
+    public String toCompactSummaryString() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("--- Project Summary ---\n");
+        sb.append("Activities (").append(activities != null ? activities.size() : 0).append(")");
+        if (activities != null && !activities.isEmpty()) {
+            java.util.List<String> actNames = new java.util.ArrayList<>();
+            int max = Math.min(activities.size(), 5);
+            for (int i = 0; i < max; i++) {
+                ProjectFileBean pf = activities.get(i);
+                if (pf != null) actNames.add(pf.getJavaName());
+            }
+            sb.append(": ").append(String.join(", ", actNames));
+            if (activities.size() > 5) {
+                sb.append(" (+").append(activities.size() - 5).append(" more)");
+            }
+        }
+        sb.append("\nCurrent Screen Views: ").append(views != null ? views.size() : 0);
+        sb.append(" | Components: ").append(componentsMap != null ? componentsMap.size() : 0);
+        sb.append("\n(Use tool 'get_project_structure' for full overview of activities, views, components, and events)");
+        return sb.toString();
+    }
+
     public String toStateSummaryString() {
         StringBuilder sb = new StringBuilder();
         sb.append("--- Project State Summary ---\n");
         sb.append("Activities: ");
         if (activities != null && !activities.isEmpty()) {
             java.util.List<String> actNames = new java.util.ArrayList<>();
-            for (ProjectFileBean pf : activities) {
+            int limit = Math.min(activities.size(), 10);
+            for (int i = 0; i < limit; i++) {
+                ProjectFileBean pf = activities.get(i);
                 if (pf != null) actNames.add(pf.getJavaName());
             }
             sb.append(String.join(", ", actNames));
+            if (activities.size() > 10) {
+                sb.append(" (+").append(activities.size() - 10).append(" more)");
+            }
         } else {
             sb.append("none");
         }
         sb.append("\nCustom Views: ");
         if (customViews != null && !customViews.isEmpty()) {
             java.util.List<String> cvNames = new java.util.ArrayList<>();
-            for (ProjectFileBean pf : customViews) {
+            int limit = Math.min(customViews.size(), 10);
+            for (int i = 0; i < limit; i++) {
+                ProjectFileBean pf = customViews.get(i);
                 if (pf != null) cvNames.add(pf.getJavaName());
             }
             sb.append(String.join(", ", cvNames));
+            if (customViews.size() > 10) {
+                sb.append(" (+").append(customViews.size() - 10).append(" more)");
+            }
         } else {
             sb.append("none");
         }
         sb.append("\nCurrent Layout Views (Count: ").append(views != null ? views.size() : 0).append("): ");
         if (views != null && !views.isEmpty()) {
             java.util.List<String> viewInfo = new java.util.ArrayList<>();
-            for (ViewBean v : views) {
+            int limit = Math.min(views.size(), 10);
+            for (int i = 0; i < limit; i++) {
+                ViewBean v = views.get(i);
                 if (v != null) {
                     viewInfo.add(v.id + " (" + v.getClass().getSimpleName() + ")");
                 }
             }
             sb.append(String.join(", ", viewInfo));
+            if (views.size() > 10) {
+                sb.append(" (+").append(views.size() - 10).append(" more)");
+            }
         } else {
             sb.append("none");
         }
@@ -319,33 +356,20 @@ public class ProjectSnapshot {
             for (Map.Entry<String, ArrayList<ComponentBean>> entry : componentsMap.entrySet()) {
                 if (entry.getValue() != null && !entry.getValue().isEmpty()) {
                     java.util.List<String> ids = new java.util.ArrayList<>();
-                    for (ComponentBean cb : entry.getValue()) {
+                    int limit = Math.min(entry.getValue().size(), 5);
+                    for (int i = 0; i < limit; i++) {
+                        ComponentBean cb = entry.getValue().get(i);
                         if (cb != null) {
                             ids.add(cb.componentId + " [" + ComponentBean.getComponentTypeName(cb.type) + "]");
                         }
+                    }
+                    if (entry.getValue().size() > 5) {
+                        ids.add("+" + (entry.getValue().size() - 5) + " more");
                     }
                     compInfo.add(entry.getKey() + " -> {" + String.join(", ", ids) + "}");
                 }
             }
             sb.append(String.join("; ", compInfo));
-        } else {
-            sb.append("none");
-        }
-        sb.append("\nRegistered Events: ");
-        if (eventsMap != null && !eventsMap.isEmpty()) {
-            java.util.List<String> evInfo = new java.util.ArrayList<>();
-            for (Map.Entry<String, ArrayList<EventBean>> entry : eventsMap.entrySet()) {
-                if (entry.getValue() != null && !entry.getValue().isEmpty()) {
-                    java.util.List<String> evs = new java.util.ArrayList<>();
-                    for (EventBean eb : entry.getValue()) {
-                        if (eb != null) {
-                            evs.add(eb.getEventKey() + " [" + EventBean.getEventTypeName(eb.eventType) + "]");
-                        }
-                    }
-                    evInfo.add(entry.getKey() + " -> {" + String.join(", ", evs) + "}");
-                }
-            }
-            sb.append(String.join("; ", evInfo));
         } else {
             sb.append("none");
         }

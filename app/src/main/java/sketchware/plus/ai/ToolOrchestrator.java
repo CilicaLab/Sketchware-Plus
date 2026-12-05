@@ -360,18 +360,17 @@ public class ToolOrchestrator {
             if (fragment != null && fragment.scId != null) {
                 String xmlName = fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml";
                 ProjectSnapshot snapshot = new ProjectSnapshot(fragment.scId, xmlName);
-                summary.append(snapshot.toStateSummaryString()).append("\n\n");
+                summary.append(snapshot.toCompactSummaryString()).append("\n\n");
             }
         } catch (Exception ignored) {}
 
-        summary.append("Recent tool actions: ").append(recentActions.isEmpty() ? "none" : joinLast(recentActions, 6));
+        summary.append("Recent tool actions: ").append(recentActions.isEmpty() ? "none" : joinLast(recentActions, 5));
         if (!recentFiles.isEmpty()) {
-            summary.append("\nFiles recently referenced: ").append(joinLast(recentFiles, 8));
+            summary.append("\nFiles recently referenced: ").append(joinLast(recentFiles, 5));
         }
         if (!contextNotes.isEmpty()) {
-            summary.append("\nCurrent context: ").append(joinLast(contextNotes, 4));
+            summary.append("\nCurrent context: ").append(joinLast(contextNotes, 3));
         }
-        summary.append("\nKeep only the latest relevant facts. Do not re-read large XML or source blobs unless required.");
         return summary.toString();
     }
 

@@ -48,11 +48,11 @@
                         android:layout_height="wrap_content"
                         android:layout_alignParentEnd="true"
                         android:layout_centerVertical="true"
-                        android:background="@drawable/bg_token_progress"
-                        android:paddingHorizontal="10dp"
+                        android:background="@drawable/bg_token_badge"
+                        android:paddingHorizontal="12dp"
                         android:paddingVertical="4dp"
                         android:text="0% Used"
-                        android:textColor="?attr/colorPrimary"
+                        android:textColor="?attr/colorOnPrimaryContainer"
                         android:textSize="12sp"
                         android:textStyle="bold" />
                 </RelativeLayout>
@@ -309,7 +309,7 @@
                     android:layout_marginBottom="10dp"
                     android:max="100"
                     android:progress="0"
-                    android:progressDrawable="@drawable/bg_token_progress" />
+                    android:progressDrawable="@drawable/bg_token_progress_secondary" />
 
                 <!-- RPM Row -->
                 <RelativeLayout
@@ -343,7 +343,7 @@
                     android:layout_marginTop="4dp"
                     android:max="100"
                     android:progress="0"
-                    android:progressDrawable="@drawable/bg_token_progress" />
+                    android:progressDrawable="@drawable/bg_token_progress_tertiary" />
 
                 <!-- Hidden fallback for legacy compatibility -->
                 <TextView
