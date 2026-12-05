@@ -10,6 +10,8 @@ import android.database.Cursor;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -49,7 +51,15 @@ public class SketchwareUtil {
     }
 
     public static void showMessage(Context context, String _s) {
-        Toast.makeText(context, _s, Toast.LENGTH_SHORT).show();
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            try {
+                Toast.makeText(context, _s, Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                LogUtil.e("SketchwareUtil", "Failed to show message: " + _s, e);
+            }
+        } else {
+            new Handler(Looper.getMainLooper()).post(() -> showMessage(context, _s));
+        }
     }
 
     public static int getRandom(int _min, int _max) {
@@ -67,10 +77,14 @@ public class SketchwareUtil {
      * @param length  The toast's length, either {@link Toast#LENGTH_SHORT} or {@link Toast#LENGTH_LONG}
      */
     public static void toast(String message, int length) {
-        try {
-            bB.a(getContext(), message, length).show();
-        } catch (RuntimeException e) {
-            LogUtil.e("SketchwareUtil", "Failed to toast regular message, " + "Toast's message was: \"" + message + "\"", e);
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            try {
+                bB.a(getContext(), message, length).show();
+            } catch (Exception e) {
+                LogUtil.e("SketchwareUtil", "Failed to toast regular message, Toast's message was: \"" + message + "\"", e);
+            }
+        } else {
+            new Handler(Looper.getMainLooper()).post(() -> toast(message, length));
         }
     }
 
@@ -90,10 +104,14 @@ public class SketchwareUtil {
      * @param length  The toast's length, either {@link Toast#LENGTH_SHORT} or {@link Toast#LENGTH_LONG}
      */
     public static void toastError(String message, int length) {
-        try {
-            bB.b(getContext(), message, length).show();
-        } catch (RuntimeException e) {
-            LogUtil.e("SketchwareUtil", "Failed to toast regular message, " + "Toast's message was: \"" + message + "\"", e);
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            try {
+                bB.b(getContext(), message, length).show();
+            } catch (Exception e) {
+                LogUtil.e("SketchwareUtil", "Failed to toast error message, Toast's message was: \"" + message + "\"", e);
+            }
+        } else {
+            new Handler(Looper.getMainLooper()).post(() -> toastError(message, length));
         }
     }
 

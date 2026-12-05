@@ -917,29 +917,92 @@ public class SkAssistantFragment extends Fragment {
         View dialogView = LayoutInflater.from(getContext()).inflate(R.layout.token_usage_dialog, null);
         TextView tvSummary = dialogView.findViewById(R.id.tv_token_summary);
         ProgressBar pbUsage = dialogView.findViewById(R.id.pb_token_usage);
+        TextView tvContextSubtext = dialogView.findViewById(R.id.tv_context_subtext);
+
+        TextView tvPrompt = dialogView.findViewById(R.id.tv_prompt_tokens);
+        TextView tvCompletion = dialogView.findViewById(R.id.tv_completion_tokens);
+        TextView tvTotal = dialogView.findViewById(R.id.tv_total_tokens);
+
+        TextView tvModelBadge = dialogView.findViewById(R.id.tv_model_badge);
+        TextView tvTpmText = dialogView.findViewById(R.id.tv_tpm_text);
+        ProgressBar pbTpm = dialogView.findViewById(R.id.pb_tpm);
+
+        TextView tvTpsText = dialogView.findViewById(R.id.tv_tps_text);
+        ProgressBar pbTps = dialogView.findViewById(R.id.pb_tps);
+
+        TextView tvRpmText = dialogView.findViewById(R.id.tv_rpm_text);
+        ProgressBar pbRpm = dialogView.findViewById(R.id.pb_rpm);
+
         TextView tvDetails = dialogView.findViewById(R.id.tv_token_details);
 
         int percent = limit > 0 ? (int) ((lastTotalTokens / (float) limit) * 100) : 0;
-        tvSummary.setText(String.format(Locale.US, "Context Usage: %d%%", percent));
-        pbUsage.setProgress(Math.min(percent, 100));
+        if (tvSummary != null) {
+            tvSummary.setText(String.format(Locale.US, "%d%% Used", percent));
+        }
+        if (pbUsage != null) {
+            pbUsage.setProgress(Math.min(percent, 100));
+        }
+        if (tvContextSubtext != null) {
+            tvContextSubtext.setText(String.format(Locale.US, "%,d / %,d tokens used", lastTotalTokens, limit));
+        }
+
+        if (tvPrompt != null) {
+            tvPrompt.setText(String.format(Locale.US, "%,d", lastPromptTokens));
+        }
+        if (tvCompletion != null) {
+            tvCompletion.setText(String.format(Locale.US, "%,d", lastCompletionTokens));
+        }
+        if (tvTotal != null) {
+            tvTotal.setText(String.format(Locale.US, "%,d", lastTotalTokens));
+        }
 
         TPM.TpmStatus tpmStatus = TPM.forModel(currentModel).getStatus();
 
-        String details = String.format(Locale.US,
-                "Total Tokens: %,d\n" +
-                        "Prompt Tokens (In): %,d\n" +
-                        "Completion Tokens (Out): %,d\n" +
-                        "Context Limit: %,d\n\n" +
-                        "--- Rate Limits (%s) ---\n" +
-                        "TPM Usage: %,d / %,d (%d%%)\n" +
-                        "TPS Rate: %,d / %,d (%d%%)\n" +
-                        "RPM Requests: %,d / %,d (%d%%)",
-                lastTotalTokens, lastPromptTokens, lastCompletionTokens, limit,
-                currentModel,
-                tpmStatus.getCurrentTpm(), tpmStatus.getTpmLimit(), tpmStatus.getUsagePercentageMinute(),
-                tpmStatus.getCurrentTps(), tpmStatus.getTpsLimit(), tpmStatus.getUsagePercentageSecond(),
-                tpmStatus.getCurrentRpm(), tpmStatus.getRpmLimit(), tpmStatus.getUsagePercentageRpm());
-        tvDetails.setText(details);
+        if (tvModelBadge != null) {
+            tvModelBadge.setText(currentModel);
+        }
+
+        if (tvTpmText != null) {
+            tvTpmText.setText(String.format(Locale.US, "%,d / %,d (%d%%)",
+                    tpmStatus.getCurrentTpm(), tpmStatus.getTpmLimit(), tpmStatus.getUsagePercentageMinute()));
+        }
+        if (pbTpm != null) {
+            pbTpm.setProgress(Math.min(tpmStatus.getUsagePercentageMinute(), 100));
+        }
+
+        if (tvTpsText != null) {
+            tvTpsText.setText(String.format(Locale.US, "%,d / %,d (%d%%)",
+                    tpmStatus.getCurrentTps(), tpmStatus.getTpsLimit(), tpmStatus.getUsagePercentageSecond()));
+        }
+        if (pbTps != null) {
+            pbTps.setProgress(Math.min(tpmStatus.getUsagePercentageSecond(), 100));
+        }
+
+        if (tvRpmText != null) {
+            tvRpmText.setText(String.format(Locale.US, "%,d / %,d (%d%%)",
+                    tpmStatus.getCurrentRpm(), tpmStatus.getRpmLimit(), tpmStatus.getUsagePercentageRpm()));
+        }
+        if (pbRpm != null) {
+            pbRpm.setProgress(Math.min(tpmStatus.getUsagePercentageRpm(), 100));
+        }
+
+        if (tvDetails != null) {
+            String details = String.format(Locale.US,
+                    "Total Tokens: %,d\n" +
+                            "Prompt Tokens (In): %,d\n" +
+                            "Completion Tokens (Out): %,d\n" +
+                            "Context Limit: %,d\n\n" +
+                            "--- Rate Limits (%s) ---\n" +
+                            "TPM Usage: %,d / %,d (%d%%)\n" +
+                            "TPS Rate: %,d / %,d (%d%%)\n" +
+                            "RPM Requests: %,d / %,d (%d%%)",
+                    lastTotalTokens, lastPromptTokens, lastCompletionTokens, limit,
+                    currentModel,
+                    tpmStatus.getCurrentTpm(), tpmStatus.getTpmLimit(), tpmStatus.getUsagePercentageMinute(),
+                    tpmStatus.getCurrentTps(), tpmStatus.getTpsLimit(), tpmStatus.getUsagePercentageSecond(),
+                    tpmStatus.getCurrentRpm(), tpmStatus.getRpmLimit(), tpmStatus.getUsagePercentageRpm());
+            tvDetails.setText(details);
+        }
 
         new MaterialAlertDialogBuilder(getContext())
                 .setTitle("Token Usage Details")
