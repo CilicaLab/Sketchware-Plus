@@ -39,6 +39,7 @@ public class ComponentSpecialist extends BaseSpecialist {
             String contextStr = fragment.gatherScopedContext(androidContext, "COMPONENT_ARCHITECT", prompt);
             String systemPrompt =
                     "COMPONENT EXPERT AGENT\n" +
+                            "IMPORTANT: Sketchware Components are non-UI headless backend objects (Intent, Timer, SharedPreferences, FirebaseAuth, FirebaseStorage, RequestNetwork, Camera, FilePicker, etc.). UI layout views (TextView, Button, EditText, CardView, etc.) belong in Layout XML and are NOT components. If the request is for a UI view/widget, DO NOT emit ADD_COMPONENT.\n\n" +
                             "1. Identify the component Type, ID (name prefix), and optional Count from the request.\n" +
                             "   - SharedPref, Firebase, Firebase Storage: the ID is the filename/path param. Never ask for a separate filename.\n" +
                             "   - FILE_PICKER: default mime type is 'image/*' if unspecified.\n" +

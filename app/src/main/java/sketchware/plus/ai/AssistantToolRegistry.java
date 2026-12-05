@@ -112,24 +112,24 @@ public class AssistantToolRegistry {
                 new ParameterBuilder().addProperty("permission", "string", "e.g. android.permission.CAMERA")
                         .setRequired("permission").build()));
 
-        t.put(createTool("add_sketchware_component", "Add component(s) to activity",
+        t.put(createTool("add_sketchware_component", "Add non-UI Sketchware component (e.g. Intent, SharedPreferences, Timer, FirebaseAuth, Camera, FilePicker). DO NOT use for UI widgets or layout views (TextView, Button, etc.)",
                 new ParameterBuilder()
-                        .addProperty("type", "integer", "type ID or component query (e.g. 2, 'sharedpref', 'timer')")
-                        .addProperty("componentType", "string", "optional component type query or name (e.g. 'sharedpref', 'fauth')")
+                        .addProperty("type", "integer", "type ID or non-UI component query (e.g. 2, 'sharedpref', 'timer')")
+                        .addProperty("componentType", "string", "optional non-UI component query or name (e.g. 'sharedpref', 'fauth')")
                         .addProperty("id", "string", "optional name/prefix, auto-generated if empty")
                         .addProperty("count", "integer", "optional batch count, default 1")
                         .addProperty("javaName", "string", "optional activity, e.g. MainActivity.java")
                         .build()));
 
-        t.put(createTool("remove_sketchware_component", "Remove a component from an activity",
+        t.put(createTool("remove_sketchware_component", "Remove a non-UI Sketchware component (Intent, Timer, SharedPreferences, etc.) from an activity",
                 new ParameterBuilder()
-                        .addProperty("componentId", "string", "ID or query of component to remove, e.g. sharedpref1, timer1, fauth")
+                        .addProperty("componentId", "string", "ID or query of non-UI component to remove, e.g. sharedpref1, timer1, fauth")
                         .addProperty("javaName", "string", "optional target activity, e.g. MainActivity.java")
                         .setRequired("componentId").build()));
 
-        t.put(createTool("search_components", "Search component types by query string (e.g. 'firebase', 'timer', 'picker')",
+        t.put(createTool("search_components", "Search non-UI component types by query string (e.g. 'firebase', 'timer', 'picker'). DO NOT use for layout views or XML widgets",
                 new ParameterBuilder()
-                        .addProperty("query", "string", "search query, e.g. 'firebase', 'timer'")
+                        .addProperty("query", "string", "search query for non-UI components, e.g. 'firebase', 'timer'")
                         .build()));
 
         t.put(createTool("apply_custom_view", "Create/update custom view XML",

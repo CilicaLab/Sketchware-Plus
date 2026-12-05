@@ -88,7 +88,11 @@ object AiClient {
         val successful: Boolean,
         val code: Int,
         val body: String,
-        val retryAfterHeader: String?
+        val retryAfterHeader: String?,
+        val limitTokens: Int = -1,
+        val remainingTokens: Int = -1,
+        val limitRequests: Int = -1,
+        val remainingRequests: Int = -1
     )
 
     private val RETRY_TEXT_PATTERN: Pattern = Pattern.compile(
@@ -312,14 +316,21 @@ object AiClient {
                 attempts++
 
                 // Proactive Token-Per-Minute (TPM) & Rate Limit Pacing Check
+                TPM.setActiveModel(target.model)
                 val tpmTracker = TPM.forModel(target.model)
-                val estimatedPromptTokens = TPM.estimatePayloadTokens(systemPrompt) + estimateChatHistoryTokens(chatHistory)
-                val tpmDelayMs = tpmTracker.calculateRequiredDelayMs(estimatedPromptTokens)
+                val estimatedPromptTokens = tpmTracker.estimate(systemPrompt) + estimateChatHistoryTokens(chatHistory)
+                val reservation = tpmTracker.reserve(estimatedPromptTokens)
 
-                if (tpmDelayMs > 0L) {
+                if (reservation.impossible) {
+                    callback.onError("Request prompt size (~$estimatedPromptTokens tokens) exceeds the maximum TPM limit for ${target.model} (${tpmTracker.safeTpmLimit} TPM).")
+                    return
+                }
+
+                if (reservation.waitMs > 0L) {
                     retryNumber++
-                    postRetry(callback, retryNumber, tpmDelayMs)
-                    if (!sleepInterruptibly(tpmDelayMs)) {
+                    postRetry(callback, retryNumber, reservation.waitMs)
+                    if (!sleepInterruptibly(reservation.waitMs)) {
+                        tpmTracker.cancel(reservation)
                         callback.onError("Canceled")
                         return
                     }
@@ -342,13 +353,24 @@ object AiClient {
                         response.isSuccessful,
                         response.code,
                         response.body?.string() ?: "",
-                        response.header("retry-after")
+                        response.header("retry-after"),
+                        limitTokens = response.header("x-ratelimit-limit-tokens")?.toIntOrNull() ?: -1,
+                        remainingTokens = response.header("x-ratelimit-remaining-tokens")?.toIntOrNull() ?: -1,
+                        limitRequests = response.header("x-ratelimit-limit-requests")?.toIntOrNull() ?: -1,
+                        remainingRequests = response.header("x-ratelimit-remaining-requests")?.toIntOrNull() ?: -1
                     )
                 }
 
+                tpmTracker.syncFromHeaders(
+                    result.limitTokens,
+                    result.remainingTokens,
+                    result.limitRequests,
+                    result.remainingRequests
+                )
+
                 // ---------------- success ----------------
                 if (result.successful) {
-                    deliverSuccess(result.body, target.model, callback)
+                    deliverSuccess(result.body, target.model, reservation, callback)
                     return
                 }
 
@@ -358,6 +380,8 @@ object AiClient {
                 if (code == 429 || code == 413 || code == 404 || code == 503) {
                     val hintedMs = parseRetryDelayMillis(result.retryAfterHeader, result.body)
                     val waitMs = hintedMs ?: DEFAULT_RETRY_MS
+                    tpmTracker.onRateLimited(waitMs)
+                    tpmTracker.cancel(reservation)
                     val modelGone = code == 404
                     val tooLong = modelGone || waitMs > SWITCH_THRESHOLD_MS
 
@@ -672,7 +696,7 @@ object AiClient {
         return total
     }
 
-    private fun deliverSuccess(responseData: String, targetModel: String, callback: AiCallback) {
+    private fun deliverSuccess(responseData: String, targetModel: String, reservation: TPM.Reservation?, callback: AiCallback) {
         val responseObject = JSONObject(responseData)
         val choice = responseObject.getJSONArray("choices").getJSONObject(0)
         val message = choice.getJSONObject("message")
@@ -680,8 +704,13 @@ object AiClient {
         val (promptTokens, completionTokens, totalTokens) = extractTokenUsage(responseObject)
 
         val effectiveTokens = if (totalTokens > 0) totalTokens else (promptTokens + completionTokens)
+        val tracker = TPM.forModel(targetModel)
         if (effectiveTokens > 0) {
-            TPM.forModel(targetModel).recordTokens(effectiveTokens)
+            if (reservation != null && reservation.granted) {
+                tracker.settle(reservation, effectiveTokens)
+            } else {
+                tracker.recordTokens(effectiveTokens)
+            }
         }
 
         if (message.has("tool_calls")) {

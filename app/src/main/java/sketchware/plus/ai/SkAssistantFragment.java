@@ -1554,7 +1554,8 @@ public class SkAssistantFragment extends Fragment {
                             }
                             if ("COMPONENT_ARCHITECT".equals(category)) {
                                 sb.append("\nCOMPONENT DISCOVERY:\n")
-                                        .append("Full component catalog is omitted to save tokens. Use tool 'search_components' with a query string to find matching built-in or custom component types.\n")
+                                        .append("CRITICAL: Sketchware Components are non-UI headless backend objects (Intent, Timer, SharedPreferences, FirebaseAuth, FirebaseStorage, RequestNetwork, Camera, FilePicker, etc.). UI Views (TextView, Button, CardView, etc.) are Layout XML elements and MUST NOT be added as components.\n")
+                                        .append("Use tool 'search_components' with a query string to find matching built-in or custom non-UI component types.\n")
                                         .append("Key rules: SHAREDPREF, FIREBASE, FIREBASE_STORAGE use component ID as path/filename. FILE_PICKER defaults to 'image/*'.\n");
                             }
                         } else {

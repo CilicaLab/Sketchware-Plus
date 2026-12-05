@@ -453,9 +453,9 @@ public class MainActivity extends BasePermissionAppCompatActivity {
     @NonNull
     private BottomSheetDialogView getBottomSheetDialogView() {
         BottomSheetDialogView bottomSheetDialog = new BottomSheetDialogView(this);
-        bottomSheetDialog.setTitle("What's New in v7.0.4");
+        bottomSheetDialog.setTitle("What's New in v7.0.5");
         bottomSheetDialog.setDescription("""
-                Meet Sketchware Plus v7.0.4!\
+                Meet Sketchware Plus v7.0.5!\
                 Featuring SK Assistant AI integration for code generation & bug fixing, modern SDK & Kotlin support, and stability improvements.""");
 
         bottomSheetDialog.setPositiveButton("View changes", (dialog, which) -> {
