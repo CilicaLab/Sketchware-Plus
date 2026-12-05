@@ -59,7 +59,8 @@ public class ToolExecutor {
                 JSONObject call = toolCalls.getJSONObject(i);
                 ToolCallInfo info = parseToolCall(call);
                 
-                if (isReadOnlyTool(info.toolName)) {
+                // Reads following a mutation must observe that mutation, even in the same batch.
+                if (writeTools.isEmpty() && isReadOnlyTool(info.toolName)) {
                     readTools.add(info);
                 } else {
                     writeTools.add(info);
@@ -149,15 +150,6 @@ public class ToolExecutor {
             try {
                 ToolCallInfo info = toolCalls.get(i);
                 
-                // Pre-validation Guardrails
-                if ("modify_java_file".equals(info.toolName) || "patch_java_file".equals(info.toolName) || "modify_manifest_xml".equals(info.toolName) || "patch_manifest_xml".equals(info.toolName) || "add_java_patch".equals(info.toolName) || "add_xml_patch".equals(info.toolName)) {
-                    String inputCode = info.args.optString("inputCode", "");
-                    if (inputCode.isEmpty()) {
-                        Log.e("SketchwarePlusAI", "Pre-validation failed for " + info.toolName + ": patch inputCode is empty.");
-                        throw new IllegalArgumentException("Patch inputCode cannot be empty.");
-                    }
-                }
-
                 callback.onToolStart(info.toolName, info.args);
                 ToolResult result = executeToolInternal(info);
                 
@@ -166,7 +158,8 @@ public class ToolExecutor {
                         && !new JSONObject(result.content).optBoolean("ok")))) {
                     Log.w("SketchwarePlusAI", "Tool '" + info.toolName + "' returned an error response: " + result.content);
                     if (i == 0 && ("add_more_block".equals(info.toolName) || "update_layout_xml".equals(info.toolName)
-                            || "apply_layout_xml".equals(info.toolName))) {
+                            || "apply_layout_xml".equals(info.toolName) || "edit_source_block".equals(info.toolName)
+                            || "add_source_code".equals(info.toolName) || "modify_manifest_xml".equals(info.toolName))) {
                         // These tools return an error string only before committing. No rollback is needed.
                         snapshot = null;
                     }
@@ -245,7 +238,10 @@ public class ToolExecutor {
         long startTime = System.currentTimeMillis();
         
         // Check cache for read-only tools
-        if (isReadOnlyTool(info.toolName)) {
+        boolean readOnly = isReadOnlyTool(info.toolName);
+        // These read the editable project or editor buffer, which can change outside tool calls.
+        boolean cacheable = readOnly && !info.toolName.contains("manifest") && !"read_source_blocks".equals(info.toolName);
+        if (cacheable) {
             String cacheKey = generateCacheKey(info.toolName, info.args);
             CachedResult cached = resultCache.get(cacheKey);
             
@@ -270,10 +266,10 @@ public class ToolExecutor {
         totalToolCalls.incrementAndGet();
         
         // Cache read-only results, or clear cache on write tool execution
-        if (isReadOnlyTool(info.toolName)) {
+        if (cacheable) {
             String cacheKey = generateCacheKey(info.toolName, info.args);
             resultCache.put(cacheKey, new CachedResult(result, System.currentTimeMillis()));
-        } else {
+        } else if (!readOnly) {
             // Write tool executed: invalidate all cached read results to guarantee fresh state
             resultCache.clear();
         }
@@ -316,8 +312,8 @@ public class ToolExecutor {
     /**
      * Determine if a tool is read-only (doesn't modify project state).
      */
-    private boolean isReadOnlyTool(String toolName) {
-        return toolName.matches(
+    static boolean isReadOnlyTool(String toolName) {
+        return "find_manifest_entries".equals(toolName) || toolName.matches(
             "(list_.*|get_.*|read_.*|search_.*|web_.*)"
         );
     }

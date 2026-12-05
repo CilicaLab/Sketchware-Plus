@@ -40,7 +40,7 @@ public class ToolOrchestrator {
 
     private final SkAssistantFragment fragment;
     private final Context context;
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private static final Handler mainHandler = new Handler(Looper.getMainLooper());
     private ToolExecutor toolExecutor;
     
     private static final int MAX_ITERATIONS = 30;
@@ -267,7 +267,7 @@ public class ToolOrchestrator {
         if (fragment.getActivity() instanceof SkAssistantDialog.CodeEditorProvider) {
             SkAssistantDialog.CodeEditorProvider p = (SkAssistantDialog.CodeEditorProvider) fragment.getActivity();
             return "You're SK Assistant, helping edit " + p.getFileName() + " in Sketchware Plus's code editor.\n" +
-                    "Current file:\n" + p.getCodeText() + "\n\n" +
+                    ("AndroidManifest.xml".equalsIgnoreCase(p.getFileName()) ? "Use find_manifest_entries or get_manifest_xml to read the manifest.\n" : "Current file:\n" + p.getCodeText() + "\n\n") +
                     "If the user is just chatting or asking something, answer normally. " +
                     "For a small layout change use update_layout_xml with find and replacement. For a full layout use xml. For Java and manifest changes use their respective tools. " +
                     "Use search_chat_history only if you need earlier context. " +
@@ -281,7 +281,7 @@ public class ToolOrchestrator {
                 "and reuse what you already found instead of re-fetching. Don't loop on searches, stop after about 6 and answer. " +
                 "Use search_chat_history only if you need earlier context. Only use tools you were given, and use list_components for component IDs instead of web searching.\n\n" +
                 "Important stuff:\n" +
-                "- Read the current layout with get_layout_xml. For small changes use update_layout_xml with an exact unique find and replacement; use full xml for structural rewrites. Preserve existing IDs. AndroidManifest.xml goes through modify_manifest_xml only.\n" +
+                "- Read the current layout with get_layout_xml. For small changes use update_layout_xml with an exact unique find and replacement; use full xml for structural rewrites. Preserve existing IDs. Read AndroidManifest.xml with find_manifest_entries or get_manifest_xml. Use modify_manifest_xml with find and replacement for targeted edits.\n" +
                 "- toggle_local_library works on local libs only, using the exact folder name (with version) from AVAILABLE LOCAL LIBRARIES. Built-in libs are read-only.\n" +
                 "- Tool args must be strict valid JSON, never raw XML tool tags.\n" +
                 "- Never repeat a tool call that already succeeded. Do it once, then reply.\n" +
@@ -289,7 +289,7 @@ public class ToolOrchestrator {
                 "Good to know: if the user doesn't name a new variable/list/activity/component, leave the name empty and it gets auto-generated. " +
                 "For a More Block with manual Java, create its signature and body together with add_more_block. " +
                 "CRITICAL FOR MORE BLOCKS: Sketchware generates More Block methods in Java with an underscore prefix '_'. For example, a More Block named 'toast' generates Java method '_toast(...)'. When calling a More Block in Java (in add_source_code, body_java, or event logic), ALWAYS call it with the '_' prefix (e.g. _toast(\"msg\"); NOT toast(\"msg\");). When creating a More Block with add_more_block, specify the name WITHOUT the leading underscore (e.g. 'toast'). " +
-                "To add or edit manual Java in any event (view, component, or activity) or More Block, use add_source_code. If an 'Add source directly' block already exists in the target event, add_source_code will automatically update or replace its code in-place. For view/component events, specify 'eventKey' (e.g. button1_onClick, net_onResponse, auth_onSignInUserComplete) or 'targetId' + 'eventName'. For More Blocks use 'moreBlockName'. For onCreate use 'onCreate_initializeLogic' or leave eventKey empty.\n\n" +
+                "Use add_source_code for a new block. To change existing Java, read_source_blocks then edit_source_block with its ID and an exact unique snippet. For view/component events, specify 'eventKey' (e.g. button1_onClick, net_onResponse, auth_onSignInUserComplete) or 'targetId' + 'eventName'. For More Blocks use 'moreBlockName'. For onCreate use 'onCreate_initializeLogic' or leave eventKey empty.\n\n" +
                 "When done, give a short summary and stop calling tools.";
     }
 
@@ -557,7 +557,7 @@ public class ToolOrchestrator {
                                 chatHistory.put(toolResultMsg);
 
                                 // Check if tool is a write tool (not read-only)
-                                if (!result.toolName.matches("(list_.*|get_.*|read_.*|search_.*|web_.*)")) {
+                                if (!ToolExecutor.isReadOnlyTool(result.toolName)) {
                                     hasWriteTools = true;
                                 }
                             }
@@ -649,8 +649,8 @@ public class ToolOrchestrator {
                 return updateLayout(args);
 
             case "get_manifest_xml":
-                String mSection = args.optString("section", "permissions");
-                return SketchwareManifestBridge.getManifestSection(context, fragment.scId, mSection);
+                String mSection = args.optString("section", "full");
+                return SketchwareManifestBridge.getManifestSection(currentManifest(), mSection);
 
             case "add_manifest_component":
             case "add_component_tag":
@@ -682,9 +682,9 @@ public class ToolOrchestrator {
                 int line = args.optInt("line", args.optInt("line_number", 0));
                 int endLine = args.optInt("end_line", 0);
                 if (line > 0) {
-                    return SketchwareManifestBridge.getManifestLines(context, fragment.scId, line, endLine);
+                    return SketchwareManifestBridge.getManifestLines(currentManifest(), line, endLine);
                 }
-                return SketchwareManifestBridge.searchManifest(context, fragment.scId, args.optString("query", ""));
+                return SketchwareManifestBridge.searchManifest(currentManifest(), args.optString("query", ""));
             }
 
             case "add_java_imports":
@@ -700,13 +700,12 @@ public class ToolOrchestrator {
                 if (injected) runOnMainSync(() -> fragment.refreshDesigner());
                 return injected ? "Imports injected successfully." : "Imports already exist or injection failed.";
 
+            case "read_source_blocks":
+            case "edit_source_block":
             case "add_source_code":
             case "insert_source_code":
             case "add_source_directly":
             case "add_onCreate_code":
-                fragment.undoSnapshot = new ProjectSnapshot(fragment.scId, fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml");
-                fragment.setUndoVisible(true);
-                String codeToAdd = args.getString("code");
                 String targetJava = args.optString("javaName", fragment.projectFile != null ? fragment.projectFile.getJavaName() : "main");
                 String mbName = args.optString("moreBlockName", args.optString("moreBlock", ""));
                 String evKey = args.optString("eventKey", args.optString("event", ""));
@@ -715,6 +714,8 @@ public class ToolOrchestrator {
                     String eventName = args.optString("eventName", "");
                     if (!targetId.isEmpty() && !eventName.isEmpty()) {
                         evKey = targetId + "_" + eventName;
+                    } else if (!targetId.isEmpty()) {
+                        return "Error: Supply eventName with targetId.";
                     } else if (!eventName.isEmpty()) {
                         evKey = eventName;
                     }
@@ -723,9 +724,20 @@ public class ToolOrchestrator {
                     String cleanMbName = mbName.startsWith("_") ? mbName.substring(1) : mbName;
                     evKey = cleanMbName.endsWith("_moreBlock") ? cleanMbName : (cleanMbName + "_moreBlock");
                 }
-                boolean added = AssistantImportInjector.injectSourceDirectly(fragment.scId, targetJava, evKey, codeToAdd, fragment.getActivity());
-                if (added) runOnMainSync(() -> fragment.refreshDesigner());
-                return added ? "Code successfully added via 'Add source directly' block." : "Error: Could not append code. Verify the activity, More Block name and block chain.";
+                boolean read = "read_source_blocks".equals(name);
+                String xmlNameForUndo = fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml";
+                ProjectSnapshot previousBlocks = read ? null : new ProjectSnapshot(fragment.scId, xmlNameForUndo);
+                try {
+                    String result = AssistantImportInjector.sourceBlocks(fragment.scId, targetJava, evKey, name, args).toString();
+                    if (!read) runOnMainSync(() -> {
+                        fragment.undoSnapshot = previousBlocks;
+                        fragment.setUndoVisible(true);
+                        fragment.refreshDesigner();
+                    });
+                    return result;
+                } catch (IllegalArgumentException | JSONException error) {
+                    return "Error: " + error.getMessage();
+                }
 
             case "list_methods":
             case "get_full_code":
@@ -769,19 +781,15 @@ public class ToolOrchestrator {
             case "add_xml_patch":
                 String ref = args.optString("reference", "");
                 String input = args.optString("inputCode", "");
-                if (ref.isEmpty() || input.isEmpty()) {
-                    return "Error: 'reference' and 'inputCode' parameters cannot be empty.";
-                }
-
                 String targetFileName = args.optString("xmlName", args.optString("javaName", ""));
                 boolean isManifest = "modify_manifest_xml".equals(name) || "patch_manifest_xml".equals(name)
                         || "AndroidManifest.xml".equalsIgnoreCase(targetFileName)
                         || targetFileName.toLowerCase().endsWith("manifest.xml");
 
                 if (isManifest) {
-                    String manifestSrc = SourceCodeAide.getGeneratedManifest(context, fragment.scId);
-                    if (manifestSrc != null && !manifestSrc.contains(ref)) {
-                        return "Error: Reference anchor line '" + ref + "' was not found in AndroidManifest.xml. Please use find_manifest_entries to find the exact existing tag or line before patching.";
+                    if (args.has("find") || args.has("replacement")) {
+                        return manifestResult(SketchwareManifestAiHelper.replaceSnippet(context, fragment.scId,
+                                args.getString("find"), args.getString("replacement"), fragment.getActivity()));
                     }
                     JSONObject manifestResult = SketchwareManifestAiHelper.applyXmlPatch(
                         context, fragment.scId, ref,
@@ -792,9 +800,9 @@ public class ToolOrchestrator {
                         input,
                         fragment.getActivity()
                     );
-                    runOnMainSync(() -> fragment.refreshDesigner());
-                    return manifestResult.toString();
+                    return manifestResult(manifestResult);
                 } else {
+                    if (ref.isEmpty() || input.isEmpty()) return "Error: Supply reference and inputCode.";
                     String javaName = args.optString("javaName", fragment.projectFile != null ? fragment.projectFile.getJavaName() : "main");
                     String javaSrc;
                     if (fragment.getActivity() instanceof SkAssistantDialog.CodeEditorProvider) {
@@ -1075,6 +1083,14 @@ public class ToolOrchestrator {
         }
     }
 
+    private String currentManifest() throws Exception {
+        return SketchwareManifestAiHelper.read(context, fragment.scId, fragment.getActivity());
+    }
+
+    private String manifestResult(JSONObject result) {
+        return "success".equals(result.optString("status")) ? result.toString() : "Error: " + result.optString("message");
+    }
+
     private String updateLayout(JSONObject args) throws Exception {
         boolean partial = args.has("find") || args.has("replacement");
         if (partial == args.has("xml")) return "Error: Supply either full xml or find and replacement.";
@@ -1188,7 +1204,7 @@ public class ToolOrchestrator {
         return resultObj.toString();
     }
 
-    private <T> T onMain(java.util.concurrent.Callable<T> action) throws Exception {
+    static <T> T onMain(java.util.concurrent.Callable<T> action) throws Exception {
         if (Looper.myLooper() == Looper.getMainLooper()) return action.call();
         var task = new java.util.concurrent.FutureTask<>(action);
         if (!mainHandler.post(task)) throw new IllegalStateException("Editor is closing");

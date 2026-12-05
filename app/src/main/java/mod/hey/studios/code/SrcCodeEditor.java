@@ -465,20 +465,29 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
         h();
     }
 
+    public boolean isProjectManifest(String project) {
+        return editProjectManifest && project != null && project.equals(scId);
+    }
+
+    public void saveProjectManifestText(String edited) throws Exception {
+        if (manifestBaseline == null) throw new IllegalStateException("The project manifest is still loading.");
+        String merged = ManifestMerge.merge(manifestBaseline, edited, generatedManifest);
+        String formattedMerged = prettifyXml(merged, 4, getIntent());
+        if (formattedMerged != null && !formattedMerged.trim().isEmpty()) {
+            merged = formattedMerged;
+        }
+        manifestSnapshot = ManifestEdits.save(scId, manifestSnapshot, generatedManifest, merged);
+        manifestBaseline = generatedManifest;
+        beforeContent = merged;
+        if (!getCodeText().equals(merged)) binding.editor.setText(merged);
+    }
+
     public void save() {
         if (editProjectManifest) {
             if (manifestBaseline == null) return;
             try {
                 String edited = getCodeText();
-                String merged = ManifestMerge.merge(manifestBaseline, edited, generatedManifest);
-                String formattedMerged = prettifyXml(merged, 4, getIntent());
-                if (formattedMerged != null && !formattedMerged.trim().isEmpty()) {
-                    merged = formattedMerged;
-                }
-                manifestSnapshot = ManifestEdits.save(scId, manifestSnapshot, generatedManifest, merged);
-                manifestBaseline = generatedManifest;
-                beforeContent = merged;
-                if (!edited.equals(merged)) binding.editor.setText(merged);
+                saveProjectManifestText(edited);
                 SketchwareUtil.toast("Saved");
             } catch (Exception error) {
                 new MaterialAlertDialogBuilder(this).setTitle("Manifest edits could not be saved")

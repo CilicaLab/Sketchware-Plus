@@ -1,110 +1,33 @@
 package sketchware.plus.ai;
 
-import android.content.Context;
-
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import a.a.a.eC;
-import a.a.a.hC;
-import a.a.a.jC;
-import a.a.a.yq;
-
 public class SketchwareManifestBridge {
-
-    public static void setLogPath(String path) {
-    }
-
-    public static void log(String scId, String message) {
-        android.util.Log.d("SketchwareManifestBridge", message);
-    }
-
-    /**
-     * Generates the raw AndroidManifest.xml for the project exactly as Sketchware builds it.
-     */
-    public static String getRawManifest(Context context, String scId) {
-        log(scId, "[getRawManifest] Starting manifest generation for scId: " + scId);
-        try {
-            eC dataManager = jC.a(scId);
-            hC fileManager = jC.b(scId);
-            yq workspace = new yq(context, scId);
-            String manifest = workspace.getFileSrc("AndroidManifest.xml", fileManager, dataManager, jC.c(scId));
-            boolean success = manifest != null && !manifest.isEmpty();
-            String result = success ? manifest : "<!-- Empty manifest -->";
-            log(scId, "[getRawManifest] Success: " + success + " | Generated Manifest Length: " + (manifest != null ? manifest.length() : 0) + " chars.");
-            return result;
-        } catch (Exception e) {
-            log(scId, "[getRawManifest] ERROR generating manifest: " + e.getMessage());
-            e.printStackTrace();
-            return "<!-- Error generating manifest: " + e.getMessage() + " -->";
+    static String getManifestSection(String fullManifest, String section) {
+        String sec = section == null ? "full" : section.trim().toLowerCase(Locale.ROOT);
+        if ("full".equals(sec) || "all".equals(sec)) return fullManifest;
+        if ("application_attributes".equals(sec)) {
+            Matcher app = Pattern.compile("<application\\b[^>]*>").matcher(fullManifest);
+            return app.find() ? app.group() : "No application tag found.";
         }
-    }
-
-    /**
-     * Extracts specific sections from the generated AndroidManifest.xml.
-     * @param section "permissions", "components", "application_attributes", "activities", or "full"
-     */
-    public static String getManifestSection(Context context, String scId, String section) {
-        log(scId, "[getManifestSection] Requested Section: '" + section + "' for scId: " + scId);
-        String fullManifest = getRawManifest(context, scId);
-        if (fullManifest.startsWith("<!-- Error")) {
-            log(scId, "[getManifestSection] Aborted due to raw manifest error.");
-            return fullManifest;
-        }
-
-        String sec = section != null ? section.toLowerCase().trim() : "full";
-        log(scId, "[getManifestSection] Normalized Section: " + sec);
-
-        switch (sec) {
-            case "permissions": {
-                StringBuilder sb = new StringBuilder("<!-- PERMISSIONS -->\n");
-                Matcher m = Pattern.compile("<uses-permission[^>]*/>", Pattern.CASE_INSENSITIVE).matcher(fullManifest);
-                int count = 0;
-                while (m.find()) {
-                    sb.append(m.group()).append("\n");
-                    count++;
-                }
-                log(scId, "[getManifestSection -> permissions] Found " + count + " permissions.");
-                return sb.toString().trim();
-            }
-            case "components":
-            case "activities": {
-                StringBuilder sb = new StringBuilder("<!-- COMPONENTS & ACTIVITIES -->\n");
-                Pattern p = Pattern.compile("<(activity|service|receiver|provider)[\\s\\S]*?</\\1>|<(activity|service|receiver|provider)[^>]*/>", Pattern.CASE_INSENSITIVE);
-                Matcher m = p.matcher(fullManifest);
-                int count = 0;
-                while (m.find()) {
-                    sb.append(m.group()).append("\n\n");
-                    count++;
-                }
-                log(scId, "[getManifestSection -> components/activities] Found " + count + " components/activities.");
-                return sb.toString().trim();
-            }
-            case "application_attributes": {
-                Matcher m = Pattern.compile("<application[^>]*>", Pattern.CASE_INSENSITIVE).matcher(fullManifest);
-                if (m.find()) {
-                    String attr = m.group();
-                    log(scId, "[getManifestSection -> application_attributes] Found application attributes tag.");
-                    return "<!-- APPLICATION ATTRIBUTES -->\n" + attr;
-                }
-                log(scId, "[getManifestSection -> application_attributes] Application tag not found.");
-                return "<!-- Application tag not found -->";
-            }
-            default:
-                log(scId, "[getManifestSection -> default] Full manifest request disabled.");
-                return "<!-- Full manifest dumping is disabled. Please query specific sections like 'permissions', 'components', 'activities', or 'application_attributes', or use search_manifest. -->";
-        }
+        String tag = switch (sec) {
+            case "permissions" -> "uses-permission(?:-sdk-23)?";
+            case "activities" -> "activity(?:-alias)?";
+            case "components" -> "activity(?:-alias)?|service|receiver|provider";
+            default -> throw new IllegalArgumentException("Unknown manifest section " + section);
+        };
+        Matcher elements = Pattern.compile("<(" + tag + ")(?=[\\s/>])[^>]*?(?:/>|>[\\s\\S]*?</\\1\\s*>)").matcher(fullManifest);
+        StringBuilder output = new StringBuilder();
+        while (elements.find()) output.append(elements.group()).append("\n");
+        return output.toString();
     }
 
     /**
      * Retrieves specific line or line range from AndroidManifest.xml.
      */
-    public static String getManifestLines(Context context, String scId, int startLine, int endLine) {
-        String fullManifest = getRawManifest(context, scId);
-        if (fullManifest.startsWith("<!-- Error")) {
-            return fullManifest;
-        }
-
+    static String getManifestLines(String fullManifest, int startLine, int endLine) {
         String[] lines = fullManifest.split("\n");
         int total = lines.length;
 
@@ -137,19 +60,9 @@ public class SketchwareManifestBridge {
     /**
      * Searches for entries in the AndroidManifest.xml matching a query or line number/range.
      */
-    public static String searchManifest(Context context, String scId, String query) {
-        log(scId, "[searchManifest] Input Query: '" + query + "' for scId: " + scId);
-        String fullManifest = getRawManifest(context, scId);
-        if (fullManifest.startsWith("<!-- Error")) {
-            log(scId, "[searchManifest] Aborted due to raw manifest error.");
-            return fullManifest;
-        }
-
-        if (query == null || query.trim().isEmpty() || "all".equalsIgnoreCase(query.trim()) || "full".equalsIgnoreCase(query.trim())) {
-            log(scId, "[searchManifest] Query is empty, 'all', or 'full'. Returning search instructions.");
-            return "Please provide a specific search query (e.g. 'permission', 'activity', 'service', 'receiver', 'CAMERA', or a line number like '4' or '4-10') to search AndroidManifest.xml.";
-        }
-
+    public static String searchManifest(String fullManifest, String query) {
+        if (query == null || query.trim().isEmpty()) return "Supply a keyword or line range, or use get_manifest_xml.";
+        if ("all".equalsIgnoreCase(query.trim()) || "full".equalsIgnoreCase(query.trim())) return fullManifest;
         String cleanQ = query.trim();
 
         // Auto-detect line range query: e.g. "4-10", "line 4-10", "4 to 10"
@@ -157,39 +70,28 @@ public class SketchwareManifestBridge {
         if (rangeMatcher.matches()) {
             int start = Integer.parseInt(rangeMatcher.group(1));
             int end = Integer.parseInt(rangeMatcher.group(2));
-            return getManifestLines(context, scId, start, end);
+            return getManifestLines(fullManifest, start, end);
         }
 
         // Auto-detect single line query: e.g. "4", "line 4"
         Matcher singleLineMatcher = Pattern.compile("^(?:line\\s*)?(\\d+)$", Pattern.CASE_INSENSITIVE).matcher(cleanQ);
         if (singleLineMatcher.matches()) {
             int targetLine = Integer.parseInt(singleLineMatcher.group(1));
-            return getManifestLines(context, scId, targetLine, 0);
+            return getManifestLines(fullManifest, targetLine, 0);
         }
 
-        String qLower = cleanQ.toLowerCase();
+        String qLower = cleanQ.toLowerCase(Locale.ROOT);
         String[] lines = fullManifest.split("\n");
-        StringBuilder sb = new StringBuilder("<!-- SEARCH RESULTS FOR '" + query + "' -->\n");
-        int count = 0;
-
+        StringBuilder sb = new StringBuilder();
+        int lastShown = -1;
         for (int i = 0; i < lines.length; i++) {
-            if (lines[i].toLowerCase().contains(qLower)) {
-                int start = Math.max(0, i - 2);
-                int end = Math.min(lines.length - 1, i + 2);
-                sb.append("Line ").append(i + 1).append(":\n");
-                for (int j = start; j <= end; j++) {
-                    sb.append(j == i ? " > " : "   ").append(lines[j]).append("\n");
-                }
-                sb.append("\n");
-                count++;
-            }
+            if (!lines[i].toLowerCase(Locale.ROOT).contains(qLower)) continue;
+            int start = Math.max(lastShown + 1, Math.max(0, i - 2));
+            int end = Math.min(lines.length - 1, i + 2);
+            if (lastShown >= 0 && start > lastShown + 1) sb.append("...\n");
+            for (int j = start; j <= end; j++) sb.append(j + 1).append(": ").append(lines[j]).append("\n");
+            lastShown = end;
         }
-
-        log(scId, "[searchManifest] Search completed for '" + query + "' -> Match count: " + count);
-
-        if (count == 0) {
-            return "No entries matching '" + query + "' found in AndroidManifest.xml.";
-        }
-        return sb.toString().trim();
+        return sb.length() == 0 ? "No entries matching '" + query + "' found in AndroidManifest.xml." : sb.toString();
     }
 }

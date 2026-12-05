@@ -2,7 +2,9 @@ package sketchware.plus.ai;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Color;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 import com.besome.sketch.beans.BlockBean;
 import com.besome.sketch.beans.EventBean;
@@ -15,9 +17,7 @@ import java.util.Map;
 
 import a.a.a.eC;
 import a.a.a.jC;
-import a.a.a.wq;
 import mod.hey.studios.moreblock.ReturnMoreblockManager;
-import sketchware.plus.utility.SketchwareUtil;
 
 /**
  * A utility designed to assist the AI assistant in seamlessly injecting
@@ -207,149 +207,109 @@ public class AssistantImportInjector {
      * @return true if successfully added; false on failure.
      */
     public static boolean injectSourceDirectly(String scId, String javaName, String eventKey, String code, Activity hostActivity) {
-        log(scId, "injectSourceDirectly ENTRY - scId: " + scId + ", javaName: " + javaName + ", eventKey: " + eventKey + ", code length: " + (code != null ? code.length() : 0));
-        if (code == null || code.trim().isEmpty()) {
-            log(scId, "injectSourceDirectly ABORTED - empty or null code");
+        if (hostActivity instanceof LogicEditorActivity editor) {
+            if (scId == null || scId.isEmpty()) scId = editor.getIntent().getStringExtra("sc_id");
+            if ((javaName == null || javaName.isEmpty()) && editor.M != null) javaName = editor.M.getJavaName();
+        } else if ((scId == null || scId.isEmpty()) && hostActivity != null) {
+            scId = hostActivity.getIntent().getStringExtra("sc_id");
+        }
+        try {
+            sourceBlocks(scId, javaName, eventKey, "add_source_code", new JSONObject().put("code", code));
+            return true;
+        } catch (Exception error) {
+            log(scId, error.toString());
             return false;
         }
+    }
 
-        // Fallback scId and javaName resolution if not explicitly passed
-        if (scId == null || scId.isEmpty() || javaName == null || javaName.isEmpty()) {
-            if (hostActivity instanceof LogicEditorActivity) {
-                LogicEditorActivity editor = (LogicEditorActivity) hostActivity;
-                if (scId == null || scId.isEmpty()) {
-                    scId = editor.getIntent().getStringExtra("sc_id");
-                }
-                if (javaName == null || javaName.isEmpty()) {
-                    ProjectFileBean fileBean = editor.M;
-                    if (fileBean != null) {
-                        javaName = fileBean.getJavaName();
-                    }
-                }
-            } else if (hostActivity != null) {
-                Intent intent = hostActivity.getIntent();
-                if (intent != null && (scId == null || scId.isEmpty())) {
-                    scId = intent.getStringExtra("sc_id");
-                }
-            }
-        }
-
-        if (scId == null || scId.isEmpty() || javaName == null || javaName.isEmpty()) {
-            return false;
-        }
-
-        String resolvedJava = ProjectStructureAide.findActivityJavaName(scId, javaName, javaName);
-        if (resolvedJava != null && !resolvedJava.trim().isEmpty()) {
-            javaName = resolvedJava;
-        }
-
-        eC screenConfigHandler = jC.a(scId);
-        if (screenConfigHandler == null) {
-            return false;
-        }
-
-        synchronized (screenConfigHandler) {
-            String targetEventKey = (eventKey != null && !eventKey.trim().isEmpty())
-                    ? eventKey.trim() : "onCreate_initializeLogic";
-
-            boolean isMbKey = targetEventKey.endsWith("_moreBlock");
-            String requested = isMbKey ? targetEventKey.substring(0, targetEventKey.length() - "_moreBlock".length()) : targetEventKey;
-            String cleanRequested = requested.startsWith("_") ? requested.substring(1) : requested;
-
-            String key = null;
-            var mbs = screenConfigHandler.i(javaName);
-            if (mbs != null) {
-                for (var mb : mbs) {
-                    if (mb == null || mb.first == null) continue;
-                    String mbNameClean = ReturnMoreblockManager.getMbName(mb.first);
-                    if (requested.equals(mb.first) || requested.equals(mbNameClean)
-                            || cleanRequested.equals(mb.first) || cleanRequested.equals(mbNameClean)) {
+    static JSONObject sourceBlocks(String scId, String activity, String eventKey, String tool, JSONObject args)
+            throws JSONException {
+        String javaName = ProjectStructureAide.findActivityJavaName(scId, activity, null);
+        if (javaName == null) throw new IllegalArgumentException("Unknown activity " + activity);
+        eC manager = jC.a(scId);
+        synchronized (manager) {
+            String key = LogicIrBridge.normalizeEventKey(eventKey);
+            boolean moreBlock = key.endsWith("_moreBlock");
+            if (moreBlock) {
+                String name = key.substring(0, key.length() - "_moreBlock".length());
+                key = null;
+                for (var mb : manager.i(javaName)) {
+                    if (mb != null && mb.first != null && (name.equals(mb.first) || name.equals(ReturnMoreblockManager.getMbName(mb.first)))) {
                         key = mb.first + "_moreBlock";
                         break;
                     }
                 }
+                if (key == null) throw new IllegalArgumentException("Unknown More Block " + name);
             }
 
-            if (key != null) {
-                targetEventKey = key;
-            } else if (isMbKey) {
-                log(scId, "injectSourceDirectly FAIL - More Block not found for key: " + targetEventKey);
-                return false;
-            } else {
-                LogicIrBridge.ensureEventRegistered(screenConfigHandler, javaName, targetEventKey);
-            }
-
-            ArrayList<BlockBean> blocks = screenConfigHandler.a(javaName, targetEventKey);
-            if (blocks == null) {
-                blocks = new ArrayList<>();
-            }
-
-            // Check if an addSourceDirectly block already exists in this event to edit/update in-place
-            BlockBean existingSourceBlock = null;
-            for (BlockBean b : blocks) {
-                if (b != null && "addSourceDirectly".equals(b.opCode)) {
-                    existingSourceBlock = b;
-                    break;
-                }
-            }
-
-            if (existingSourceBlock != null) {
-                if (existingSourceBlock.parameters == null) {
-                    existingSourceBlock.parameters = new ArrayList<>();
-                }
-                if (existingSourceBlock.parameters.isEmpty()) {
-                    existingSourceBlock.parameters.add(code);
-                } else {
-                    existingSourceBlock.parameters.set(0, code);
-                }
-                screenConfigHandler.a(javaName, targetEventKey, blocks);
-                screenConfigHandler.k();
-                log(scId, "injectSourceDirectly - Updated existing addSourceDirectly block in-place with new code.");
-                return true;
-            }
-
-            int minSafeId = LogicIrBridge.getMinSafeBlockId(scId, javaName, targetEventKey);
-            LogicIrBridge.sanitizeBlockIds(blocks, minSafeId);
-
-            int maxId = 0;
-            for (BlockBean b : blocks) {
-                try {
-                    int bId = Integer.parseInt(b.id);
-                    if (bId > maxId) {
-                        maxId = bId;
+            ArrayList<BlockBean> blocks = manager.a(javaName, key);
+            if (blocks == null) blocks = new ArrayList<>();
+            JSONObject result = new JSONObject().put("javaName", javaName).put("eventKey", key);
+            if ("read_source_blocks".equals(tool)) {
+                JSONArray sources = new JSONArray();
+                for (BlockBean b : blocks) {
+                    if ("addSourceDirectly".equals(b.opCode)) {
+                        sources.put(new JSONObject().put("blockId", b.id).put("code", sourceText(b)));
                     }
-                } catch (NumberFormatException ignored) {}
-            }
-            int newId = Math.max(minSafeId, maxId + 1);
-
-            BlockBean block = LogicIrBridge.sourceBlock(newId, code);
-
-            if (!blocks.isEmpty()) {
-                // The serialized list also contains expressions and nested stacks.
-                var byId = new HashMap<String, BlockBean>();
-                for (BlockBean item : blocks) byId.put(item.id, item);
-                BlockBean tail = blocks.get(0);
-                while (tail.nextBlock != -1) {
-                    byId.remove(tail.id);
-                    tail = byId.get(String.valueOf(tail.nextBlock));
-                    if (tail == null) return false;
                 }
-                tail.nextBlock = newId;
+                return result.put("blocks", sources);
             }
 
-            blocks.add(block);
-            screenConfigHandler.a(javaName, targetEventKey, blocks);
-            screenConfigHandler.k();
-
-            if (hostActivity != null) {
-                hostActivity.runOnUiThread(() -> {
-                    try {
-                        //SketchwareUtil.toast("Assistant successfully added/updated code!");
-                    } catch (Exception ignored) {}
-                });
+            if ("edit_source_block".equals(tool)) {
+                String id = args.getString("blockId");
+                BlockBean target = null;
+                for (BlockBean b : blocks) {
+                    if (id.equals(b.id)) {
+                        if (target != null) throw new IllegalArgumentException("Duplicate block ID " + id);
+                        target = b;
+                    }
+                }
+                if (target == null || !"addSourceDirectly".equals(target.opCode)) {
+                    throw new IllegalArgumentException("Read the source blocks in this event to select a current block ID.");
+                }
+                String current = sourceText(target);
+                String find = args.getString("find");
+                String replacement = args.getString("replacement");
+                String changed = current.isEmpty() && find.isEmpty() ? replacement : ExactTextEdit.replace(current, find, replacement);
+                if (target.parameters == null) target.parameters = new ArrayList<>();
+                if (target.parameters.isEmpty()) target.parameters.add(changed);
+                else target.parameters.set(0, changed);
+                result.put("blockId", id);
+            } else {
+                String code = args.getString("code");
+                if (code.trim().isEmpty()) throw new IllegalArgumentException("Supply Java code to append.");
+                int newId = LogicIrBridge.getMinSafeBlockId(scId, javaName, key);
+                Map<Integer, BlockBean> byId = new HashMap<>();
+                for (BlockBean b : blocks) {
+                    int id = Integer.parseInt(b.id);
+                    if (byId.put(id, b) != null) throw new IllegalArgumentException("Duplicate block ID " + id);
+                    newId = Math.max(newId, Math.addExact(id, 1));
+                }
+                BlockBean tail = blocks.isEmpty() ? null : blocks.get(0);
+                while (tail != null && tail.nextBlock != -1) {
+                    byId.remove(Integer.parseInt(tail.id));
+                    tail = byId.get(tail.nextBlock);
+                    if (tail == null) throw new IllegalArgumentException("Invalid next-block chain in " + key);
+                }
+                BlockBean added = LogicIrBridge.sourceBlock(newId, code);
+                final String addedEventKey = key;
+                if (!moreBlock && !"onCreate_initializeLogic".equals(key)
+                        && manager.g(javaName).stream().noneMatch(e -> e != null && addedEventKey.equals(e.getEventKey()))
+                        && !LogicIrBridge.ensureEventRegistered(manager, javaName, key)) {
+                    throw new IllegalArgumentException("Could not register event " + key);
+                }
+                if (tail != null) tail.nextBlock = newId;
+                blocks.add(added);
+                result.put("blockId", added.id);
             }
-            return true;
+            manager.a(javaName, key, blocks);
+            manager.k();
+            return result;
         }
+    }
+
+    private static String sourceText(BlockBean block) {
+        return block.parameters == null || block.parameters.isEmpty() ? "" : block.parameters.get(0);
     }
 
     /**

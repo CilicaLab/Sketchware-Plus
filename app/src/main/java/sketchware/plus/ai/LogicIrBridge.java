@@ -526,7 +526,7 @@ public class LogicIrBridge {
         block.color = def.color;
         block.nextBlock = block.subStack1 = block.subStack2 = -1;
         block.parameters = new ArrayList<>();
-        block.parameters.add(code.trim());
+        block.parameters.add(code);
         return block;
     }
 
@@ -1190,6 +1190,13 @@ public class LogicIrBridge {
         if (manager == null || eventKey == null || eventKey.trim().isEmpty()) return false;
         eventKey = normalizeEventKey(eventKey);
         if (eventKey.contains("_")) {
+            int separator = eventKey.lastIndexOf('_');
+            String owner = eventKey.substring(0, separator);
+            String event = eventKey.substring(separator + 1);
+            if (owner.isEmpty() || event.isEmpty()) return false;
+            if (owner.equals(event) && normalizeEventKey(event).equals(eventKey)) {
+                return ensureEventRegistered(manager, rawJavaName, "activity", owner, event);
+            }
             String scId = manager.a;
             String javaName = ProjectStructureAide.findActivityJavaName(scId, rawJavaName, rawJavaName);
             boolean isComponent = false;
@@ -1226,9 +1233,8 @@ public class LogicIrBridge {
             }
 
             if (targetId == null) {
-                String[] parts = eventKey.split("_", 2);
-                targetId = parts[0];
-                eventName = parts[1];
+                targetId = owner;
+                eventName = event;
                 if (isKnownComponentEvent(eventName)) {
                     isComponent = true;
                 }

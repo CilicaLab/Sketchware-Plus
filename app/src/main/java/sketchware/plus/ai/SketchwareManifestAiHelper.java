@@ -23,7 +23,7 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 
 import a.a.a.eC;
-import a.a.a.hC;
+import mod.hey.studios.code.SrcCodeEditor;
 import a.a.a.jC;
 import a.a.a.jq;
 import a.a.a.yq;
@@ -45,73 +45,53 @@ public class SketchwareManifestAiHelper {
     /**
      * Retrieves the current merged AndroidManifest.xml for the given project.
      */
-    public static String getLiveManifest(Context context, String scId) {
-        try {
-            eC dataManager = jC.a(scId);
-            hC fileManager = jC.b(scId);
-            yq workspace = new yq(context, scId);
-            String manifest = workspace.getFileSrc("AndroidManifest.xml", fileManager, dataManager, jC.c(scId));
-            if (manifest != null && !manifest.trim().isEmpty()) {
-                return manifest;
-            }
-        } catch (Exception e) {
-            android.util.Log.e("ManifestAiHelper", "Error generating live manifest: " + e.getMessage(), e);
+    public static String read(Context context, String scId, Activity activity) throws Exception {
+        if (activity instanceof SrcCodeEditor editor && editor.isProjectManifest(scId)) {
+            return ToolOrchestrator.onMain(editor::getCodeText);
         }
-        return "<!-- Failed to generate manifest -->";
+        String generated = new yq(context, scId).getGeneratedManifest();
+        return ManifestEdits.apply(ManifestEdits.read(scId), generated);
     }
 
-    /**
-     * Validates, saves, and applies direct XML modifications to AndroidManifest.xml.
-     */
-    public static JSONObject applyDirectXmlEdit(Context context, String scId, String newXml, Activity activity) {
+    private interface Edit {
+        String apply(String current) throws Exception;
+    }
+
+    private static JSONObject update(Context context, String scId, Activity activity, Edit edit) {
         JSONObject result = new JSONObject();
         try {
-            if (newXml == null || newXml.trim().isEmpty()) {
-                result.put("status", "error");
-                result.put("message", "Manifest XML cannot be empty.");
-                return result;
+            if (activity instanceof SrcCodeEditor editor && editor.isProjectManifest(scId)) {
+                String current = ToolOrchestrator.onMain(editor::getCodeText);
+                String updated = edit.apply(current);
+                ToolOrchestrator.onMain(() -> {
+                    if (!current.equals(editor.getCodeText())) throw new IllegalStateException("Manifest changed during the edit. Read it again.");
+                    editor.saveProjectManifestText(updated);
+                    return null;
+                });
+            } else {
+                String snapshot = ManifestEdits.read(scId);
+                String generated = new yq(context, scId).getGeneratedManifest();
+                String current = ManifestEdits.apply(snapshot, generated);
+                String updated = edit.apply(current);
+                if (!current.equals(updated)) ManifestEdits.save(scId, snapshot, generated, updated);
             }
-
-            // 1. Validate XML structure
-            ManifestMerge.validate(newXml);
-
-            // 2. Read snapshot & baseline
-            String currentSnapshot = ManifestEdits.read(scId);
-            String generated = new yq(context, scId).getGeneratedManifest();
-            String baseline = generated;
-            if (currentSnapshot != null) {
-                try {
-                    ManifestEdits decoded = ManifestEdits.decode(currentSnapshot);
-                    baseline = decoded.baseline;
-                } catch (Exception ignored) {
-                }
-            }
-
-            // 3. Save snapshot pair
-            ManifestEdits.save(scId, currentSnapshot, baseline, newXml);
-
-            // 4. Update yq workspace
-            new yq(context, scId).a("AndroidManifest.xml", newXml);
-
-            // 5. Synchronize active UI CodeEditor if open
-            if (activity instanceof SkAssistantDialog.CodeEditorProvider provider) {
-                String title = provider.getFileName();
-                if (title != null && (title.contains("Manifest") || title.endsWith(".xml"))) {
-                    activity.runOnUiThread(() -> provider.setCodeText(newXml));
-                }
-            }
-
             result.put("status", "success");
-            result.put("message", "AndroidManifest.xml updated and merged successfully.");
-        } catch (Exception e) {
-            android.util.Log.e("ManifestAiHelper", "Failed to apply direct XML edit: " + e.getMessage(), e);
+            result.put("message", "AndroidManifest.xml updated.");
+        } catch (Exception error) {
             try {
                 result.put("status", "error");
-                result.put("message", "XML Validation Error: " + e.getMessage());
-            } catch (Exception ignored) {
-            }
+                result.put("message", error.toString());
+            } catch (org.json.JSONException ignored) {}
         }
         return result;
+    }
+
+    public static JSONObject applyDirectXmlEdit(Context context, String scId, String xml, Activity activity) {
+        return update(context, scId, activity, current -> xml);
+    }
+
+    static JSONObject replaceSnippet(Context context, String scId, String find, String replacement, Activity activity) {
+        return update(context, scId, activity, current -> ExactTextEdit.replace(current, find, replacement));
     }
 
     /**
@@ -119,89 +99,56 @@ public class SketchwareManifestAiHelper {
      * or into a target <activity>.
      */
     public static JSONObject addComponentTag(Context context, String scId, String componentXml, String targetActivity, Activity activity) {
-        JSONObject result = new JSONObject();
-        try {
-            String currentManifest = getLiveManifest(context, scId);
-            Document doc = parseXmlDocument(currentManifest);
+        return update(context, scId, activity, current -> {
+            Document doc = parseXmlDocument(current);
             Element root = doc.getDocumentElement();
-
-            NodeList appList = root.getElementsByTagName("application");
-            if (appList.getLength() == 0) {
-                result.put("status", "error");
-                result.put("message", "<application> tag not found in manifest.");
-                return result;
-            }
-            Element appElement = (Element) appList.item(0);
-
-            Document snippetDoc = parseXmlSnippet("<wrapper>" + componentXml + "</wrapper>");
-            Element snippetRoot = snippetDoc.getDocumentElement();
-            NodeList children = snippetRoot.getChildNodes();
-
-            Element parentTarget = appElement;
+            Element app = (Element) root.getElementsByTagName("application").item(0);
+            Element target = app;
             if (targetActivity != null && !targetActivity.trim().isEmpty()) {
-                String targetName = targetActivity.trim();
-                NodeList actList = appElement.getElementsByTagName("activity");
-                for (int i = 0; i < actList.getLength(); i++) {
-                    Element act = (Element) actList.item(i);
-                    String name = act.getAttribute("android:name");
-                    if (name.equals(targetName) || name.endsWith("." + targetName) || targetName.endsWith(name)) {
-                        parentTarget = act;
+                String requested = targetActivity.trim();
+                String pkg = root.getAttribute("package");
+                target = null;
+                NodeList activities = app.getElementsByTagName("activity");
+                for (int i = 0; i < activities.getLength(); i++) {
+                    Element candidate = (Element) activities.item(i);
+                    String name = candidate.getAttributeNS(ANDROID_NS, "name");
+                    if (!name.isEmpty() && className(pkg, name).equals(className(pkg, requested))) {
+                        target = candidate;
                         break;
                     }
                 }
+                if (target == null) throw new IllegalArgumentException("Unknown activity " + requested);
             }
-
+            Document snippet = parseXmlDocument("<wrapper xmlns:android=\"" + ANDROID_NS + "\">" + componentXml + "</wrapper>");
+            NodeList children = snippet.getDocumentElement().getChildNodes();
+            boolean inserted = false;
             for (int i = 0; i < children.getLength(); i++) {
-                Node node = children.item(i);
-                if (node.getNodeType() == Node.ELEMENT_NODE) {
-                    Node imported = doc.importNode(node, true);
-                    parentTarget.appendChild(imported);
+                if (children.item(i) instanceof Element child) {
+                    target.appendChild(doc.importNode(child, true));
+                    inserted = true;
                 }
             }
+            if (!inserted) throw new IllegalArgumentException("Supply an XML element to add.");
+            return formatDocument(doc);
+        });
+    }
 
-            String updatedXml = formatDocument(doc);
-            return applyDirectXmlEdit(context, scId, updatedXml, activity);
-        } catch (Exception e) {
-            android.util.Log.e("ManifestAiHelper", "Failed to add component tag: " + e.getMessage(), e);
-            try {
-                result.put("status", "error");
-                result.put("message", "Failed to insert component: " + e.getMessage());
-            } catch (Exception ignored) {
-            }
-        }
-        return result;
+    private static String className(String pkg, String name) {
+        if (name.startsWith(".")) return pkg + name;
+        return name.contains(".") ? name : pkg + "." + name;
     }
 
     /**
      * Adds or modifies an attribute on the <application> tag.
      */
     public static JSONObject modifyApplicationAttribute(Context context, String scId, String attrName, String attrValue, Activity activity) {
-        JSONObject result = new JSONObject();
-        try {
-            String currentManifest = getLiveManifest(context, scId);
-            Document doc = parseXmlDocument(currentManifest);
-            NodeList appList = doc.getElementsByTagName("application");
-            if (appList.getLength() == 0) {
-                result.put("status", "error");
-                result.put("message", "<application> tag not found in manifest.");
-                return result;
-            }
-            Element appElement = (Element) appList.item(0);
-
-            String cleanAttrName = attrName.startsWith("android:") ? attrName.substring(8) : attrName;
-            appElement.setAttributeNS(ANDROID_NS, "android:" + cleanAttrName, attrValue);
-
-            String updatedXml = formatDocument(doc);
-            return applyDirectXmlEdit(context, scId, updatedXml, activity);
-        } catch (Exception e) {
-            android.util.Log.e("ManifestAiHelper", "Failed to modify application attribute: " + e.getMessage(), e);
-            try {
-                result.put("status", "error");
-                result.put("message", "Failed to modify attribute: " + e.getMessage());
-            } catch (Exception ignored) {
-            }
-        }
-        return result;
+        return update(context, scId, activity, current -> {
+            Document doc = parseXmlDocument(current);
+            Element application = (Element) doc.getDocumentElement().getElementsByTagName("application").item(0);
+            String name = attrName.startsWith("android:") ? attrName.substring(8) : attrName;
+            application.setAttributeNS(ANDROID_NS, "android:" + name, attrValue);
+            return formatDocument(doc);
+        });
     }
 
     /**
@@ -224,17 +171,17 @@ public class SketchwareManifestAiHelper {
             // 1. Add to Sketchware bitmask permission manager if matched
             eC dataManager = jC.a(scId);
             int permMask = 0;
-            if (cleanPerm.contains("CALL_PHONE")) permMask = jq.PERMISSION_CALL_PHONE;
-            else if (cleanPerm.contains("INTERNET")) permMask = jq.PERMISSION_INTERNET;
-            else if (cleanPerm.contains("VIBRATE")) permMask = jq.PERMISSION_VIBRATE;
-            else if (cleanPerm.contains("ACCESS_NETWORK_STATE")) permMask = jq.PERMISSION_ACCESS_NETWORK_STATE;
-            else if (cleanPerm.contains("CAMERA")) permMask = jq.PERMISSION_CAMERA;
-            else if (cleanPerm.contains("READ_EXTERNAL_STORAGE")) permMask = jq.PERMISSION_READ_EXTERNAL_STORAGE;
-            else if (cleanPerm.contains("WRITE_EXTERNAL_STORAGE")) permMask = jq.PERMISSION_WRITE_EXTERNAL_STORAGE;
-            else if (cleanPerm.contains("RECORD_AUDIO")) permMask = jq.PERMISSION_RECORD_AUDIO;
-            else if (cleanPerm.contains("BLUETOOTH")) permMask = jq.PERMISSION_BLUETOOTH;
-            else if (cleanPerm.contains("BLUETOOTH_ADMIN")) permMask = jq.PERMISSION_BLUETOOTH_ADMIN;
-            else if (cleanPerm.contains("ACCESS_FINE_LOCATION")) permMask = jq.PERMISSION_ACCESS_FINE_LOCATION;
+            if (cleanPerm.equals("android.permission.CALL_PHONE")) permMask = jq.PERMISSION_CALL_PHONE;
+            else if (cleanPerm.equals("android.permission.INTERNET")) permMask = jq.PERMISSION_INTERNET;
+            else if (cleanPerm.equals("android.permission.VIBRATE")) permMask = jq.PERMISSION_VIBRATE;
+            else if (cleanPerm.equals("android.permission.ACCESS_NETWORK_STATE")) permMask = jq.PERMISSION_ACCESS_NETWORK_STATE;
+            else if (cleanPerm.equals("android.permission.CAMERA")) permMask = jq.PERMISSION_CAMERA;
+            else if (cleanPerm.equals("android.permission.READ_EXTERNAL_STORAGE")) permMask = jq.PERMISSION_READ_EXTERNAL_STORAGE;
+            else if (cleanPerm.equals("android.permission.WRITE_EXTERNAL_STORAGE")) permMask = jq.PERMISSION_WRITE_EXTERNAL_STORAGE;
+            else if (cleanPerm.equals("android.permission.RECORD_AUDIO")) permMask = jq.PERMISSION_RECORD_AUDIO;
+            else if (cleanPerm.equals("android.permission.BLUETOOTH")) permMask = jq.PERMISSION_BLUETOOTH;
+            else if (cleanPerm.equals("android.permission.BLUETOOTH_ADMIN")) permMask = jq.PERMISSION_BLUETOOTH_ADMIN;
+            else if (cleanPerm.equals("android.permission.ACCESS_FINE_LOCATION")) permMask = jq.PERMISSION_ACCESS_FINE_LOCATION;
 
             if (permMask != 0) {
                 dataManager.l.addPermission(permMask);
@@ -257,41 +204,24 @@ public class SketchwareManifestAiHelper {
                     FileUtil.writeFile(permissionFilePath, GsonUtils.getGson().toJson(permList));
                 }
             } catch (Exception ex) {
-                android.util.Log.e("ManifestAiHelper", "Error updating permission JSON: " + ex.getMessage());
+                throw new IllegalStateException("Could not update project permissions.", ex);
             }
 
             // 3. Ensure <uses-permission> tag exists in current manifest DOM
-            String currentManifest = getLiveManifest(context, scId);
-            Document doc = parseXmlDocument(currentManifest);
-            Element root = doc.getDocumentElement();
-
-            boolean exists = false;
-            NodeList permNodes = root.getElementsByTagName("uses-permission");
-            for (int i = 0; i < permNodes.getLength(); i++) {
-                Element p = (Element) permNodes.item(i);
-                if (cleanPerm.equals(p.getAttribute("android:name")) || cleanPerm.equals(p.getAttributeNS(ANDROID_NS, "name"))) {
-                    exists = true;
-                    break;
+            String permissionName = cleanPerm;
+            return update(context, scId, activity, current -> {
+                Document doc = parseXmlDocument(current);
+                Element root = doc.getDocumentElement();
+                NodeList permissions = root.getElementsByTagName("uses-permission");
+                for (int i = 0; i < permissions.getLength(); i++) {
+                    Element existing = (Element) permissions.item(i);
+                    if (permissionName.equals(existing.getAttributeNS(ANDROID_NS, "name"))) return current;
                 }
-            }
-
-            if (!exists) {
-                Element newPerm = doc.createElement("uses-permission");
-                newPerm.setAttributeNS(ANDROID_NS, "android:name", cleanPerm);
-                Node appNode = root.getElementsByTagName("application").item(0);
-                if (appNode != null) {
-                    root.insertBefore(newPerm, appNode);
-                } else {
-                    root.appendChild(newPerm);
-                }
-                String updatedXml = formatDocument(doc);
-                return applyDirectXmlEdit(context, scId, updatedXml, activity);
-            } else {
-                result.put("status", "success");
-                result.put("message", "Permission '" + cleanPerm + "' is already present in AndroidManifest.xml.");
-                return result;
-            }
-
+                Element added = doc.createElement("uses-permission");
+                added.setAttributeNS(ANDROID_NS, "android:name", permissionName);
+                root.insertBefore(added, root.getElementsByTagName("application").item(0));
+                return formatDocument(doc);
+            });
         } catch (Exception e) {
             android.util.Log.e("ManifestAiHelper", "Failed to add permission: " + e.getMessage(), e);
             try {
@@ -307,79 +237,38 @@ public class SketchwareManifestAiHelper {
      * Applies an XML patch relative to a reference anchor line in AndroidManifest.xml.
      */
     public static JSONObject applyXmlPatch(Context context, String scId, String reference, int distance, int after, int before, String command, String inputCode, Activity activity) {
-        JSONObject result = new JSONObject();
-        try {
-            String currentManifest = getLiveManifest(context, scId);
-            if (currentManifest == null || currentManifest.trim().isEmpty()) {
-                result.put("status", "error");
-                result.put("message", "Manifest is empty.");
-                return result;
-            }
-
-            String[] lines = currentManifest.split("\n");
-            int targetIndex = -1;
-            String refLower = reference.toLowerCase().trim();
-
-            for (int i = 0; i < lines.length; i++) {
-                if (lines[i].toLowerCase().contains(refLower)) {
-                    targetIndex = i;
-                    break;
+        return update(context, scId, activity, current -> {
+            if (reference == null || reference.trim().isEmpty()) throw new IllegalArgumentException("Supply a reference anchor.");
+            String cmd = command == null ? "insert" : command.trim().toLowerCase(java.util.Locale.ROOT);
+            if (cmd.startsWith("find-replace")) {
+                if (!current.contains(reference)) throw new IllegalArgumentException("Reference not found.");
+                if ("find-replace-all".equals(cmd)) return current.replace(reference, inputCode);
+                if ("find-replace-first".equals(cmd)) {
+                    int at = current.indexOf(reference);
+                    return current.substring(0, at) + inputCode + current.substring(at + reference.length());
                 }
+                if ("find-replace".equals(cmd)) return ExactTextEdit.replace(current, reference, inputCode);
             }
-
-            if (targetIndex == -1) {
-                result.put("status", "error");
-                result.put("message", "Reference anchor '" + reference + "' not found in AndroidManifest.xml.");
-                return result;
+            int at = ExactTextEdit.locate(current, reference);
+            String newline = current.contains("\r\n") ? "\r\n" : "\n";
+            String[] lines = current.split(newline, -1);
+            int line = current.substring(0, at).split("\n", -1).length - 1;
+            long target = (long) line + (after > 0 ? Math.max(after, distance) : before > 0 ? -before : distance);
+            if (target < 0 || target >= lines.length) throw new IllegalArgumentException("Offset is outside the manifest.");
+            int index = (int) target;
+            switch (cmd) {
+                case "replace" -> lines[index] = inputCode;
+                case "insert_before" -> lines[index] = inputCode + newline + lines[index];
+                case "insert", "add", "insert_after" -> lines[index] = before > 0
+                        ? inputCode + newline + lines[index] : lines[index] + newline + inputCode;
+                default -> throw new IllegalArgumentException("Unsupported manifest command " + command);
             }
-
-            int insertAt = targetIndex;
-            if (after > 0 || distance > 0) {
-                insertAt = Math.min(lines.length, targetIndex + Math.max(after, distance));
-            } else if (before > 0) {
-                insertAt = Math.max(0, targetIndex - before);
-            }
-
-            StringBuilder sb = new StringBuilder();
-            String cmd = command != null ? command.toLowerCase().trim() : "insert";
-
-            for (int i = 0; i < lines.length; i++) {
-                if (i == insertAt) {
-                    if ("replace".equals(cmd)) {
-                        sb.append(inputCode).append("\n");
-                        continue;
-                    } else if ("insert_before".equals(cmd) || before > 0) {
-                        sb.append(inputCode).append("\n").append(lines[i]).append("\n");
-                        continue;
-                    } else {
-                        sb.append(lines[i]).append("\n").append(inputCode).append("\n");
-                        continue;
-                    }
-                }
-                sb.append(lines[i]).append("\n");
-            }
-
-            String patchedXml = sb.toString();
-            return applyDirectXmlEdit(context, scId, patchedXml, activity);
-        } catch (Exception e) {
-            android.util.Log.e("ManifestAiHelper", "Failed to patch manifest XML: " + e.getMessage(), e);
-            try {
-                result.put("status", "error");
-                result.put("message", "Failed to patch manifest: " + e.getMessage());
-            } catch (Exception ignored) {
-            }
-        }
-        return result;
+            return String.join(newline, lines);
+        });
     }
 
     private static Document parseXmlDocument(String xml) throws Exception {
-        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        factory.setNamespaceAware(true);
-        DocumentBuilder builder = factory.newDocumentBuilder();
-        return builder.parse(new InputSource(new StringReader(xml)));
-    }
-
-    private static Document parseXmlSnippet(String xml) throws Exception {
+        if (xml.contains("<!DOCTYPE")) throw new IllegalArgumentException("Document types are unsupported.");
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
         DocumentBuilder builder = factory.newDocumentBuilder();

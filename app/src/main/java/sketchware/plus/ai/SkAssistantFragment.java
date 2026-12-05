@@ -2919,6 +2919,12 @@ public class SkAssistantFragment extends Fragment {
             case "find_manifest_entries":
             case "search_manifest":
                 return "Searching AndroidManifest";
+            case "get_manifest_xml":
+                return "Reading AndroidManifest";
+            case "read_source_blocks":
+                return "Reading source blocks";
+            case "edit_source_block":
+                return "Editing source block";
             case "add_java_imports":
             case "add_imports":
             case "inject_imports":

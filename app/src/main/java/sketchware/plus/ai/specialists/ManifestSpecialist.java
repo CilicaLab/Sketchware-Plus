@@ -15,7 +15,8 @@ import a.a.a.yq;
 import mod.hey.studios.util.Helper;
 import sketchware.plus.ai.ProjectSnapshot;
 import sketchware.plus.ai.SkAssistantFragment;
-import sketchware.plus.ai.SourceCodeAide;
+import sketchware.plus.ai.SketchwareManifestAiHelper;
+import sketchware.plus.ai.SketchwareManifestBridge;
 import sketchware.plus.utility.FilePathUtil;
 import sketchware.plus.utility.FileUtil;
 import sketchware.plus.utility.GsonUtils;
@@ -156,36 +157,17 @@ public class ManifestSpecialist extends BaseSpecialist {
         jC.projectOperationsExecutor.execute(() -> {
             Context context = getContext();
             String scId = getScId();
-            log("[ManifestSpecialist.applySearchManifest] Generating live AndroidManifest.xml for scId: " + scId + "...");
-            String manifestXml = SourceCodeAide.getGeneratedManifest(context, scId);
-
-            if (manifestXml != null) {
-                log("[ManifestSpecialist.applySearchManifest] Manifest generated successfully (" + manifestXml.length() + " chars). Invoking SourceCodeAide.searchManifest...");
-                JSONObject result = SourceCodeAide.searchManifest(manifestXml, query);
-                log("[ManifestSpecialist.applySearchManifest -> RETURNED TO AI/UI] Search Result Payload:\n" + formatJson(result));
-
-                Activity activity = fragment.getActivity();
-                if (activity != null) {
-                    activity.runOnUiThread(() -> {
-                        try {
-                            String formatted = formatJson(result);
-                            fragment.addSystemMessage("--- Manifest Search Results (" + query + ") ---\n" + formatted);
-                            String stepMsg = "SEARCH_MANIFEST: " + query + " (" + result.optString("status") + ")";
-                            stepHistory.add(stepMsg);
-                            log("[ManifestSpecialist.applySearchManifest] Added to stepHistory: " + stepMsg);
-                        } catch (Exception e) {
-                            log("[ManifestSpecialist.applySearchManifest] ERROR parsing search results: " + e.getMessage());
-                            fragment.addSystemMessage("Error parsing search results: " + e.getMessage());
-                        }
-                    });
-                }
-            } else {
-                log("[ManifestSpecialist.applySearchManifest] ERROR: Generated manifest XML is null!");
-                Activity activity = fragment.getActivity();
-                if (activity != null) {
-                    activity.runOnUiThread(() ->
-                            fragment.addSystemMessage("Error: Could not generate AndroidManifest.xml for search."));
-                }
+            Activity activity = fragment.getActivity();
+            if (activity == null) return;
+            try {
+                String manifest = SketchwareManifestAiHelper.read(context, scId, activity);
+                String result = SketchwareManifestBridge.searchManifest(manifest, query);
+                activity.runOnUiThread(() -> {
+                    fragment.addSystemMessage("Manifest search (" + query + ")\n" + result);
+                    stepHistory.add("SEARCH_MANIFEST: " + query);
+                });
+            } catch (Exception error) {
+                activity.runOnUiThread(() -> fragment.addSystemMessage("Manifest search failed: " + error.getMessage()));
             }
         });
     }

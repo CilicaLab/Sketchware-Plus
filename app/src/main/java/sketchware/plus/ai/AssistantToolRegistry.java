@@ -40,12 +40,14 @@ public class AssistantToolRegistry {
                         .addProperty("summary", "string", "what changed")
                         .setRequired("summary").build()));
 
+        t.put(createTool("get_manifest_xml", "Read the full current AndroidManifest.xml, including project edits", new ParameterBuilder().build()));
+
         t.put(createTool("find_manifest_entries", "Search AndroidManifest.xml for permissions, activities, services, tags, or specific line numbers/ranges (e.g. '4', 'line 4', or '4-10')",
                 new ParameterBuilder()
                         .addProperty("query", "string", "keyword/tag/permission or line number/range e.g. '4', 'line 4', '4-10'")
                         .addProperty("line", "integer", "optional specific line number to inspect (1-based)")
                         .addProperty("end_line", "integer", "optional end line number for line range")
-                        .setRequired("query").build()));
+                        .build()));
 
         t.put(createTool("add_java_imports", "Add imports to activity",
                 new ParameterBuilder()
@@ -53,16 +55,15 @@ public class AssistantToolRegistry {
                         .addProperty("javaName", "string", "optional file, e.g. MainActivity.java")
                         .setRequired("packages").build()));
 
-        t.put(createTool("add_source_code", "Add or edit/update manual Java via 'Add source directly' block. If an 'Add source directly' block already exists in the target event, add_source_code updates or replaces its code in-place.",
-                new ParameterBuilder()
-                        .addProperty("code", "string", "Java snippet. IMPORTANT: Always invoke More Blocks (custom functions) using an underscore prefix '_' in Java (e.g., _toast(...) instead of toast(...)).")
-                        .addProperty("javaName", "string", "optional file, e.g. MainActivity.java")
-                        .addProperty("moreBlockName", "string", "optional More Block name (e.g. 'toast' or '_toast')")
-                        .addProperty("eventKey", "string", "optional event key, e.g. onCreate_initializeLogic, button1_onClick, net_onResponse, auth_onSignInUserComplete, <funcName>_moreBlock")
-                        .addProperty("targetId", "string", "optional view or component ID, e.g. button1, net, fauth")
-                        .addProperty("eventName", "string", "optional event name, e.g. onClick, onResponse, onChildAdded")
-                        .addProperty("targetKind", "string", "optional activity|view|component")
-                        .setRequired("code").build()));
+        t.put(createTool("read_source_blocks", "Read block IDs and their exact Java text in one event or More Block", sourceTarget().build()));
+        t.put(createTool("add_source_code", "Append a new Add source directly block to the event's main chain", sourceTarget()
+                .addProperty("code", "string", "Java statements. Invoke More Blocks as _name(...).")
+                .setRequired("code").build()));
+        t.put(createTool("edit_source_block", "Edit one existing source block in place. Read its ID and code first.", sourceTarget()
+                .addProperty("blockId", "string", "ID from read_source_blocks for the same event")
+                .addProperty("find", "string", "Exact unique text, or the complete current block text")
+                .addProperty("replacement", "string", "Replacement Java, or empty to remove the matched text")
+                .setRequired("blockId", "find", "replacement").build()));
 
         t.put(createTool("read_method", "Read method source",
                 new ParameterBuilder()
@@ -94,16 +95,11 @@ public class AssistantToolRegistry {
                         .addProperty("back", "integer", "lines to delete after anchor")
                         .setRequired("javaName", "reference", "command", "inputCode").build()));
 
-        t.put(createTool("modify_manifest_xml", "Patch AndroidManifest.xml only via SketchwareManifestAiHelper (never layouts)",
+        t.put(createTool("modify_manifest_xml", "Change an exact snippet in AndroidManifest.xml. The complete result is validated before saving.",
                 new ParameterBuilder()
-                        .addProperty("xmlName", "string", "must be 'AndroidManifest.xml'")
-                        .addProperty("reference", "string", "EXACT anchor line")
-                        .addProperty("command", "string", "insert|add|replace|find-replace|find-replace-first|find-replace-all")
-                        .addProperty("inputCode", "string", "new XML")
-                        .addProperty("distance", "integer", "offset from anchor, default 0")
-                        .addProperty("front", "integer", "lines to delete before anchor")
-                        .addProperty("back", "integer", "lines to delete after anchor")
-                        .setRequired("xmlName", "reference", "command", "inputCode").build()));
+                        .addProperty("find", "string", "Unique literal XML from the current manifest, including whitespace")
+                        .addProperty("replacement", "string", "Replacement XML. Include the anchor to insert alongside it, or use empty text to delete it.")
+                        .setRequired("find", "replacement").build()));
 
         t.put(createTool("toggle_local_library", "Enable/disable local library",
                 new ParameterBuilder()
@@ -217,6 +213,15 @@ public class AssistantToolRegistry {
     /**
      * Helper to build the 'parameters' object for tools.
      */
+    private static ParameterBuilder sourceTarget() {
+        return new ParameterBuilder()
+                .addProperty("javaName", "string", "optional file, e.g. MainActivity.java")
+                .addProperty("moreBlockName", "string", "optional More Block name (e.g. 'toast' or '_toast')")
+                .addProperty("eventKey", "string", "optional event key, e.g. onCreate_initializeLogic, button1_onClick, net_onResponse, auth_onSignInUserComplete, <funcName>_moreBlock")
+                .addProperty("targetId", "string", "optional view or component ID, e.g. button1, net, fauth")
+                .addProperty("eventName", "string", "optional event name, e.g. onClick, onResponse, onChildAdded");
+    }
+
     private static class ParameterBuilder {
         private final JSONObject properties = new JSONObject();
         private final List<String> required = new ArrayList<>();
