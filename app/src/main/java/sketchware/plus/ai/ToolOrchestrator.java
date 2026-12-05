@@ -267,7 +267,7 @@ public class ToolOrchestrator {
         if (fragment.getActivity() instanceof SkAssistantDialog.CodeEditorProvider) {
             SkAssistantDialog.CodeEditorProvider p = (SkAssistantDialog.CodeEditorProvider) fragment.getActivity();
             return "You're SK Assistant, helping edit " + p.getFileName() + " in Sketchware Plus's code editor.\n" +
-                    ("AndroidManifest.xml".equalsIgnoreCase(p.getFileName()) ? "Use find_manifest_entries or get_manifest_xml to read the manifest.\n" : "Current file:\n" + p.getCodeText() + "\n\n") +
+                    ("AndroidManifest.xml".equalsIgnoreCase(p.getFileName()) ? "Use find_manifest_entries to search/read the manifest.\n" : "Current file:\n" + p.getCodeText() + "\n\n") +
                     "If the user is just chatting or asking something, answer normally. " +
                     "For a small layout change use update_layout_xml with find and replacement. For a full layout use xml. For Java and manifest changes use their respective tools. " +
                     "Use search_chat_history only if you need earlier context. " +
@@ -281,7 +281,7 @@ public class ToolOrchestrator {
                 "and reuse what you already found instead of re-fetching. Don't loop on searches, stop after about 6 and answer. " +
                 "Use search_chat_history only if you need earlier context. Only use tools you were given, and use list_components for component IDs instead of web searching.\n\n" +
                 "Important stuff:\n" +
-                "- Read the current layout with get_layout_xml. For small changes use update_layout_xml with an exact unique find and replacement; use full xml for structural rewrites. Preserve existing IDs. Read AndroidManifest.xml with find_manifest_entries or get_manifest_xml. Use modify_manifest_xml with find and replacement for targeted edits.\n" +
+                "- Read the current layout with get_layout_xml. For small changes use update_layout_xml with an exact unique find and replacement; use full xml for structural rewrites. Preserve existing IDs. Read AndroidManifest.xml with find_manifest_entries. Use modify_manifest_xml with find and replacement for targeted edits.\n" +
                 "- toggle_local_library works on local libs only, using the exact folder name (with version) from AVAILABLE LOCAL LIBRARIES. Built-in libs are read-only.\n" +
                 "- Tool args must be strict valid JSON, never raw XML tool tags.\n" +
                 "- Never repeat a tool call that already succeeded. Do it once, then reply.\n" +

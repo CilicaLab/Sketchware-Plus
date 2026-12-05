@@ -67,9 +67,9 @@ public class ManifestSpecialist extends BaseSpecialist {
                     "Help the user inspect, search, read, modify, and inject tags into AndroidManifest.xml.\n" +
                     "Full manifest XML is omitted from context to save tokens.\n\n" +
                     "INSTRUCTIONS:\n" +
-                    "1. Use SEARCH_MANIFEST to search for permissions, activities, services, receivers, intent-filters, or manifest tags.\n" +
+                    "1. Use SEARCH_MANIFEST with targeted keywords (e.g., \"permission\", \"activity\", \"service\", \"receiver\", \"INTERNET\") to inspect relevant sections of AndroidManifest.xml.\n" +
                     "2. Available Actions:\n" +
-                    "   - SEARCH_MANIFEST: {\"type\": \"SEARCH_MANIFEST\", \"query\": \"permission|activity|service|receiver|INTERNET|keyword|all\"}\n" +
+                    "   - SEARCH_MANIFEST: {\"type\": \"SEARCH_MANIFEST\", \"query\": \"permission|activity|service|receiver|INTERNET|keyword\"}\n" +
                     "   - ADD_PERMISSION: {\"type\": \"ADD_PERMISSION\", \"permission\": \"android.permission.INTERNET\"}\n" +
                     "   - ADD_COMPONENT: {\"type\": \"ADD_COMPONENT\", \"componentXml\": \"<service android:name=\\\".MyService\\\" />\", \"targetActivity\": \"\"}\n" +
                     "   - MODIFY_APPLICATION_ATTR: {\"type\": \"MODIFY_APPLICATION_ATTR\", \"attrName\": \"usesCleartextTraffic\", \"attrValue\": \"true\"}\n" +

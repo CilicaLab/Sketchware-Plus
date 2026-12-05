@@ -40,7 +40,8 @@ public class AssistantToolRegistry {
                         .addProperty("summary", "string", "what changed")
                         .setRequired("summary").build()));
 
-        t.put(createTool("get_manifest_xml", "Read the full current AndroidManifest.xml, including project edits", new ParameterBuilder().build()));
+        // Disabled to hide full manifest reading from AI. Kept for future enablement if needed.
+        // t.put(createTool("get_manifest_xml", "Read section or full AndroidManifest.xml", ...));
 
         t.put(createTool("find_manifest_entries", "Search AndroidManifest.xml for permissions, activities, services, tags, or specific line numbers/ranges (e.g. '4', 'line 4', or '4-10')",
                 new ParameterBuilder()
