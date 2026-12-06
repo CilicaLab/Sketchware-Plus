@@ -103,7 +103,7 @@ public class DesignDrawer extends LinearLayout {
         background.initializeElevationOverlay(context);
         setBackground(background);
         setElevation(3f);
-        setPadding(0, 0, 0, SketchwareUtil.dpToPx(4));
+        setPadding(0, 0, 0, SketchwareUtil.dpToPx(8));
 
         ScrollView scrollView = new ScrollView(context);
         scrollView.setFillViewport(true);
@@ -115,7 +115,7 @@ public class DesignDrawer extends LinearLayout {
         scrollView.addView(content);
 
         UI.addSystemWindowInsetToPadding(scrollView, false, true, false, false);
-        UI.addSystemWindowInsetToPadding(this, false, false, true, true);
+        UI.addSystemWindowInsetToPadding(this, false, false, true, false);
 
         addDrawerSubheaderItem(R.string.design_drawer_menu_title, content);
         addDrawerItem(R.id.item_library_manager, R.drawable.ic_mtrl_category, R.string.design_drawer_menu_title_library, R.string.design_drawer_menu_description_library, content);

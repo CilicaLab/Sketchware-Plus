@@ -223,7 +223,8 @@ public class AssistantToolRegistry {
                 .addProperty("moreBlockName", "string", "optional More Block name (e.g. 'toast' or '_toast')")
                 .addProperty("eventKey", "string", "optional event key, e.g. onCreate_initializeLogic, button1_onClick, net_onResponse, auth_onSignInUserComplete, <funcName>_moreBlock")
                 .addProperty("targetId", "string", "optional view or component ID, e.g. button1, net, fauth")
-                .addProperty("eventName", "string", "optional event name, e.g. onClick, onResponse, onChildAdded");
+                .addProperty("eventName", "string", "optional event name, e.g. onClick, onResponse, onChildAdded")
+                .addProperty("query", "string", "optional keyword or code snippet to filter source blocks or search across all events");
     }
 
     private static class ParameterBuilder {

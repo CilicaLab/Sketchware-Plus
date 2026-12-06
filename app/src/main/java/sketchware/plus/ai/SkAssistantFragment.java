@@ -163,6 +163,9 @@ public class SkAssistantFragment extends Fragment {
     private String historyPath;
     public Button btnUndo;
     private MaterialButton btnSend;
+    private MaterialButton btnEffortSetting;
+    private android.view.ViewTreeObserver.OnGlobalLayoutListener keyboardLayoutListener;
+    private boolean isKeyboardVisible = false;
     private EditText etInput;
     private String lastUserPrompt = "";
     private View tokenUsageContainer;
@@ -461,8 +464,31 @@ public class SkAssistantFragment extends Fragment {
             return true;
         });
 
+        btnEffortSetting = view.findViewById(R.id.btn_effort_setting);
+        if (btnEffortSetting != null) {
+            btnEffortSetting.setOnClickListener(v -> showEffortSelectionDialog());
+            updateEffortButtonText();
+        }
 
+        if (etInput != null) {
+            etInput.setOnFocusChangeListener((v, hasFocus) -> updateEffortButtonVisibility());
+        }
 
+        View rootView = view;
+        keyboardLayoutListener = () -> {
+            if (getContext() == null || getView() == null) return;
+            android.graphics.Rect r = new android.graphics.Rect();
+            rootView.getWindowVisibleDisplayFrame(r);
+            int screenHeight = rootView.getRootView().getHeight();
+            int keypadHeight = screenHeight - r.bottom;
+            boolean keyboardNowVisible = keypadHeight > screenHeight * 0.15;
+
+            if (isKeyboardVisible != keyboardNowVisible) {
+                isKeyboardVisible = keyboardNowVisible;
+                updateEffortButtonVisibility();
+            }
+        };
+        rootView.getViewTreeObserver().addOnGlobalLayoutListener(keyboardLayoutListener);
 
         return view;
     }
@@ -471,7 +497,65 @@ public class SkAssistantFragment extends Fragment {
     public void onResume() {
         super.onResume();
         updateCurrentModelBadge();
+        updateEffortButtonText();
         scrollToBottom();
+    }
+
+    private void updateEffortButtonVisibility() {
+        if (btnEffortSetting == null || etInput == null) return;
+        boolean shouldShow = isKeyboardVisible && etInput.hasFocus();
+        btnEffortSetting.setVisibility(shouldShow ? View.VISIBLE : View.GONE);
+        if (shouldShow) {
+            updateEffortButtonText();
+        }
+    }
+
+    private void updateEffortButtonText() {
+        if (btnEffortSetting == null || getContext() == null) return;
+        SharedPreferences aiPref = getContext().getSharedPreferences("P12", Context.MODE_PRIVATE);
+        String val = aiPref.getString("P12I9", "20");
+        String label;
+        switch (val) {
+            case "0":
+                label = "Max Focus";
+                break;
+            case "50":
+                label = "Low Focus";
+                break;
+            case "20":
+            default:
+                label = "Medium Focus";
+                break;
+        }
+        btnEffortSetting.setText(label);
+    }
+
+    private void showEffortSelectionDialog() {
+        if (getContext() == null) return;
+        HapticManager.vibrateRun(btnEffortSetting);
+        SharedPreferences aiPref = getContext().getSharedPreferences("P12", Context.MODE_PRIVATE);
+        String currentVal = aiPref.getString("P12I9", "20");
+        String[] entries = new String[]{"Max Focus", "Medium Focus", "Low Focus"};
+        String[] values = new String[]{"0", "20", "50"};
+
+        int selectedIndex = 1;
+        for (int i = 0; i < values.length; i++) {
+            if (values[i].equals(currentVal)) {
+                selectedIndex = i;
+                break;
+            }
+        }
+
+        new MaterialAlertDialogBuilder(getContext())
+                .setTitle("Model Effort")
+                .setSingleChoiceItems(entries, selectedIndex, (dialog, which) -> {
+                    HapticManager.vibrateSwitch(btnEffortSetting, true);
+                    aiPref.edit().putString("P12I9", values[which]).apply();
+                    updateEffortButtonText();
+                    dialog.dismiss();
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void hideKeyboard() {
@@ -541,6 +625,9 @@ public class SkAssistantFragment extends Fragment {
 
     public boolean isAtBottomStrict() {
         if (recyclerView == null || adapter == null) return true;
+        if (!recyclerView.canScrollVertically(1)) {
+            return true;
+        }
         RecyclerView.LayoutManager lm = recyclerView.getLayoutManager();
         if (lm instanceof LinearLayoutManager llm) {
             int lastVisiblePos = llm.findLastCompletelyVisibleItemPosition();
@@ -573,13 +660,21 @@ public class SkAssistantFragment extends Fragment {
             }
         }
         recyclerView.post(() -> {
-            if (adapter != null && messages.size() > 0) {
+            if (adapter != null && messages.size() > 0 && recyclerView.getLayoutManager() instanceof LinearLayoutManager llm) {
                 int targetPos = messages.size() - 1;
-                recyclerView.scrollToPosition(targetPos);
+                View lastChild = llm.findViewByPosition(targetPos);
+                int rvHeight = recyclerView.getHeight() - recyclerView.getPaddingBottom() - recyclerView.getPaddingTop();
+                int itemHeight = lastChild != null ? lastChild.getHeight() : 0;
+                int offset = rvHeight - itemHeight;
+                llm.scrollToPositionWithOffset(targetPos, offset);
+
                 recyclerView.postDelayed(() -> {
                     if (adapter != null && messages.size() > 0) {
                         if (force || (!userHasScrolledUp && recyclerView.getScrollState() == RecyclerView.SCROLL_STATE_IDLE)) {
-                            recyclerView.scrollToPosition(messages.size() - 1);
+                            View child = llm.findViewByPosition(targetPos);
+                            int height = child != null ? child.getHeight() : 0;
+                            int newOffset = (recyclerView.getHeight() - recyclerView.getPaddingBottom() - recyclerView.getPaddingTop()) - height;
+                            llm.scrollToPositionWithOffset(targetPos, newOffset);
                             updateFabScrollBottomVisibility();
                         }
                     }
@@ -823,6 +918,9 @@ public class SkAssistantFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        if (keyboardLayoutListener != null && getView() != null) {
+            getView().getViewTreeObserver().removeOnGlobalLayoutListener(keyboardLayoutListener);
+        }
         stopElapsedTimer();
         saveHistory();
         cancelCurrentRequest();
@@ -2801,25 +2899,37 @@ public class SkAssistantFragment extends Fragment {
     public static OrbState resolveOrbStateForToolOrText(String toolName, String text) {
         if (toolName != null && !toolName.isEmpty()) {
             String lowerTool = toolName.toLowerCase(java.util.Locale.US);
-            // 1. Searching / reading tools
+
+            // 1. Analyzing / reading code blocks / method outlines / file analysis
+            if (lowerTool.contains("read_source_blocks") || lowerTool.contains("read_method")
+                    || lowerTool.contains("list_methods") || lowerTool.contains("outline")
+                    || lowerTool.contains("read_file")) {
+                return OrbState.ANALYZING;
+            }
+
+            // 2. Patching / Java & XML code editing / source block edits
+            if (lowerTool.contains("patch") || lowerTool.contains("edit_source") || lowerTool.contains("modify")) {
+                return OrbState.PATCHING;
+            }
+
+            // 3. Searching / querying codebase, web, history
             if (lowerTool.contains("search") || lowerTool.contains("find") || lowerTool.contains("grep")
                     || lowerTool.contains("web") || lowerTool.contains("url") || lowerTool.contains("browse")
-                    || lowerTool.contains("history") || lowerTool.equals("read_file") || lowerTool.equals("read_method")
-                    || lowerTool.equals("list_methods") || lowerTool.equals("list_files")
-                    || lowerTool.equals("list_project_files") || lowerTool.equals("view_file_outline")
-                    || lowerTool.equals("get_class_outline") || lowerTool.contains("manifest_entries")) {
+                    || lowerTool.contains("history")) {
                 return OrbState.SEARCHING;
             }
-            // 2. Weaving / structure / layout inspection / library / device tools
+
+            // 4. Weaving / structure / layout inspection / library / device tools
             if (lowerTool.equals("get_layout_xml") || lowerTool.equals("read_layout_xml")
                     || lowerTool.contains("project_structure") || lowerTool.contains("list_components")
                     || lowerTool.contains("local_library") || lowerTool.contains("device_info")) {
                 return OrbState.WEAVING;
             }
-            // 3. Building / writing / patching / layout / component / activity tools
-            if (lowerTool.contains("modify") || lowerTool.contains("patch") || lowerTool.contains("add_")
-                    || lowerTool.contains("insert") || lowerTool.contains("apply") || lowerTool.contains("update")
-                    || lowerTool.contains("register") || lowerTool.contains("create") || lowerTool.contains("inject")) {
+
+            // 5. Building / writing / layout / component / activity / compilation tools
+            if (lowerTool.contains("add_") || lowerTool.contains("insert") || lowerTool.contains("apply")
+                    || lowerTool.contains("update") || lowerTool.contains("register") || lowerTool.contains("create")
+                    || lowerTool.contains("inject") || lowerTool.contains("run_project") || lowerTool.contains("compile")) {
                 return OrbState.BUILDING;
             }
         }
@@ -2835,24 +2945,31 @@ public class SkAssistantFragment extends Fragment {
         if (lower.contains("error") || lower.contains("fail") || lower.contains("retry") || lower.contains("rate limit") || lower.contains("cancel")) {
             return OrbState.ERROR;
         }
+        if (lower.contains("patch") || lower.contains("editing source") || lower.contains("modifying")) {
+            return OrbState.PATCHING;
+        }
+        if (lower.contains("analyz") || lower.contains("source block") || lower.contains("method") || lower.contains("outline")) {
+            return OrbState.ANALYZING;
+        }
+        if (lower.contains("synthes") || lower.contains("reason") || lower.contains("plan")) {
+            return OrbState.SYNTHESIZING;
+        }
         if (lower.contains("search") || lower.contains("find") || lower.contains("grep")
                 || lower.contains("reading") || lower.contains("fetch") || lower.contains("brows")
-                || lower.contains("history") || lower.contains("outline") || lower.contains("listing file")) {
+                || lower.contains("history")) {
             return OrbState.SEARCHING;
         }
         if (lower.contains("mapping") || lower.contains("weaving") || lower.contains("inspecting layout")
                 || lower.contains("project structure") || lower.contains("library") || lower.contains("metadata")) {
             return OrbState.WEAVING;
         }
-        if (lower.contains("build") || lower.contains("apply") || lower.contains("patch")
+        if (lower.contains("build") || lower.contains("apply")
                 || lower.contains("inject") || lower.contains("adding") || lower.contains("creating")
-                || lower.contains("modif") || lower.contains("updat") || lower.contains("register")) {
+                || lower.contains("register")) {
             return OrbState.BUILDING;
         }
-        if (lower.contains("think") || lower.contains("reason") || lower.contains("analyz")
-                || lower.contains("grasp") || lower.contains("generat") || lower.contains("pictur")
-                || lower.contains("validat") || lower.contains("plan") || lower.contains("synthes")
-                || lower.contains("summariz") || lower.contains("hold on") || lower.contains("truncat")) {
+        if (lower.contains("think") || lower.contains("grasp") || lower.contains("generat") || lower.contains("pictur")
+                || lower.contains("validat") || lower.contains("summariz") || lower.contains("hold on") || lower.contains("truncat")) {
             return OrbState.THINKING;
         }
         if (lower.equals("processing complete") || lower.equals("done") || lower.equals("finished") || lower.equals("success")) {
@@ -2864,13 +2981,24 @@ public class SkAssistantFragment extends Fragment {
     public static int getToolIconRes(String toolName) {
         if (toolName == null) return R.drawable.ic_mtrl_terminal;
         String lower = toolName.toLowerCase(java.util.Locale.US);
+
+        if (lower.contains("run_project") || lower.contains("build_project") || lower.contains("compile_project") || lower.contains("run_app") || lower.equals("run")) {
+            return R.drawable.ic_mtrl_run;
+        }
+        if (lower.contains("source_block") || lower.contains("read_source_blocks") || lower.contains("moreblock") || lower.contains("source_code")) {
+            return R.drawable.ic_mtrl_moreblock;
+        }
+        if (lower.contains("list_methods") || lower.contains("read_method") || lower.contains("method") || lower.contains("file_outline") || lower.contains("class_outline")) {
+            return R.drawable.ic_mtrl_folder_code;
+        }
+
         if (lower.contains("search") || lower.contains("find") || lower.contains("grep")) {
             return R.drawable.ic_mtrl_search;
         } else if (lower.contains("web") || lower.contains("url") || lower.contains("browse")) {
             return R.drawable.ic_mtrl_web;
         } else if (lower.contains("layout") || lower.contains("view")) {
             return R.drawable.ic_mtrl_design;
-        } else if (lower.contains("file") || lower.contains("java") || lower.contains("code") || lower.contains("method") || lower.contains("outline")) {
+        } else if (lower.contains("file") || lower.contains("java") || lower.contains("code") || lower.contains("outline")) {
             return R.drawable.ic_mtrl_code;
         } else if (lower.contains("manifest") || lower.contains("permission")) {
             return R.drawable.ic_mtrl_shield_lock;
@@ -2979,6 +3107,10 @@ public class SkAssistantFragment extends Fragment {
                 return "Registering event listener";
             case "create_activity":
                 return "Creating new activity";
+            case "run_project":
+            case "compile_project":
+            case "build_project":
+                return "Building & compiling project";
             default:
                 return "Running " + toolName;
         }

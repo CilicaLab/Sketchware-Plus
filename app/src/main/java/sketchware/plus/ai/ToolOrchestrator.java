@@ -14,7 +14,9 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -308,18 +310,36 @@ public class ToolOrchestrator {
 
     private void pruneHistory(JSONArray chatHistory) {
         int len = chatHistory.length();
-        if (len <= 6) return;
+        if (len <= 2) return;
 
-        for (int i = 0; i < len - 4; i++) {
+        Set<String> seenTools = new HashSet<>();
+
+        // Iterate backwards from second-newest to oldest to compact finished/superseded outputs
+        for (int i = len - 2; i >= 0; i--) {
             try {
                 JSONObject msg = chatHistory.getJSONObject(i);
                 String role = msg.optString("role", "");
                 String content = msg.optString("content", "");
+                String toolName = msg.optString("name", "");
 
                 if ("tool".equals(role) && content != null && !content.isEmpty()) {
-                    msg.put("content", compressToolResult(msg.optString("name", "tool"), content));
-                } else if ("assistant".equals(role) && content != null && content.length() > 1500) {
-                    msg.put("content", content.substring(0, 700) + "\n... [assistant reasoning compressed] ...\n" + content.substring(Math.max(0, content.length() - 300)));
+                    boolean isWrite = !ToolExecutor.isReadOnlyTool(toolName);
+
+                    if (isWrite && (content.contains("success") || content.contains("Applied") || content.contains("ok") || content.contains("Successfully"))) {
+                        // Mark finished write action as COMPLETED to release token memory
+                        msg.put("content", "[DONE & APPLIED] Task '" + toolName + "' executed successfully.");
+                    } else if (seenTools.contains(toolName)) {
+                        // Superseded read operation for the same tool -> release token memory
+                        msg.put("content", "[DONE - Superseded] Tool '" + toolName + "' output already processed in a later step.");
+                    } else {
+                        seenTools.add(toolName);
+                        // Compact older read tool outputs if older than the last 2 turns
+                        if (i < len - 3) {
+                            msg.put("content", compressToolResult(toolName, content));
+                        }
+                    }
+                } else if ("assistant".equals(role) && content != null && content.length() > 600 && i < len - 2) {
+                    msg.put("content", content.substring(0, 300) + "\n... [assistant reasoning compressed to save tokens] ...\n" + content.substring(Math.max(0, content.length() - 150)));
                 }
             } catch (JSONException ignored) {}
         }
@@ -383,30 +403,23 @@ public class ToolOrchestrator {
     }
 
     private String compressToolResult(String toolName, String content) {
-        if (content == null) {
+        if (content == null || content.isEmpty()) {
             return "";
         }
 
         String raw = content.trim();
-        if (raw.isEmpty()) {
+        if (raw.startsWith("[DONE")) {
             return raw;
         }
 
-        final int maxChars = 900;
+        final int maxChars = 400;
         if (raw.length() <= maxChars) {
             return raw;
         }
 
-        String snippet = raw;
-        String prefix = raw.substring(0, Math.min(350, raw.length()));
-        String suffix = raw.substring(Math.max(0, raw.length() - 220));
-        snippet = prefix + "\n... [compressed tool output; omitted middle section] ...\n" + suffix;
-
-        if (snippet.length() > maxChars) {
-            snippet = snippet.substring(0, maxChars - 80) + "\n... [truncated]";
-        }
-
-        return "Tool output for '" + toolName + "' compressed to a relevant snippet:\n" + snippet;
+        String prefix = raw.substring(0, Math.min(220, raw.length()));
+        String suffix = raw.substring(Math.max(0, raw.length() - 120));
+        return "[DONE - Info Analyzed] Output for '" + toolName + "' compressed to save tokens:\n" + prefix + "\n... [middle section omitted] ...\n" + suffix;
     }
 
     private String joinLast(ArrayList<String> values, int maxCount) {

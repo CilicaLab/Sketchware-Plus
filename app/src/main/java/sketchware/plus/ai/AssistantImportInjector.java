@@ -13,6 +13,7 @@ import com.besome.sketch.editor.LogicEditorActivity;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import a.a.a.eC;
@@ -246,10 +247,67 @@ public class AssistantImportInjector {
             if (blocks == null) blocks = new ArrayList<>();
             JSONObject result = new JSONObject().put("javaName", javaName).put("eventKey", key);
             if ("read_source_blocks".equals(tool)) {
+                String query = args.optString("query", args.optString("codeQuery", "")).trim();
+
+                // If eventKey was omitted/empty but a search query was provided, search across ALL events/More Blocks in this activity
+                if ((key == null || key.isEmpty()) && !query.isEmpty()) {
+                    JSONArray matchingBlocks = new JSONArray();
+
+                    // Search Activity Events
+                    for (var eventBean : manager.g(javaName)) {
+                        if (eventBean == null || eventBean.getEventKey() == null) continue;
+                        String eKey = eventBean.getEventKey();
+                        ArrayList<BlockBean> eBlocks = manager.a(javaName, eKey);
+                        if (eBlocks != null) {
+                            for (BlockBean b : eBlocks) {
+                                if ("addSourceDirectly".equals(b.opCode)) {
+                                    String code = sourceText(b);
+                                    if (code.toLowerCase(Locale.US).contains(query.toLowerCase(Locale.US)) || b.id.equals(query)) {
+                                        matchingBlocks.put(new JSONObject()
+                                                .put("eventKey", eKey)
+                                                .put("blockId", b.id)
+                                                .put("code", code));
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Search More Blocks
+                    for (var mb : manager.i(javaName)) {
+                        if (mb == null || mb.first == null) continue;
+                        String mbKey = mb.first + "_moreBlock";
+                        ArrayList<BlockBean> mbBlocks = manager.a(javaName, mbKey);
+                        if (mbBlocks != null) {
+                            for (BlockBean b : mbBlocks) {
+                                if ("addSourceDirectly".equals(b.opCode)) {
+                                    String code = sourceText(b);
+                                    if (code.toLowerCase(Locale.US).contains(query.toLowerCase(Locale.US)) || b.id.equals(query)) {
+                                        matchingBlocks.put(new JSONObject()
+                                                .put("moreBlockName", mb.first)
+                                                .put("eventKey", mbKey)
+                                                .put("blockId", b.id)
+                                                .put("code", code));
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    return new JSONObject()
+                            .put("javaName", javaName)
+                            .put("query", query)
+                            .put("blocks", matchingBlocks);
+                }
+
+                // Standard event / More Block read with optional query filter
                 JSONArray sources = new JSONArray();
                 for (BlockBean b : blocks) {
                     if ("addSourceDirectly".equals(b.opCode)) {
-                        sources.put(new JSONObject().put("blockId", b.id).put("code", sourceText(b)));
+                        String code = sourceText(b);
+                        if (query.isEmpty() || code.toLowerCase(Locale.US).contains(query.toLowerCase(Locale.US)) || b.id.equals(query)) {
+                            sources.put(new JSONObject().put("blockId", b.id).put("code", code));
+                        }
                     }
                 }
                 return result.put("blocks", sources);

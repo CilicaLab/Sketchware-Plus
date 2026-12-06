@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -20,7 +19,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.*
 
 enum class OrbState {
-    WORKING, SEARCHING, WEAVING, THINKING, BUILDING, ERROR, SUCCESS
+    WORKING, SEARCHING, WEAVING, THINKING, BUILDING, ERROR, SUCCESS,
+    ANALYZING, SYNTHESIZING, PATCHING
 }
 
 object ThinkingOrbHelper {
@@ -41,6 +41,9 @@ object ThinkingOrbHelper {
             OrbState.BUILDING -> 0xFF2196F3.toInt()
             OrbState.ERROR -> 0xFFFF5252.toInt()
             OrbState.SUCCESS -> 0xFF4CAF50.toInt()
+            OrbState.ANALYZING -> 0xFF00E676.toInt()
+            OrbState.SYNTHESIZING -> 0xFFFF9100.toInt()
+            OrbState.PATCHING -> 0xFFFF007F.toInt()
         }
     }
 }
@@ -76,6 +79,9 @@ fun ThinkingOrbStatus(
         OrbState.BUILDING -> Color(0xFF2196F3)  // Electric Blue
         OrbState.ERROR -> Color(0xFFFF5252)     // Alert Coral Red
         OrbState.SUCCESS -> Color(0xFF4CAF50)   // Emerald Green
+        OrbState.ANALYZING -> Color(0xFF00E676) // Neon Mint Cyan
+        OrbState.SYNTHESIZING -> Color(0xFFFF9100) // Solar Amber Gold
+        OrbState.PATCHING -> Color(0xFFFF007F)  // Neon Pink Magenta
     }
 
     val effectiveDotColor by animateColorAsState(
@@ -100,6 +106,9 @@ fun ThinkingOrbStatus(
                 OrbState.BUILDING -> drawBuildingOrb(time, effectiveDotColor, center, radius)
                 OrbState.ERROR -> drawErrorOrb(time, effectiveDotColor, center, radius)
                 OrbState.SUCCESS -> drawSuccessOrb(time, effectiveDotColor, center, radius)
+                OrbState.ANALYZING -> drawAnalyzingOrb(time, effectiveDotColor, center, radius)
+                OrbState.SYNTHESIZING -> drawSynthesizingOrb(time, effectiveDotColor, center, radius)
+                OrbState.PATCHING -> drawPatchingOrb(time, effectiveDotColor, center, radius)
             }
         }
 
@@ -108,28 +117,43 @@ fun ThinkingOrbStatus(
             Row(
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val silverColor = Color(0xFFF8FAFC) // Radiant Silver-White Shimmer
+                val shimmerPos = (time * 0.65f) % (statusText.length + 5) - 2f
+
                 statusText.forEachIndexed { index, char ->
                     if (char == ' ') {
                         Spacer(modifier = Modifier.width(3.5.dp))
                     } else {
-                        val charPhase = (time * 1.25f) - (index * 0.28f)
-                        // Smooth wave where 0 is flat at baseline and wave only moves upward
-                        val waveY = if (startBounce) -((sin(charPhase) + 1f) / 2f) * 3.2f else 0f
+                        val dist = abs(index - shimmerPos)
+                        val intensity = if (dist < 2.2f) {
+                            cos((dist / 2.2f) * (PI.toFloat() / 2f)).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+
+                        val charColor = lerpColor(effectiveDotColor, silverColor, intensity * 0.9f)
 
                         Text(
                             text = char.toString(),
-                            color = effectiveDotColor,
+                            color = charColor,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.graphicsLayer {
-                                translationY = waveY.dp.toPx()
-                            }
+                            fontWeight = if (intensity > 0.35f) FontWeight.SemiBold else FontWeight.Medium
                         )
                     }
                 }
             }
         }
     }
+}
+
+private fun lerpColor(start: Color, end: Color, fraction: Float): Color {
+    val f = fraction.coerceIn(0f, 1f)
+    return Color(
+        red = start.red + (end.red - start.red) * f,
+        green = start.green + (end.green - start.green) * f,
+        blue = start.blue + (end.blue - start.blue) * f,
+        alpha = start.alpha + (end.alpha - start.alpha) * f
+    )
 }
 
 private fun DrawScope.drawWorkingOrb(time: Float, color: Color, center: Offset, radius: Float) {
@@ -306,5 +330,76 @@ private fun DrawScope.drawSuccessOrb(time: Float, color: Color, center: Offset, 
                 center = center + Offset(x, y)
             )
         }
+    }
+}
+
+private fun DrawScope.drawAnalyzingOrb(time: Float, color: Color, center: Offset, radius: Float) {
+    val ringDots = 10
+    val rings = 2
+    for (r in 0 until rings) {
+        val tiltAngle = if (r == 0) PI.toFloat() / 4f else -PI.toFloat() / 4f
+        val speed = if (r == 0) time * 1.5f else -time * 1.5f
+        for (i in 0 until ringDots) {
+            val angle = speed + (i * 2 * PI / ringDots).toFloat()
+            val x = radius * cos(angle)
+            val y = radius * sin(angle)
+            val rotatedX = x * cos(tiltAngle) - y * sin(tiltAngle)
+            val rotatedY = x * sin(tiltAngle) + y * cos(tiltAngle)
+            val alpha = (sin(angle + time) * 0.35f + 0.65f)
+            drawCircle(
+                color = color.copy(alpha = alpha),
+                radius = (1.3f + 0.3f * sin(time * 3 + i)).dp.toPx(),
+                center = center + Offset(rotatedX, rotatedY)
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawSynthesizingOrb(time: Float, color: Color, center: Offset, radius: Float) {
+    val dots = 18
+    val phi = 1.6180339887f
+    for (i in 0 until dots) {
+        val frac = i.toFloat() / dots
+        val r = radius * sqrt(frac) * (0.8f + 0.2f * sin(time * 2 + i))
+        val angle = time * 2f + i * 2 * PI.toFloat() * phi
+        val x = r * cos(angle)
+        val y = r * sin(angle)
+        val alpha = 0.3f + 0.7f * frac
+        drawCircle(
+            color = color.copy(alpha = alpha),
+            radius = (1.0f + 0.5f * frac).dp.toPx(),
+            center = center + Offset(x, y)
+        )
+    }
+}
+
+private fun DrawScope.drawPatchingOrb(time: Float, color: Color, center: Offset, radius: Float) {
+    val corners = 8
+    val rotX = time * 0.8f
+    val rotY = time * 1.2f
+    val side = radius * 0.7f
+
+    val baseCoords = arrayOf(
+        floatArrayOf(-side, -side, -side), floatArrayOf(side, -side, -side),
+        floatArrayOf(side, side, -side), floatArrayOf(-side, side, -side),
+        floatArrayOf(-side, -side, side), floatArrayOf(side, -side, side),
+        floatArrayOf(side, side, side), floatArrayOf(-side, side, side)
+    )
+
+    for (i in 0 until corners) {
+        val c = baseCoords[i]
+        val y1 = c[1] * cos(rotX) - c[2] * sin(rotX)
+        val z1 = c[1] * sin(rotX) + c[2] * cos(rotX)
+        val x2 = c[0] * cos(rotY) + z1 * sin(rotY)
+        val z2 = -c[0] * sin(rotY) + z1 * cos(rotY)
+
+        val scale = (z2 / radius + 2f) / 2f
+        val alpha = ((z2 / radius + 1f) / 2f * 0.7f + 0.3f).coerceIn(0.2f, 1.0f)
+
+        drawCircle(
+            color = color.copy(alpha = alpha),
+            radius = 1.3.dp.toPx() * scale,
+            center = center + Offset(x2, y1)
+        )
     }
 }

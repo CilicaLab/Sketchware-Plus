@@ -51,6 +51,10 @@ object AiClient {
     private const val SWITCH_DELAY_MS = 500L
     private const val NOT_FOUND_COOLDOWN_MS = 5 * 60_000L
 
+    private const val PERIODIC_INTERVAL_MS = 10_000L
+    private const val PERIODIC_DELAY_MS = 3_500L
+    @Volatile private var lastRequestPeriodicCheckMs: Long = 0L
+
     // ------------------------------------------------------------------
     // Internals
     // ------------------------------------------------------------------
@@ -331,6 +335,19 @@ object AiClient {
                     retryNumber++
                     postRetry(callback, retryNumber, reservation.waitMs)
                     if (!sleepInterruptibly(reservation.waitMs)) {
+                        tpmTracker.cancel(reservation)
+                        callback.onError("Canceled")
+                        return
+                    }
+                }
+
+                // Periodic pacing check: Every 10 seconds, delay request to AI for 3.5 seconds
+                val now = System.currentTimeMillis()
+                if (lastRequestPeriodicCheckMs == 0L) {
+                    lastRequestPeriodicCheckMs = now
+                } else if (now - lastRequestPeriodicCheckMs >= PERIODIC_INTERVAL_MS) {
+                    lastRequestPeriodicCheckMs = System.currentTimeMillis()
+                    if (!sleepInterruptibly(PERIODIC_DELAY_MS)) {
                         tpmTracker.cancel(reservation)
                         callback.onError("Canceled")
                         return
