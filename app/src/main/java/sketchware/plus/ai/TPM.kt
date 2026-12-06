@@ -103,6 +103,11 @@ class TPM @JvmOverloads constructor(
 
         @Volatile private var activeKey: String? = null
 
+        /** Global toggle to bypass proactive TPM/RPM delays while maintaining token calculation metrics. */
+        @JvmStatic
+        @Volatile
+        var bypassRateLimits: Boolean = false
+
         @JvmStatic
         val shared: TPM by lazy { TPM("global") }
 
@@ -183,6 +188,11 @@ class TPM @JvmOverloads constructor(
         synchronized(lock) {
             val now = clock()
             pruneLocked(now)
+            if (bypassRateLimits) {
+                val id = ids.incrementAndGet()
+                addRecordLocked(TokenRecord(id, now, est, 1))
+                return Reservation(id, 0L, false, est)
+            }
             val delay = delayLocked(est, now, caps())
             return when {
                 delay == IMPOSSIBLE -> Reservation(-1, 0, true, est)

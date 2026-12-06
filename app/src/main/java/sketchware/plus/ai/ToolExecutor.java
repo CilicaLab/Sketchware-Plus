@@ -30,8 +30,7 @@ public class ToolExecutor {
     private final ExecutorService parallelExecutor = Executors.newFixedThreadPool(4);
     private final ToolOrchestrator orchestrator;
     
-    private static final int BASE_DELAY_MS = 600;
-    private static final int API_DELAY_MS = 1400;
+    private static final int TOOL_DELAY_MS = 2500;
     private static final int TIMEOUT_SECONDS = 30;
     
     // Cache for read-only tool results (ConcurrentHashMap for thread safety)
@@ -259,6 +258,13 @@ public class ToolExecutor {
             }
         }
         
+        // Enforce mandatory 2.5 seconds (2500ms) delay per tool call
+        try {
+            Thread.sleep(TOOL_DELAY_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+
         // Execute the actual tool through orchestrator
         String result = orchestrator.dispatchTool(info.toolName, info.args);
         
@@ -285,28 +291,10 @@ public class ToolExecutor {
     }
     
     /**
-     * Calculate adaptive delay based on tool type and execution time.
-     * - External API tools: longer delay (rate limiting)
-     * - Fast tools: minimal delay
-     * - Slow tools: minimal delay (already took time)
+     * Calculate delay between tool executions (2.5 seconds).
      */
     private long calculateAdaptiveDelay(String toolName, long executionTimeMs) {
-        if ("read_layout_xml".equals(toolName) || "get_layout_xml".equals(toolName)) {
-            return 1500L;
-        }
-        if (toolName.contains("web_")) {
-            // External APIs need longer delay for rate limiting
-            return API_DELAY_MS;
-        }
-        
-        if (executionTimeMs > 1000) {
-            // Already took significant time, minimal pause
-            return BASE_DELAY_MS;
-        }
-        
-        // Fast tools: compensate to maintain throughput
-        // Formula: BASE + (500ms - half of execution time)
-        return BASE_DELAY_MS + Math.max(0, (500 - executionTimeMs / 2));
+        return TOOL_DELAY_MS;
     }
     
     /**

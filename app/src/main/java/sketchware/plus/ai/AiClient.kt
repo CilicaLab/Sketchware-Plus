@@ -316,6 +316,7 @@ object AiClient {
                 attempts++
 
                 // Proactive Token-Per-Minute (TPM) & Rate Limit Pacing Check
+                TPM.bypassRateLimits = aiPref.getBoolean("P12_BYPASS_TPM", false)
                 TPM.setActiveModel(target.model)
                 val tpmTracker = TPM.forModel(target.model)
                 val estimatedPromptTokens = tpmTracker.estimate(systemPrompt) + estimateChatHistoryTokens(chatHistory)

@@ -44,6 +44,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.SimpleItemAnimator;
@@ -1002,6 +1003,18 @@ public class SkAssistantFragment extends Fragment {
                     tpmStatus.getCurrentTps(), tpmStatus.getTpsLimit(), tpmStatus.getUsagePercentageSecond(),
                     tpmStatus.getCurrentRpm(), tpmStatus.getRpmLimit(), tpmStatus.getUsagePercentageRpm());
             tvDetails.setText(details);
+        }
+
+        MaterialSwitch switchBypassTpm = dialogView.findViewById(R.id.switch_bypass_tpm);
+        if (switchBypassTpm != null) {
+            boolean bypassEnabled = aiPref.getBoolean("P12_BYPASS_TPM", false);
+            switchBypassTpm.setChecked(bypassEnabled);
+            TPM.setBypassRateLimits(bypassEnabled);
+            switchBypassTpm.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                HapticManager.vibrateSwitch(buttonView, isChecked);
+                aiPref.edit().putBoolean("P12_BYPASS_TPM", isChecked).apply();
+                TPM.setBypassRateLimits(isChecked);
+            });
         }
 
         new MaterialAlertDialogBuilder(getContext())
