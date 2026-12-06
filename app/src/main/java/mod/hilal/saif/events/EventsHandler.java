@@ -481,7 +481,13 @@ public class EventsHandler {
                             Object code = customListener.get("code");
 
                             if (code instanceof String) {
-                                yield String.format(((String) code).replace("###", var), param);
+                                String template = (String) code;
+                                String cleanVar = var != null ? var.replace("binding.", "") : "";
+                                if (var != null && var.startsWith("binding.")) {
+                                    template = template.replaceAll("###([a-zA-Z0-9_]+)", cleanVar + "$1");
+                                }
+                                String formatted = String.format(template.replace("###", var != null ? var : ""), param);
+                                yield sketchware.plus.utility.CodeFixUtil.sanitizeGeneratedCode(formatted, var != null && var.startsWith("binding."));
                             } else {
                                 SketchwareUtil.toastError("Found invalid code data type in Custom Event #" + (i + 1));
                             }

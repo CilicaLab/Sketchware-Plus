@@ -118,15 +118,18 @@ fun ThinkingOrbStatus(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val silverColor = Color(0xFFF8FAFC) // Radiant Silver-White Shimmer
-                val shimmerPos = (time * 0.65f) % (statusText.length + 5) - 2f
+                val startPos = -3f
+                val endPos = statusText.length + 3f
+                val progress = time / (2 * PI.toFloat())
+                val shimmerPos = startPos + progress * (endPos - startPos)
 
                 statusText.forEachIndexed { index, char ->
                     if (char == ' ') {
                         Spacer(modifier = Modifier.width(3.5.dp))
                     } else {
                         val dist = abs(index - shimmerPos)
-                        val intensity = if (dist < 2.2f) {
-                            cos((dist / 2.2f) * (PI.toFloat() / 2f)).coerceIn(0f, 1f)
+                        val intensity = if (dist < 2.5f) {
+                            cos((dist / 2.5f) * (PI.toFloat() / 2f)).coerceIn(0f, 1f)
                         } else {
                             0f
                         }

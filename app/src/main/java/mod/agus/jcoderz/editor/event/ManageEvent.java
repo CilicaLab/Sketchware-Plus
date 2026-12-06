@@ -666,7 +666,7 @@ public class ManageEvent {
      * @return Code of extra listeners, used in {@link a.a.a.Lx#getListenerCode(String, String, String)}
      */
     public static String g(String listenerName, String targetId, String listenerLogic) {
-        return switch (listenerName) {
+        String res = switch (listenerName) {
             case "OnCompletionListener" ->
                     targetId + ".setOnCompletionListener(new MediaPlayer.OnCompletionListener() {\r\n" +
                             listenerLogic + "\r\n" +
@@ -837,6 +837,7 @@ public class ManageEvent {
                             "}\r\n};";
             default -> EventsHandler.getListenerCode(listenerName, targetId, listenerLogic);
         };
+        return sketchware.plus.utility.CodeFixUtil.sanitizeGeneratedCode(res, targetId != null && targetId.startsWith("binding."));
     }
 
     public static String h(String eventName) {

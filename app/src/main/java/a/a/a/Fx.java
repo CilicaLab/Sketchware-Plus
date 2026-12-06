@@ -79,6 +79,10 @@ public class Fx {
             code += (code.isEmpty() ? "" : "\r\n") + a(String.valueOf(bean.nextBlock), moreBlock);
         }
 
+        if (code != null) {
+            code = sketchware.plus.utility.CodeFixUtil.sanitizeGeneratedCode(code, isViewBindingEnabled);
+        }
+
         return code;
     }
 
@@ -1489,18 +1493,32 @@ public class Fx {
             blockInfo = BlockLoader.getBlockFromProject(buildConfig.sc_id, blockBean.opCode);
         }
 
+        String rawCode = blockInfo.getCode();
+        if (isViewBindingEnabled && rawCode != null) {
+            for (int i = 0; i < blockBean.parameters.size(); i++) {
+                String paramType = (paramsTypes != null && i < paramsTypes.size()) ? paramsTypes.get(i) : "";
+                if (viewParamsTypes.contains(paramType)) {
+                    String rawWidgetId = blockBean.parameters.get(i);
+                    String cleanWidgetId = mod.pranav.viewbinding.ViewBindingBuilder.generateParameterFromId(rawWidgetId);
+                    int paramNum = i + 1;
+                    String specPattern = "%" + paramNum + "\\$s([a-zA-Z0-9_]+)";
+                    rawCode = rawCode.replaceAll(specPattern, cleanWidgetId + "$1");
+                }
+            }
+        }
+
         String formattedCode;
-        if (!parameters.isEmpty()) {
+        if (rawCode != null && !parameters.isEmpty()) {
             try {
-                formattedCode = String.format(blockInfo.getCode(), parameters.toArray(new Object[0]));
+                formattedCode = String.format(rawCode, parameters.toArray(new Object[0]));
             } catch (Exception e) {
                 formattedCode = "/* Failed to resolve Custom Block's code: " + e + " */";
             }
         } else {
-            formattedCode = blockInfo.getCode();
+            formattedCode = rawCode != null ? rawCode : "";
         }
 
-        return formattedCode;
+        return sketchware.plus.utility.CodeFixUtil.sanitizeGeneratedCode(formattedCode, isViewBindingEnabled);
     }
 
     private int getBlockType(BlockBean blockBean, int parameterIndex) {

@@ -1634,7 +1634,7 @@ public class Lx {
     }
 
     public static String getListenerCode(String eventName, String componentName, String eventLogic) {
-        return switch (eventName) {
+        String res = switch (eventName) {
             case "onClickListener" ->
                     componentName + ".setOnClickListener(new View.OnClickListener() {\r\n" +
                             eventLogic + "\r\n" +
@@ -1797,6 +1797,7 @@ public class Lx {
             }
             default -> ManageEvent.g(eventName, componentName, eventLogic);
         };
+        return sketchware.plus.utility.CodeFixUtil.sanitizeGeneratedCode(res, componentName != null && componentName.startsWith("binding."));
     }
 
     /**

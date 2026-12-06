@@ -286,7 +286,7 @@ public class ToolOrchestrator {
                 "reuse what you found, and stop searching after ~6 calls. " +
                 "search_chat_history only if you need earlier context. Only use given tools.\n\n" +
                 "Rules:\n" +
-                "- Layout: read with get_layout_xml. Small edits: update_layout_xml with an exact, unique find + replacement. Structural rewrites: full xml. Keep existing IDs.\n" +
+                "- Layout: read with get_layout_xml (optionally use viewId, query, or line range to read specific layout sections). Small edits: update_layout_xml with an exact, unique find + replacement. Structural rewrites: full xml. Keep existing IDs.\n" +
                 "- Manifest: read with find_manifest_entries, edit with modify_manifest_xml (find + replacement).\n" +
                 "- UI widgets/views (TextView, Button, EditText, LinearLayout, RecyclerView, CardView, custom views) = Layout XML only. " +
                 "Headless components (SharedPreferences, Intent, Timer, FirebaseAuth, RequestNetwork, Camera, FilePicker, Dialog, etc.) = add_sketchware_component, remove_sketchware_component, search_components. Never mix them up. Use search_components for component queries, not web search.\n" +
@@ -659,11 +659,19 @@ public class ToolOrchestrator {
                 return sResult.toString();
 
             case "read_layout_xml":
-            case "get_layout_xml":
+            case "get_layout_xml": {
+                String fullXml;
                 if (fragment.getActivity() instanceof SkAssistantDialog.CodeEditorProvider) {
-                    return ((SkAssistantDialog.CodeEditorProvider) fragment.getActivity()).getCodeText();
+                    fullXml = ((SkAssistantDialog.CodeEditorProvider) fragment.getActivity()).getCodeText();
+                } else {
+                    fullXml = SketchwareXmlBridge.getRawXml(context, fragment.scId, fragment.projectFile);
                 }
-                return SketchwareXmlBridge.getRawXml(context, fragment.scId, fragment.projectFile);
+                String viewId = args.optString("viewId", args.optString("id", ""));
+                String query = args.optString("query", "");
+                int line = args.optInt("line", args.optInt("line_number", 0));
+                int endLine = args.optInt("end_line", 0);
+                return SketchwareXmlBridge.getLayoutSection(fullXml, viewId, query, line, endLine);
+            }
 
             case "update_layout_xml":
             case "apply_layout_xml":
@@ -988,7 +996,8 @@ public class ToolOrchestrator {
 
             case "get_project_structure": {
                 String javaName = args.optString("javaName", fragment.projectFile != null ? fragment.projectFile.getJavaName() : "MainActivity.java");
-                return ProjectStructureAide.getProjectStructureSummary(fragment.scId, javaName);
+                String category = args.optString("category", args.optString("section", "summary"));
+                return ProjectStructureAide.getProjectStructureSummary(fragment.scId, javaName, category);
             }
 
             case "add_variables": {

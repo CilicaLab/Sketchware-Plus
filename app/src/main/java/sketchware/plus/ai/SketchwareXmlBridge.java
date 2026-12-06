@@ -213,4 +213,82 @@ public class SketchwareXmlBridge {
 
         return trimmed;
     }
+
+    public static String getLayoutSection(String fullXml, String viewId, String query, int startLine, int endLine) {
+        if (fullXml == null || fullXml.trim().isEmpty()) {
+            return fullXml != null ? fullXml : "";
+        }
+
+        // 1. Line range mode
+        if (startLine > 0) {
+            String[] lines = fullXml.split("\r?\n");
+            int maxLine = lines.length;
+            int start = Math.min(maxLine, startLine);
+            int end = endLine > 0 ? Math.min(maxLine, endLine) : Math.min(maxLine, start + 24);
+            StringBuilder sb = new StringBuilder();
+            sb.append("<!-- Showing lines ").append(start).append("-").append(end).append(" of ").append(maxLine).append(" -->\n");
+            for (int i = start - 1; i < end; i++) {
+                sb.append(String.format(java.util.Locale.US, "%4d | %s\n", i + 1, lines[i]));
+            }
+            return sb.toString().trim();
+        }
+
+        // 2. View ID mode
+        if (viewId != null && !viewId.trim().isEmpty()) {
+            String targetId = viewId.trim();
+            if (targetId.startsWith("@+id/")) targetId = targetId.substring(5);
+            else if (targetId.startsWith("@id/")) targetId = targetId.substring(4);
+
+            String patternStr = "(?s)<([a-zA-Z0-9_.]++)(?=[^>]*?android:id=\"@\\+?id/" + Pattern.quote(targetId) + "\")[^>]*?>(.*?)</\\1>|<([a-zA-Z0-9_.]++)(?=[^>]*?android:id=\"@\\+?id/" + Pattern.quote(targetId) + "\")[^>]*?/>";
+            Pattern p = Pattern.compile(patternStr);
+            Matcher m = p.matcher(fullXml);
+            if (m.find()) {
+                return m.group(0).trim();
+            }
+
+            String[] lines = fullXml.split("\r?\n");
+            StringBuilder sb = new StringBuilder();
+            boolean found = false;
+            for (int i = 0; i < lines.length; i++) {
+                if (lines[i].contains("id/\"" + targetId + "\"") || lines[i].contains("id/" + targetId)) {
+                    found = true;
+                    int start = Math.max(0, i - 2);
+                    int end = Math.min(lines.length - 1, i + 15);
+                    sb.append("<!-- Matched view ID '").append(targetId).append("' near line ").append(i + 1).append(" -->\n");
+                    for (int j = start; j <= end; j++) {
+                        sb.append(String.format(java.util.Locale.US, "%4d | %s\n", j + 1, lines[j]));
+                    }
+                    break;
+                }
+            }
+            if (found) return sb.toString().trim();
+            return "<!-- No view found with ID '" + targetId + "' -->\n" + fullXml;
+        }
+
+        // 3. Query / Tag search mode
+        if (query != null && !query.trim().isEmpty()) {
+            String q = query.trim();
+            String[] lines = fullXml.split("\r?\n");
+            StringBuilder sb = new StringBuilder();
+            int matchCount = 0;
+            for (int i = 0; i < lines.length; i++) {
+                if (lines[i].toLowerCase(java.util.Locale.ROOT).contains(q.toLowerCase(java.util.Locale.ROOT))) {
+                    matchCount++;
+                    int start = Math.max(0, i - 1);
+                    int end = Math.min(lines.length - 1, i + 6);
+                    sb.append("<!-- Match #").append(matchCount).append(" at line ").append(i + 1).append(" -->\n");
+                    for (int j = start; j <= end; j++) {
+                        sb.append(String.format(java.util.Locale.US, "%4d | %s\n", j + 1, lines[j]));
+                    }
+                    sb.append("\n");
+                    if (matchCount >= 10) break;
+                }
+            }
+            if (matchCount > 0) return sb.toString().trim();
+            return "<!-- No matches found for query '" + q + "' -->\n" + fullXml;
+        }
+
+        // Default: full XML layout
+        return fullXml;
+    }
 }

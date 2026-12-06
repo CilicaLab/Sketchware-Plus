@@ -29,8 +29,14 @@ public class AssistantToolRegistry {
         t.put(createTool("find_files", "Find files by name",
                 new ParameterBuilder().addProperty("query", "string", "name or part").setRequired("query").build()));
 
-        t.put(createTool("get_layout_xml", "Get activity XML + view hierarchy",
-                new ParameterBuilder().build()));
+        t.put(createTool("get_layout_xml", "Read layout XML (full or section by viewId, query, or line range)",
+                new ParameterBuilder()
+                        .addProperty("viewId", "string", "optional specific view ID to inspect, e.g. 'btn_save' or 'tv_title'")
+                        .addProperty("id", "string", "alias for viewId")
+                        .addProperty("query", "string", "optional tag/keyword search, e.g. 'TextView' or 'textColor'")
+                        .addProperty("line", "integer", "optional 1-based start line number to inspect")
+                        .addProperty("end_line", "integer", "optional 1-based end line number")
+                        .build()));
 
         t.put(createTool("update_layout_xml", "Create/modify activity layout views (never manifest)",
                 new ParameterBuilder()
@@ -151,9 +157,12 @@ public class AssistantToolRegistry {
                         .addProperty("startIndex", "integer", "optional start index, negative = from recent (e.g. -15)")
                         .build()));
 
-        t.put(createTool("get_project_structure", "Inspect activities, custom views, variables, lists, More Blocks, components, view IDs, events",
+        t.put(createTool("get_project_structure", "Inspect project structure summary or specific category (summary|views|components|events|more_blocks|variables|lists|activities)",
                 new ParameterBuilder()
                         .addProperty("javaName", "string", "optional activity, e.g. MainActivity.java")
+                        .addPropertyEnum("category", "string", "optional category: summary (default compact overview), views, components, events, more_blocks, variables, lists, activities",
+                                new String[]{"summary", "views", "components", "events", "more_blocks", "variables", "lists", "activities"})
+                        .addProperty("section", "string", "alias for category")
                         .build()));
 
         t.put(createTool("add_variables", "Add variables to activity",

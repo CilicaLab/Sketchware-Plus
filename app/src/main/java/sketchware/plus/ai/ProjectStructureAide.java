@@ -307,9 +307,14 @@ public class ProjectStructureAide {
     }
 
     /**
+    /**
      * Reads and returns project structure details as a formatted string.
      */
     public static String getProjectStructureSummary(String scId, String rawJavaName) {
+        return getProjectStructureSummary(scId, rawJavaName, "summary");
+    }
+
+    public static String getProjectStructureSummary(String scId, String rawJavaName, String category) {
         String defaultJava = getDefaultJavaName(scId);
         String javaName = findActivityJavaName(scId, rawJavaName, defaultJava);
         if (javaName == null) {
@@ -319,27 +324,195 @@ public class ProjectStructureAide {
         eC dataManager = jC.a(scId);
         hC fileManager = jC.b(scId);
 
+        String cat = (category != null ? category.trim().toLowerCase(java.util.Locale.ROOT) : "summary");
+        if (cat.isEmpty()) cat = "summary";
+
         StringBuilder sb = new StringBuilder();
-        sb.append("=== Project Structure Summary ===\n");
+
+        switch (cat) {
+            case "views":
+            case "view": {
+                String xmlName = getXmlNameForActivity(scId, javaName);
+                ArrayList<ViewBean> views = dataManager != null ? dataManager.d(xmlName) : null;
+                sb.append("=== Views in ").append(xmlName).append(" (Total: ").append(views != null ? views.size() : 0).append(") ===\n");
+                if (views != null && !views.isEmpty()) {
+                    for (int i = 0; i < views.size(); i++) {
+                        ViewBean vb = views.get(i);
+                        if (vb != null) {
+                            sb.append(i + 1).append(". ").append(vb.id).append(" (").append(ViewBean.getViewTypeName(vb.type)).append(")\n");
+                        }
+                    }
+                } else {
+                    sb.append("No views found.\n");
+                }
+                return sb.toString().trim();
+            }
+
+            case "components":
+            case "component": {
+                ArrayList<ComponentBean> components = dataManager != null ? dataManager.e(javaName) : null;
+                sb.append("=== Components in ").append(javaName).append(" (Total: ").append(components != null ? components.size() : 0).append(") ===\n");
+                if (components != null && !components.isEmpty()) {
+                    for (int i = 0; i < components.size(); i++) {
+                        ComponentBean cb = components.get(i);
+                        if (cb != null) {
+                            sb.append(i + 1).append(". ").append(cb.componentId).append(" (").append(ComponentBean.getComponentTypeName(cb.type)).append(")\n");
+                        }
+                    }
+                } else {
+                    sb.append("No components found.\n");
+                }
+                return sb.toString().trim();
+            }
+
+            case "events":
+            case "event": {
+                ArrayList<EventBean> events = dataManager != null ? dataManager.g(javaName) : null;
+                sb.append("=== Registered Events in ").append(javaName).append(" (Total: ").append(events != null ? events.size() : 0).append(") ===\n");
+                if (events != null && !events.isEmpty()) {
+                    for (int i = 0; i < events.size(); i++) {
+                        EventBean eb = events.get(i);
+                        if (eb != null) {
+                            sb.append(i + 1).append(". ").append(eb.getEventKey()).append(" (").append(EventBean.getEventTypeName(eb.eventType)).append(")\n");
+                        }
+                    }
+                } else {
+                    sb.append("No registered events found.\n");
+                }
+                return sb.toString().trim();
+            }
+
+            case "more_blocks":
+            case "moreblocks":
+            case "moreblock": {
+                ArrayList<Pair<String, String>> mbs = dataManager != null ? dataManager.i(javaName) : null;
+                sb.append("=== More Blocks in ").append(javaName).append(" (Total: ").append(mbs != null ? mbs.size() : 0).append(") ===\n");
+                if (mbs != null && !mbs.isEmpty()) {
+                    for (int i = 0; i < mbs.size(); i++) {
+                        Pair<String, String> p = mbs.get(i);
+                        if (p != null && p.first != null) {
+                            String mbNameClean = ReturnMoreblockManager.getMbName(p.first);
+                            sb.append(i + 1).append(". _").append(mbNameClean).append(" (spec: ").append(p.second).append(")\n");
+                        }
+                    }
+                } else {
+                    sb.append("No More Blocks found.\n");
+                }
+                return sb.toString().trim();
+            }
+
+            case "variables":
+            case "vars":
+            case "variable": {
+                ArrayList<Pair<Integer, String>> vars = dataManager != null ? dataManager.k(javaName) : null;
+                sb.append("=== Variables in ").append(javaName).append(" (Total: ").append(vars != null ? vars.size() : 0).append(") ===\n");
+                if (vars != null && !vars.isEmpty()) {
+                    for (int i = 0; i < vars.size(); i++) {
+                        Pair<Integer, String> p = vars.get(i);
+                        if (p != null) {
+                            String typeName = switch (p.first) {
+                                case 0 -> "boolean";
+                                case 1 -> "number";
+                                case 2 -> "String";
+                                case 3 -> "Map";
+                                default -> "unknown";
+                            };
+                            sb.append(i + 1).append(". ").append(p.second).append(" (").append(typeName).append(")\n");
+                        }
+                    }
+                } else {
+                    sb.append("No variables found.\n");
+                }
+                return sb.toString().trim();
+            }
+
+            case "lists":
+            case "list": {
+                ArrayList<Pair<Integer, String>> lists = dataManager != null ? dataManager.j(javaName) : null;
+                sb.append("=== Lists in ").append(javaName).append(" (Total: ").append(lists != null ? lists.size() : 0).append(") ===\n");
+                if (lists != null && !lists.isEmpty()) {
+                    for (int i = 0; i < lists.size(); i++) {
+                        Pair<Integer, String> p = lists.get(i);
+                        if (p != null) {
+                            String typeName = switch (p.first) {
+                                case 1 -> "ListInt";
+                                case 2 -> "ListString";
+                                case 3 -> "ListMap";
+                                default -> "unknown";
+                            };
+                            sb.append(i + 1).append(". ").append(p.second).append(" (").append(typeName).append(")\n");
+                        }
+                    }
+                } else {
+                    sb.append("No lists found.\n");
+                }
+                return sb.toString().trim();
+            }
+
+            case "activities":
+            case "activity": {
+                sb.append("=== Activities & Custom Views ===\n");
+                if (fileManager != null) {
+                    sb.append("Activities: ");
+                    if (fileManager.c != null && !fileManager.c.isEmpty()) {
+                        List<String> actList = new ArrayList<>();
+                        for (ProjectFileBean pfb : fileManager.c) {
+                            if (pfb != null) actList.add(pfb.getJavaName());
+                        }
+                        sb.append(String.join(", ", actList));
+                    } else {
+                        sb.append("none");
+                    }
+                    sb.append("\nCustom Views: ");
+                    if (fileManager.d != null && !fileManager.d.isEmpty()) {
+                        List<String> cvList = new ArrayList<>();
+                        for (ProjectFileBean pfb : fileManager.d) {
+                            if (pfb != null) cvList.add(pfb.getJavaName());
+                        }
+                        sb.append(String.join(", ", cvList));
+                    } else {
+                        sb.append("none");
+                    }
+                }
+                return sb.toString().trim();
+            }
+
+            default:
+                break;
+        }
+
+        // Default compact summary with limits per section to avoid hitting LLM token limits
+        sb.append("=== Project Structure Summary (Target: ").append(javaName).append(") ===\n");
 
         if (fileManager != null) {
             sb.append("Activities: ");
             if (fileManager.c != null && !fileManager.c.isEmpty()) {
                 List<String> actList = new ArrayList<>();
-                for (ProjectFileBean pfb : fileManager.c) {
-                    if (pfb != null) actList.add(pfb.getJavaName() + " (" + pfb.fileName + ")");
+                int max = Math.min(fileManager.c.size(), 8);
+                for (int i = 0; i < max; i++) {
+                    ProjectFileBean pfb = fileManager.c.get(i);
+                    if (pfb != null) actList.add(pfb.getJavaName());
                 }
                 sb.append(String.join(", ", actList));
+                if (fileManager.c.size() > max) {
+                    sb.append(" (+").append(fileManager.c.size() - max).append(" more)");
+                }
             } else {
                 sb.append("none");
             }
+
             sb.append("\nCustom Views: ");
             if (fileManager.d != null && !fileManager.d.isEmpty()) {
                 List<String> cvList = new ArrayList<>();
-                for (ProjectFileBean pfb : fileManager.d) {
-                    if (pfb != null) cvList.add(pfb.getJavaName() + " (" + pfb.fileName + ")");
+                int max = Math.min(fileManager.d.size(), 8);
+                for (int i = 0; i < max; i++) {
+                    ProjectFileBean pfb = fileManager.d.get(i);
+                    if (pfb != null) cvList.add(pfb.getJavaName());
                 }
                 sb.append(String.join(", ", cvList));
+                if (fileManager.d.size() > max) {
+                    sb.append(" (+").append(fileManager.d.size() - max).append(" more)");
+                }
             } else {
                 sb.append("none");
             }
@@ -347,14 +520,15 @@ public class ProjectStructureAide {
         }
 
         if (dataManager != null) {
-            sb.append("\nTarget Activity: ").append(javaName).append("\n");
             String xmlName = getXmlNameForActivity(scId, javaName);
 
             ArrayList<Pair<Integer, String>> vars = dataManager.k(javaName);
-            sb.append("Variables: ");
+            sb.append("Variables (").append(vars != null ? vars.size() : 0).append("): ");
             if (vars != null && !vars.isEmpty()) {
                 List<String> varStrings = new ArrayList<>();
-                for (Pair<Integer, String> p : vars) {
+                int max = Math.min(vars.size(), 10);
+                for (int i = 0; i < max; i++) {
+                    Pair<Integer, String> p = vars.get(i);
                     String typeName = switch (p.first) {
                         case 0 -> "boolean";
                         case 1 -> "number";
@@ -365,15 +539,20 @@ public class ProjectStructureAide {
                     varStrings.add(p.second + " (" + typeName + ")");
                 }
                 sb.append(String.join(", ", varStrings));
+                if (vars.size() > max) {
+                    sb.append(" (+").append(vars.size() - max).append(" more)");
+                }
             } else {
                 sb.append("none");
             }
 
             ArrayList<Pair<Integer, String>> lists = dataManager.j(javaName);
-            sb.append("\nLists: ");
+            sb.append("\nLists (").append(lists != null ? lists.size() : 0).append("): ");
             if (lists != null && !lists.isEmpty()) {
                 List<String> listStrings = new ArrayList<>();
-                for (Pair<Integer, String> p : lists) {
+                int max = Math.min(lists.size(), 10);
+                for (int i = 0; i < max; i++) {
+                    Pair<Integer, String> p = lists.get(i);
                     String typeName = switch (p.first) {
                         case 1 -> "ListInt";
                         case 2 -> "ListString";
@@ -383,62 +562,85 @@ public class ProjectStructureAide {
                     listStrings.add(p.second + " (" + typeName + ")");
                 }
                 sb.append(String.join(", ", listStrings));
+                if (lists.size() > max) {
+                    sb.append(" (+").append(lists.size() - max).append(" more)");
+                }
             } else {
                 sb.append("none");
             }
 
             ArrayList<Pair<String, String>> mbs = dataManager.i(javaName);
-            sb.append("\nMore Blocks: ");
+            sb.append("\nMore Blocks (").append(mbs != null ? mbs.size() : 0).append("): ");
             if (mbs != null && !mbs.isEmpty()) {
                 List<String> mbStrings = new ArrayList<>();
-                for (Pair<String, String> p : mbs) {
+                int max = Math.min(mbs.size(), 8);
+                for (int i = 0; i < max; i++) {
+                    Pair<String, String> p = mbs.get(i);
                     if (p == null || p.first == null) continue;
                     String mbNameClean = ReturnMoreblockManager.getMbName(p.first);
-                    mbStrings.add(p.first + " [spec: " + p.second + "] (call in Java as: _" + mbNameClean + "(...))");
+                    mbStrings.add("_" + mbNameClean);
                 }
-                sb.append(String.join("; ", mbStrings));
+                sb.append(String.join(", ", mbStrings));
+                if (mbs.size() > max) {
+                    sb.append(" (+").append(mbs.size() - max).append(" more, use category='more_blocks')");
+                }
             } else {
                 sb.append("none");
             }
 
             ArrayList<EventBean> events = dataManager.g(javaName);
-            sb.append("\nRegistered Events: ");
+            sb.append("\nRegistered Events (").append(events != null ? events.size() : 0).append("): ");
             if (events != null && !events.isEmpty()) {
                 List<String> evStrings = new ArrayList<>();
-                for (EventBean eb : events) {
+                int max = Math.min(events.size(), 10);
+                for (int i = 0; i < max; i++) {
+                    EventBean eb = events.get(i);
                     if (eb != null) {
-                        evStrings.add(eb.getEventKey() + " (" + EventBean.getEventTypeName(eb.eventType) + ")");
+                        evStrings.add(eb.getEventKey());
                     }
                 }
                 sb.append(String.join(", ", evStrings));
+                if (events.size() > max) {
+                    sb.append(" (+").append(events.size() - max).append(" more, use category='events')");
+                }
             } else {
                 sb.append("none");
             }
 
             ArrayList<ComponentBean> components = dataManager.e(javaName);
-            sb.append("\nComponents: ");
+            sb.append("\nComponents (").append(components != null ? components.size() : 0).append("): ");
             if (components != null && !components.isEmpty()) {
                 List<String> compStrings = new ArrayList<>();
-                for (ComponentBean cb : components) {
+                int max = Math.min(components.size(), 10);
+                for (int i = 0; i < max; i++) {
+                    ComponentBean cb = components.get(i);
                     if (cb != null) {
                         compStrings.add(cb.componentId + " (" + ComponentBean.getComponentTypeName(cb.type) + ")");
                     }
                 }
                 sb.append(String.join(", ", compStrings));
+                if (components.size() > max) {
+                    sb.append(" (+").append(components.size() - max).append(" more, use category='components')");
+                }
             } else {
                 sb.append("none");
             }
 
             ArrayList<ViewBean> views = dataManager.d(xmlName);
-            sb.append("\nViews in Layout (").append(xmlName).append("): ");
+            sb.append("\nViews in Layout ").append(xmlName).append(" (").append(views != null ? views.size() : 0).append("): ");
             if (views != null && !views.isEmpty()) {
                 List<String> viewStrings = new ArrayList<>();
-                for (ViewBean vb : views) {
+                int max = Math.min(views.size(), 15);
+                for (int i = 0; i < max; i++) {
+                    ViewBean vb = views.get(i);
                     if (vb != null) {
                         viewStrings.add(vb.id + " (" + ViewBean.getViewTypeName(vb.type) + ")");
                     }
                 }
                 sb.append(String.join(", ", viewStrings));
+                if (views.size() > max) {
+                    sb.append(" (+").append(views.size() - max).append(" more, use category='views')");
+                }
             } else {
                 sb.append("none");
             }
