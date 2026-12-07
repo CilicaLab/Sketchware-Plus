@@ -2,6 +2,8 @@ package com.besome.sketch.help;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Build.VERSION;
 import android.os.Bundle;
@@ -15,11 +17,11 @@ import android.widget.Toast;
 import com.besome.sketch.lib.base.BaseAppCompatActivity;
 import com.besome.sketch.lib.ui.PropertyOneLineItem;
 import com.besome.sketch.lib.ui.PropertyTwoLineItem;
+import com.besome.sketch.lib.ui.StorageProgressBar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 import java.io.File;
 import java.io.IOException;
@@ -35,9 +37,11 @@ import sketchware.plus.utility.FileUtil;
 public class SystemInfoActivity extends BaseAppCompatActivity {
 
     private ActivitySystemInfoBinding binding;
+    private StorageProgressBar storageProgressBar;
+    private TextView deviceSummaryStats;
     private TextView sketchwareStats;
-    private TextView deviceStats;
-    private LinearProgressIndicator progress;
+    private TextView otherDeviceStats;
+    private TextView freeStats;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -80,35 +84,62 @@ public class SystemInfoActivity extends BaseAppCompatActivity {
         title.setTextColor(MaterialColors.getColor(title, com.google.android.material.R.attr.colorOnSurface, 0xFF000000));
         layout.addView(title);
 
-        deviceStats = new TextView(this);
-        deviceStats.setText("Device Storage: Calculating...");
-        deviceStats.setTextSize(13f);
-        deviceStats.setSingleLine(true);
-        deviceStats.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        deviceStats.setTextColor(MaterialColors.getColor(deviceStats, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF666666));
-        deviceStats.setPadding(0, 16, 0, 8);
-        layout.addView(deviceStats);
+        deviceSummaryStats = new TextView(this);
+        deviceSummaryStats.setText("Device Storage: Calculating...");
+        deviceSummaryStats.setTextSize(13f);
+        deviceSummaryStats.setSingleLine(true);
+        deviceSummaryStats.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        deviceSummaryStats.setTextColor(MaterialColors.getColor(deviceSummaryStats, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF666666));
+        deviceSummaryStats.setPadding(0, 12, 0, 16);
+        layout.addView(deviceSummaryStats);
 
-        progress = new LinearProgressIndicator(this);
+        storageProgressBar = new StorageProgressBar(this);
         LinearLayout.LayoutParams progressParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
+                (int) (18 * getResources().getDisplayMetrics().density)
         );
-        progressParams.setMargins(0, 0, 0, 16);
-        progress.setLayoutParams(progressParams);
-        progress.setProgress(0);
-        progress.setTrackCornerRadius(8);
-        layout.addView(progress);
+        progressParams.setMargins(0, 0, 0, 20);
+        storageProgressBar.setLayoutParams(progressParams);
+        layout.addView(storageProgressBar);
+
+        int sketchwareColor = MaterialColors.getColor(this, R.attr.colorPrimary, 0xFF006493);
+        int otherUsedColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSecondary, 0xFF78909C);
+        int trackColor = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurfaceContainerHighest, 0xFFE0E0E0);
+        storageProgressBar.setColors(trackColor, otherUsedColor, sketchwareColor);
 
         sketchwareStats = new TextView(this);
-        sketchwareStats.setText(".sketchware Folder: Calculating...");
+        sketchwareStats.setText(".sketchware Folder: Initializing scan...");
         sketchwareStats.setTextSize(13f);
         sketchwareStats.setSingleLine(true);
         sketchwareStats.setEllipsize(android.text.TextUtils.TruncateAt.END);
         sketchwareStats.setTypeface(null, android.graphics.Typeface.BOLD);
-        sketchwareStats.setTextColor(MaterialColors.getColor(sketchwareStats, R.attr.colorPrimary, 0xFF6200EE));
-        sketchwareStats.setPadding(0, 8, 0, 16);
+        sketchwareStats.setTextColor(MaterialColors.getColor(sketchwareStats, com.google.android.material.R.attr.colorOnSurface, 0xFF000000));
+        sketchwareStats.setPadding(0, 4, 0, 8);
+        sketchwareStats.setCompoundDrawablesWithIntrinsicBounds(createDotDrawable(sketchwareColor), null, null, null);
+        sketchwareStats.setCompoundDrawablePadding((int) (10 * getResources().getDisplayMetrics().density));
         layout.addView(sketchwareStats);
+
+        otherDeviceStats = new TextView(this);
+        otherDeviceStats.setText("Other System & Apps: Calculating...");
+        otherDeviceStats.setTextSize(13f);
+        otherDeviceStats.setSingleLine(true);
+        otherDeviceStats.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        otherDeviceStats.setTextColor(MaterialColors.getColor(otherDeviceStats, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF666666));
+        otherDeviceStats.setPadding(0, 4, 0, 8);
+        otherDeviceStats.setCompoundDrawablesWithIntrinsicBounds(createDotDrawable(otherUsedColor), null, null, null);
+        otherDeviceStats.setCompoundDrawablePadding((int) (10 * getResources().getDisplayMetrics().density));
+        layout.addView(otherDeviceStats);
+
+        freeStats = new TextView(this);
+        freeStats.setText("Free Storage: Calculating...");
+        freeStats.setTextSize(13f);
+        freeStats.setSingleLine(true);
+        freeStats.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        freeStats.setTextColor(MaterialColors.getColor(freeStats, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF666666));
+        freeStats.setPadding(0, 4, 0, 20);
+        freeStats.setCompoundDrawablesWithIntrinsicBounds(createDotDrawable(trackColor), null, null, null);
+        freeStats.setCompoundDrawablePadding((int) (10 * getResources().getDisplayMetrics().density));
+        layout.addView(freeStats);
 
         // Clean Cache Button
         MaterialButton cleanButton = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
@@ -127,11 +158,62 @@ public class SystemInfoActivity extends BaseAppCompatActivity {
         loadStorageInfo();
     }
 
+    private Drawable createDotDrawable(int color) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(color);
+        int size = (int) (10 * getResources().getDisplayMetrics().density);
+        d.setSize(size, size);
+        return d;
+    }
+
+    private String formatPercent(long value, long total) {
+        if (total <= 0) return "0%";
+        double pct = (value * 100.0) / total;
+        if (pct > 0 && pct < 0.1) {
+            return "<0.1%";
+        } else if (pct < 10) {
+            return new DecimalFormat("#,##0.#").format(pct) + "%";
+        } else {
+            return new DecimalFormat("#,##0").format(pct) + "%";
+        }
+    }
+
+    private void updateStorageUI(long deviceTotal, long totalDeviceUsed, long deviceFree, long sketchwareSize, boolean isScanning, String scanningPath) {
+        long otherUsed = Math.max(0, totalDeviceUsed - sketchwareSize);
+
+        if (deviceSummaryStats != null) {
+            deviceSummaryStats.setText("Device Storage: " + formatSize(totalDeviceUsed) + " used of " + formatSize(deviceTotal) + " (" + formatPercent(totalDeviceUsed, deviceTotal) + ")");
+        }
+
+        if (sketchwareStats != null) {
+            if (isScanning && scanningPath != null) {
+                sketchwareStats.setText(".sketchware Folder: Scanning " + scanningPath + "... (" + formatSize(sketchwareSize) + ")");
+            } else {
+                sketchwareStats.setText(".sketchware Folder: " + formatSize(sketchwareSize) + " (" + formatPercent(sketchwareSize, deviceTotal) + ")");
+            }
+        }
+
+        if (otherDeviceStats != null) {
+            otherDeviceStats.setText("Other System & Apps: " + formatSize(otherUsed) + " (" + formatPercent(otherUsed, deviceTotal) + ")");
+        }
+
+        if (freeStats != null) {
+            freeStats.setText("Free Storage: " + formatSize(deviceFree) + " (" + formatPercent(deviceFree, deviceTotal) + ")");
+        }
+
+        if (storageProgressBar != null) {
+            storageProgressBar.setStorageValues(deviceTotal, totalDeviceUsed, sketchwareSize);
+        }
+    }
+
     private void loadStorageInfo() {
-        if (deviceStats != null) deviceStats.setText("Device Storage: Measuring storage capacity...");
+        if (deviceSummaryStats != null) deviceSummaryStats.setText("Device Storage: Measuring storage capacity...");
         if (sketchwareStats != null) sketchwareStats.setText(".sketchware Folder: Initializing scan...");
-        if (progress != null) {
-            progress.setIndeterminate(true);
+        if (otherDeviceStats != null) otherDeviceStats.setText("Other System & Apps: Measuring...");
+        if (freeStats != null) freeStats.setText("Free Storage: Measuring...");
+        if (storageProgressBar != null) {
+            storageProgressBar.setIndeterminate(true);
         }
 
         new Thread(() -> {
@@ -142,36 +224,26 @@ public class SystemInfoActivity extends BaseAppCompatActivity {
                 deviceTotal = stat.getTotalBytes();
                 deviceFree = stat.getAvailableBytes();
             } catch (Exception ignored) {}
-            long deviceUsed = deviceTotal - deviceFree;
-            int deviceUsedPercent = deviceTotal > 0 ? (int) ((deviceUsed * 100) / deviceTotal) : 0;
 
-            final long finalDeviceUsed = deviceUsed;
             final long finalDeviceTotal = deviceTotal;
-            final int finalPercent = deviceUsedPercent;
+            final long finalDeviceFree = deviceFree;
+            final long initialDeviceUsed = Math.max(0, deviceTotal - deviceFree);
 
             runOnUiThread(() -> {
-                if (deviceStats != null) {
-                    deviceStats.setText("Device Storage: " + formatSize(finalDeviceUsed) + " used of " + formatSize(finalDeviceTotal) + " (" + finalPercent + "%)");
-                }
-                if (progress != null) {
-                    progress.setIndeterminate(false);
-                    progress.setProgress(finalPercent);
-                }
+                updateStorageUI(finalDeviceTotal, initialDeviceUsed, finalDeviceFree, 0, true, "Initializing...");
             });
 
             long sketchwareSize = 0;
             try {
                 File sketchwareDir = new File(FileUtil.getExternalStorageDir(), ".sketchware");
                 long[] state = new long[]{0, System.currentTimeMillis()};
-                sketchwareSize = getDirSizeWithProgress(sketchwareDir, sketchwareDir, state);
+                sketchwareSize = getDirSizeWithProgress(sketchwareDir, sketchwareDir, state, finalDeviceTotal, initialDeviceUsed, finalDeviceFree);
             } catch (Exception ignored) {}
 
             final long finalSketchwareSize = sketchwareSize;
 
             runOnUiThread(() -> {
-                if (sketchwareStats != null) {
-                    sketchwareStats.setText(".sketchware Folder: " + formatSize(finalSketchwareSize));
-                }
+                updateStorageUI(finalDeviceTotal, initialDeviceUsed, finalDeviceFree, finalSketchwareSize, false, null);
             });
         }).start();
     }
@@ -255,7 +327,7 @@ public class SystemInfoActivity extends BaseAppCompatActivity {
         f.delete();
     }
 
-    private long getDirSizeWithProgress(File dir, File baseDir, long[] state) {
+    private long getDirSizeWithProgress(File dir, File baseDir, long[] state, long deviceTotal, long totalDeviceUsed, long deviceFree) {
         long size = 0;
         if (dir != null && dir.exists()) {
             File[] files = dir.listFiles();
@@ -272,12 +344,10 @@ public class SystemInfoActivity extends BaseAppCompatActivity {
                             long currentSize = state[0] + size;
                             final String displayPath = relativePath;
                             runOnUiThread(() -> {
-                                if (sketchwareStats != null) {
-                                    sketchwareStats.setText(".sketchware Folder: Scanning " + displayPath + "... (" + formatSize(currentSize) + ")");
-                                }
+                                updateStorageUI(deviceTotal, totalDeviceUsed, deviceFree, currentSize, true, displayPath);
                             });
                         }
-                        size += getDirSizeWithProgress(file, baseDir, state);
+                        size += getDirSizeWithProgress(file, baseDir, state, deviceTotal, totalDeviceUsed, deviceFree);
                     } else {
                         long length = file.length();
                         size += length;

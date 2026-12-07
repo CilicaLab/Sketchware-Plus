@@ -2435,7 +2435,7 @@ public class SkAssistantFragment extends Fragment {
                 }
 
                 if (payloads.contains("payload_steps")) {
-                    logHolder.tvTitle.setText(getHeaderTitleForMessage(msg));
+                    ThinkingOrbHelper.setHeaderTitleContent(logHolder.composeHeaderTitle, getHeaderTitleForMessage(msg), !msg.isLogFinished);
                     OrbState state = getOrbStateForMessage(msg);
                     if (logHolder.currentOrbState != state || logHolder.composeOrb.getChildCount() == 0) {
                         logHolder.currentOrbState = state;
@@ -2460,7 +2460,7 @@ public class SkAssistantFragment extends Fragment {
                 int pos = holder.getAdapterPosition() != RecyclerView.NO_POSITION ? holder.getAdapterPosition() : position;
                 Message msg = messages.get(pos);
 
-                logHolder.tvTitle.setText(getHeaderTitleForMessage(msg));
+                ThinkingOrbHelper.setHeaderTitleContent(logHolder.composeHeaderTitle, getHeaderTitleForMessage(msg), !msg.isLogFinished);
 
                 int elapsed = msg.elapsedSeconds;
                 if (elapsed <= 0 && fragment.aiRunStartTime > 0) {
@@ -2852,7 +2852,7 @@ public class SkAssistantFragment extends Fragment {
 
         static class ActivityLogViewHolder extends RecyclerView.ViewHolder {
             ComposeView composeOrb;
-            TextView tvTitle;
+            ComposeView composeHeaderTitle;
             TextView tvElapsed;
             ImageView ivChevron;
             LinearLayout layoutHeader;
@@ -2865,7 +2865,7 @@ public class SkAssistantFragment extends Fragment {
             ActivityLogViewHolder(View itemView) {
                 super(itemView);
                 composeOrb = itemView.findViewById(R.id.compose_header_orb);
-                tvTitle = itemView.findViewById(R.id.tv_header_title);
+                composeHeaderTitle = itemView.findViewById(R.id.compose_header_title);
                 tvElapsed = itemView.findViewById(R.id.tv_header_elapsed);
                 ivChevron = itemView.findViewById(R.id.iv_chevron);
                 layoutHeader = itemView.findViewById(R.id.layout_header);
@@ -2878,6 +2878,7 @@ public class SkAssistantFragment extends Fragment {
                     blurCard = itemView.findViewById(R.id.card_activity_log);
                 }
                 composeOrb.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed.INSTANCE);
+                composeHeaderTitle.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed.INSTANCE);
                 rvSteps.setLayoutManager(new LinearLayoutManager(itemView.getContext()));
                 rvSteps.setNestedScrollingEnabled(false);
                 RecyclerView.ItemAnimator childAnimator = rvSteps.getItemAnimator();
