@@ -52,7 +52,6 @@ class KotlinCompiler(
         val plugins = getCompilerPlugins(workspace).map(File::getAbsolutePath).toTypedArray()
 
         val args = K2JVMCompilerArguments().apply {
-            compileJava = false
             includeRuntime = false
             noJdk = true
             noReflect = true

@@ -116,7 +116,7 @@ public class BuiltInLibraries {
     public static String ANDROIDX_VIEWPAGER = "viewpager-1.0.0";
     public static String ANDROIDX_VIEWPAGER2 = "viewpager2-1.1.0-beta02";
     public static String ANDROIDX_WORK_RUNTIME = "work-runtime-2.7.0";
-    public static String ANDROID_YOUTUBE_PLAYER = "android-youtube-player-10.0.5";
+    public static String ANDROID_YOUTUBE_PLAYER = "android-youtube-player-13.1.0";
     public static String AUTO_VALUE_ANNOTATIONS = "auto-value-annotations-1.6.5";
     public static String CIRCLEIMAGEVIEW = "circleimageview-3.1.0";
     public static String CODEVIEW = "CodeView-0.4.0";
@@ -161,10 +161,10 @@ public class BuiltInLibraries {
     public static String FIREBASE_PERF = "firebase-perf-23.0.1";
     public static String FIREBASE_PNV = "firebase-pnv-17.0.0";
     public static String FIREBASE_STORAGE = "firebase-storage-23.0.0";
-    public static String GLIDE = "glide-5.0.4";
-    public static String GLIDE_ANNOTATIONS = "annotations-5.0.4";
-    public static String GLIDE_DISKLRUCACHE = "disklrucache-5.0.4";
-    public static String GLIDE_GIFDECODER = "gifdecoder-5.0.4";
+    public static String GLIDE = "glide-5.0.10";
+    public static String GLIDE_ANNOTATIONS = "annotations-5.0.10";
+    public static String GLIDE_DISKLRUCACHE = "disklrucache-5.0.10";
+    public static String GLIDE_GIFDECODER = "gifdecoder-5.0.10";
     public static String GSON = "gson-2.13.1";
     public static String HTTP_LEGACY_ANDROID = "http-legacy-android-28";
     public static String JETBRAINS_ANNOTATIONS = "annotations-23.0.0";
@@ -174,8 +174,8 @@ public class BuiltInLibraries {
     public static String JSPECIFY = "jspecify-1.0.0";
     public static String LOTTIE = "lottie-6.6.10";
     public static String MATERIAL = "material-1.13.0";
-    public static String OKHTTP_ANDROID = "okhttp-android-5.1.0";
-    public static String OKIO_JVM = "okio-jvm-3.15.0";
+    public static String OKHTTP_ANDROID = "okhttp-android-5.5.1";
+    public static String OKIO_JVM = "okio-jvm-3.18.2";
     public static String OTPVIEW = "OTPView-0.1.0";
     public static String PATTERN_LOCK_VIEW = "pattern-lock-view";
     public static String PLAY_SERVICES_ADS = "play-services-ads-22.2.0";

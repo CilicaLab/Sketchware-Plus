@@ -119,15 +119,15 @@ public class Lx {
         }
 
         if (isLibraryNotExcluded(BuiltInLibraries.GLIDE, excludedLibraries) && metadata.isGlideUsed) {
-            content.append("implementation 'com.github.bumptech.glide:glide:4.16.0'\r\n");
+            content.append("implementation 'com.github.bumptech.glide:glide:5.0.10'\r\n");
         }
 
         if (isLibraryNotExcluded(BuiltInLibraries.GSON, excludedLibraries)) {
-            content.append("implementation 'com.google.code.gson:gson:2.11.0'\r\n");
+            content.append("implementation 'com.google.code.gson:gson:2.15.0'\r\n");
         }
 
         if (isLibraryNotExcluded(BuiltInLibraries.OKHTTP_ANDROID, excludedLibraries) && metadata.isHttp3Used) {
-            content.append("implementation 'com.squareup.okhttp3:okhttp:4.12.0'\r\n");
+            content.append("implementation 'com.squareup.okhttp3:okhttp:5.5.1'\r\n");
         }
 
         ConstVarComponent extraMetadata = metadata.x;
@@ -136,7 +136,7 @@ public class Lx {
         }
 
         if (isLibraryNotExcluded(BuiltInLibraries.ANDROID_YOUTUBE_PLAYER, excludedLibraries) && extraMetadata.isYoutubePlayerUsed) {
-            content.append("implementation 'com.pierfrancescosoffritti:androidyoutubeplayer:10.0.5'\r\n");
+            content.append("implementation 'com.pierfrancescosoffritti.androidyoutubeplayer:core:13.1.0'\r\n");
         }
 
         if (isLibraryNotExcluded(BuiltInLibraries.CODEVIEW, excludedLibraries) && extraMetadata.isCodeViewUsed) {
