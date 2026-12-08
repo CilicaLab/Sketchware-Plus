@@ -113,7 +113,7 @@ public class FloatingBuildProgressManager {
                 if (tvPercent != null) {
                     tvPercent.setText("0%");
                     tvPercent.setTextColor(onSurfaceColor);
-                    tvPercent.setTextSize(12);
+                    tvPercent.setTextSize(11);
                 }
                 if (tvStatus != null) {
                     tvStatus.setText("Starting build...");
@@ -170,7 +170,7 @@ public class FloatingBuildProgressManager {
                         PixelFormat.TRANSLUCENT
                 );
                 layoutParams.gravity = Gravity.TOP | Gravity.END;
-                layoutParams.x = 48;
+                layoutParams.x = 24;
                 layoutParams.y = 220;
 
                 View view = LayoutInflater.from(themed()).inflate(R.layout.floating_build_progress_overlay, null);
@@ -275,7 +275,7 @@ public class FloatingBuildProgressManager {
             if (tvPercent != null) {
                 tvPercent.setText("!");
                 tvPercent.setTextColor(errorColor);
-                tvPercent.setTextSize(22);
+                tvPercent.setTextSize(18);
             }
             if (tvStatus != null) {
                 tvStatus.setText(lastMessage);

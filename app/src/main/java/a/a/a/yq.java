@@ -896,12 +896,24 @@ public class yq {
             layoutFiles = Arrays.asList(files);
         }
 
+        // Extract embedded XML commands from all files (activities & custom views) before generating layouts
+        ArrayList<ProjectFileBean> allProjectFiles = new ArrayList<>(projectFileManager.b());
+        allProjectFiles.addAll(projectFileManager.c());
+        var newXMLCommand = Boolean.parseBoolean(projectSettings.getValue(ProjectSettings.SETTING_NEW_XML_COMMAND, ProjectSettings.SETTING_GENERIC_VALUE_FALSE));
+        if (!newXMLCommand) {
+            for (ProjectFileBean file : allProjectFiles) {
+                CommandBlock.CBForXml(new Jx(N, file, projectDataManager).generateCode(isAndroidStudioExport, sc_id));
+            }
+        }
+
         // Generate Activities unless a custom version of it exists already
         // at /Internal storage/.sketchware/data/<sc_id>/files/java/
         ArrayList<SrcCodeBean> srcCodeBeans = new ArrayList<>();
         for (ProjectFileBean activity : projectFileManager.b()) {
             if (!javaFiles.contains(new File(javaDir + activity.getJavaName()))) {
                 String code = new Jx(N, activity, projectDataManager).generateCode(isAndroidStudioExport, sc_id);
+                code = CommandBlock.CBForXml(code);
+                code = CommandBlock.CB(code);
                 srcCodeBeans.add(new SrcCodeBean(activity.getJavaName(), CommandBlock.applyCommands(activity.getJavaName(), code)));
             }
         }
