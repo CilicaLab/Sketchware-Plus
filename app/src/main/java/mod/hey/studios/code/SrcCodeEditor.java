@@ -569,10 +569,41 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
         SketchwareUtil.toast("Saved");
     }
 
-    private void saveEventJavaCode(String scId, String javaName, String eventKey, String newJavaCode) {
+    public static String normalizeEventKey(String javaName, String eventKey) {
+        if (eventKey == null) return "";
+        String key = eventKey;
+        if (javaName != null && !javaName.isEmpty()) {
+            if (key.startsWith(javaName + "_")) {
+                key = key.substring(javaName.length() + 1);
+            } else if (javaName.endsWith(".java")) {
+                String prefix = javaName.substring(0, javaName.length() - 5) + "_";
+                if (key.startsWith(prefix)) {
+                    key = key.substring(prefix.length());
+                }
+            }
+        }
+        return key;
+    }
+
+    private void saveEventJavaCode(String scId, String javaName, String rawEventKey, String newJavaCode) {
+        String tag = "SketchwarePlus_EventMerge";
+        String normalizedKey = normalizeEventKey(javaName, rawEventKey);
+        String eventId = getIntent().getStringExtra("event_id");
+        String eventName = getIntent().getStringExtra("event_name");
+        String fallbackKey = (eventId != null && eventName != null) ? (eventId + "_" + eventName) : null;
+
+        android.util.Log.d(tag, "saveEventJavaCode START: scId=" + scId + ", javaName=" + javaName + ", rawEventKey=" + rawEventKey + ", normalizedKey=" + normalizedKey + ", fallbackKey=" + fallbackKey + ", codeLength=" + (newJavaCode != null ? newJavaCode.length() : 0));
         try {
-            ArrayList<com.besome.sketch.beans.BlockBean> currentBlocks = a.a.a.jC.a(scId).a(javaName, eventKey);
+            ArrayList<com.besome.sketch.beans.BlockBean> currentBlocks = a.a.a.jC.a(scId).a(javaName, normalizedKey);
+            if ((currentBlocks == null || currentBlocks.isEmpty()) && fallbackKey != null && !fallbackKey.equals(normalizedKey)) {
+                currentBlocks = a.a.a.jC.a(scId).a(javaName, fallbackKey);
+            }
+            if ((currentBlocks == null || currentBlocks.isEmpty()) && rawEventKey != null && !rawEventKey.equals(normalizedKey)) {
+                currentBlocks = a.a.a.jC.a(scId).a(javaName, rawEventKey);
+            }
             if (currentBlocks == null) currentBlocks = new ArrayList<>();
+
+            android.util.Log.d(tag, "saveEventJavaCode: currentBlocks count=" + currentBlocks.size());
 
             a.a.a.yq yq = new a.a.a.yq(getApplicationContext(), scId);
             yq.a(a.a.a.jC.c(scId), a.a.a.jC.b(scId), a.a.a.jC.a(scId));
@@ -587,12 +618,26 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
             List<EventBlockCodeMerger.BlockSegment> segments = EventBlockCodeMerger.extractSegments(
                     currentBlocks, actName, yq.N, isVb, isFragment
             );
+            android.util.Log.d(tag, "saveEventJavaCode: extracted segments count=" + segments.size());
+
             ArrayList<com.besome.sketch.beans.BlockBean> mergedBlocks = EventBlockCodeMerger.mergeEditedJavaWithBlocks(
                     segments, newJavaCode, 10, scId, javaName, null
             );
-            a.a.a.jC.a(scId).a(javaName, eventKey, mergedBlocks);
+            android.util.Log.d(tag, "saveEventJavaCode: mergedBlocks count=" + mergedBlocks.size());
+
+            if (normalizedKey != null && !normalizedKey.isEmpty()) {
+                a.a.a.jC.a(scId).a(javaName, normalizedKey, mergedBlocks);
+            }
+            if (rawEventKey != null && !rawEventKey.equals(normalizedKey)) {
+                a.a.a.jC.a(scId).a(javaName, rawEventKey, mergedBlocks);
+            }
+            if (fallbackKey != null && !fallbackKey.equals(normalizedKey) && !fallbackKey.equals(rawEventKey)) {
+                a.a.a.jC.a(scId).a(javaName, fallbackKey, mergedBlocks);
+            }
             a.a.a.jC.a(scId).f();
+            android.util.Log.d(tag, "saveEventJavaCode SUCCESS: saved & flushed to disk for " + javaName + " under keys: [" + normalizedKey + ", " + rawEventKey + ", " + fallbackKey + "]");
         } catch (Exception e) {
+            android.util.Log.e(tag, "saveEventJavaCode FAILED with Exception", e);
             e.printStackTrace();
         }
     }

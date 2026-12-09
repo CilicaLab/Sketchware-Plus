@@ -79,42 +79,43 @@ public final class EventBlockCodeMerger {
             }
         }
 
-        // Find head of the top-level nextBlock chain (usually allBlocks.get(0))
-        BlockBean head = null;
+        // Find all top-level root blocks (not referenced as child or nextBlock of another block)
+        List<BlockBean> topRoots = new ArrayList<>();
         for (BlockBean b : allBlocks) {
             try {
                 int id = Integer.parseInt(b.id);
                 if (!referencedAsChild.contains(id)) {
-                    head = b;
-                    break;
+                    topRoots.add(b);
                 }
             } catch (Exception ignored) {
             }
         }
-        if (head == null) head = allBlocks.get(0);
+        if (topRoots.isEmpty()) topRoots.add(allBlocks.get(0));
 
         Set<Integer> visitedChain = new HashSet<>();
-        BlockBean curr = head;
-        while (curr != null) {
-            int currId;
-            try {
-                currId = Integer.parseInt(curr.id);
-            } catch (Exception e) {
-                break;
+        for (BlockBean root : topRoots) {
+            BlockBean curr = root;
+            while (curr != null) {
+                int currId;
+                try {
+                    currId = Integer.parseInt(curr.id);
+                } catch (Exception e) {
+                    break;
+                }
+                if (!visitedChain.add(currId)) break;
+
+                // Collect isolated subtree for this single top-level block (nextBlock = -1)
+                ArrayList<BlockBean> subtree = new ArrayList<>();
+                collectSubtree(curr, byId, subtree, new HashSet<>(), true);
+
+                String code = new Fx(activityName, jqVar, subtree, isViewBindingEnabled).a();
+                if (code == null) code = "";
+                code = code.replaceAll("\\$className", activityName)
+                        .replaceAll("\\$context", isFragment ? "getContext()" : activityName + ".this");
+
+                segments.add(new BlockSegment(curr, subtree, code));
+                curr = curr.nextBlock >= 0 ? byId.get(curr.nextBlock) : null;
             }
-            if (!visitedChain.add(currId)) break;
-
-            // Collect isolated subtree for this single top-level block (nextBlock = -1)
-            ArrayList<BlockBean> subtree = new ArrayList<>();
-            collectSubtree(curr, byId, subtree, new HashSet<>(), true);
-
-            String code = new Fx(activityName, jqVar, subtree, isViewBindingEnabled).a();
-            if (code == null) code = "";
-            code = code.replaceAll("\\$className", activityName)
-                    .replaceAll("\\$context", isFragment ? "getContext()" : activityName + ".this");
-
-            segments.add(new BlockSegment(curr, subtree, code));
-            curr = curr.nextBlock >= 0 ? byId.get(curr.nextBlock) : null;
         }
         return segments;
     }

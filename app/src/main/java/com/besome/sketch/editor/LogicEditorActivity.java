@@ -250,10 +250,16 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         if (crashlytics != null) {
             crashlytics.log("Loading event blocks");
         }
-        ArrayList<BlockBean> eventBlocks;
+        bC.d(scId).b(s());
+        ArrayList<BlockBean> loadedBlocks;
         synchronized (jC.a(scId)) {
-            eventBlocks = jC.a(scId).a(M.getJavaName(), id + "_" + eventName);
+            loadedBlocks = jC.a(scId).a(M.getJavaName(), id + "_" + eventName);
+            if (loadedBlocks == null || loadedBlocks.isEmpty()) {
+                loadedBlocks = jC.a(scId).a(M.getJavaName(), s());
+            }
         }
+        final ArrayList<BlockBean> eventBlocks = loadedBlocks;
+        android.util.Log.d("SketchwarePlus_EventMerge", "loadEventBlocks: key=" + (id + "_" + eventName) + ", eventBlocks count=" + (eventBlocks != null ? eventBlocks.size() : -1));
         if (eventBlocks != null) {
             if (eventName.equals("moreBlock")) {
                 eventBlocks.removeIf(next -> "0".equals(next.id) || "definedFunc".equals(next.opCode));
@@ -2144,6 +2150,40 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
 
     private boolean needReloadBlocks = false;
 
+    public void reloadEventBlocksInPlace() {
+        if (M == null || scId == null || o == null) return;
+        String title;
+        if (eventName.equals("moreBlock")) {
+            title = getString(R.string.root_spec_common_define) + " " + ReturnMoreblockManager.getLogicEditorTitle(jC.a(scId).b(M.getJavaName(), id));
+        } else if (id.equals("_fab")) {
+            title = xB.b().a(getContext(), "fab", eventName);
+        } else {
+            title = xB.b().a(getContext(), id, eventName);
+        }
+        String e1 = title;
+
+        o.a(e1, eventName);
+
+        ArrayList<String> spec = FB.c(e1);
+        int blockId = 0;
+        for (int i = 0; i < spec.size(); i++) {
+            String specBit = spec.get(i);
+            if (specBit.charAt(0) == '%') {
+                Rs block = BlockUtil.getVariableBlock(getContext(), blockId + 1, specBit, "getArg");
+                if (block != null) {
+                    block.setBlockType(1);
+                    o.addView(block);
+                    o.getRoot().a((Ts) o.getRoot().V.get(blockId), block);
+                    block.setOnTouchListener(this);
+                    blockId++;
+                }
+            }
+        }
+
+        o.getRoot().k();
+        new LoadEventBlocksTask(this).execute();
+    }
+
     @Override
     public void onResume() {
         super.onResume();
@@ -2153,7 +2193,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         }
         if (needReloadBlocks) {
             needReloadBlocks = false;
-            recreate();
+            reloadEventBlocksInPlace();
         }
     }
 
@@ -2170,12 +2210,14 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         bundle.putString("event", eventName);
         bundle.putParcelable("project_file", M);
         super.onSaveInstanceState(bundle);
-        ArrayList<BlockBean> blocks = o.getBlocks();
-        synchronized (jC.a(scId)) {
-            eC a2 = jC.a(scId);
-            String javaName = M.getJavaName();
-            a2.a(javaName, id + "_" + eventName, blocks);
-            jC.a(scId).k();
+        if (!needReloadBlocks) {
+            ArrayList<BlockBean> blocks = o.getBlocks();
+            synchronized (jC.a(scId)) {
+                eC a2 = jC.a(scId);
+                String javaName = M.getJavaName();
+                a2.a(javaName, id + "_" + eventName, blocks);
+                jC.a(scId).k();
+            }
         }
     }
 
@@ -2585,6 +2627,13 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
     }
 
     public void showSourceCode() {
+        synchronized (jC.a(scId)) {
+            eC a2 = jC.a(scId);
+            String javaName = M.getJavaName();
+            a2.a(javaName, id + "_" + eventName, o.getBlocks());
+            a2.a(javaName, s(), o.getBlocks());
+            jC.a(scId).f();
+        }
         yq yq = new yq(this, scId);
         synchronized (jC.a(scId)) {
             synchronized (jC.b(scId)) {
@@ -2602,11 +2651,20 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         intent.putExtra(SrcCodeEditor.EXTRA_EVENT_KEY, s());
         intent.putExtra(SrcCodeEditor.EXTRA_JAVA_NAME, M.getJavaName());
         intent.putExtra("activity_name", M.getActivityName());
+        intent.putExtra("event_id", id);
+        intent.putExtra("event_name", eventName);
         startActivity(intent);
     }
 
     public void openDirectEventCodeEditor() {
         if (M == null || scId == null) return;
+        synchronized (jC.a(scId)) {
+            eC a2 = jC.a(scId);
+            String javaName = M.getJavaName();
+            a2.a(javaName, id + "_" + eventName, o.getBlocks());
+            a2.a(javaName, s(), o.getBlocks());
+            jC.a(scId).f();
+        }
         yq yq = new yq(this, scId);
         synchronized (jC.a(scId)) {
             synchronized (jC.b(scId)) {
@@ -2618,14 +2676,20 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         String currentEventCode = new Fx(M.getActivityName(), yq.N, o.getBlocks(), isViewBindingEnabled).a();
         if (currentEventCode == null) currentEventCode = "";
 
+        String eventKey = s();
+        String fallbackKey = id + "_" + eventName;
+        android.util.Log.d("SketchwarePlus_EventMerge", "openDirectEventCodeEditor: eventKey=" + eventKey + ", fallbackKey=" + fallbackKey + ", canvasBlocksCount=" + o.getBlocks().size() + ", codeLength=" + currentEventCode.length());
+
         Intent intent = new Intent(this, SrcCodeEditor.class);
         intent.putExtra("title", eventName + " (" + M.getJavaName() + ")");
         intent.putExtra("sc_id", scId);
         intent.putExtra(SrcCodeEditor.FLAG_DIRECT_JAVA_EVENT, true);
         intent.putExtra(SrcCodeEditor.EXTRA_INITIAL_CONTENT, currentEventCode);
-        intent.putExtra(SrcCodeEditor.EXTRA_EVENT_KEY, s());
+        intent.putExtra(SrcCodeEditor.EXTRA_EVENT_KEY, eventKey);
         intent.putExtra(SrcCodeEditor.EXTRA_JAVA_NAME, M.getJavaName());
         intent.putExtra("activity_name", M.getActivityName());
+        intent.putExtra("event_id", id);
+        intent.putExtra("event_name", eventName);
         needReloadBlocks = true;
         startActivity(intent);
     }
