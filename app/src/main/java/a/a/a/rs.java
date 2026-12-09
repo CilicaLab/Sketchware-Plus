@@ -44,10 +44,12 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executors;
 
+import mod.hey.studios.code.SrcCodeEditor;
 import mod.hey.studios.moreblock.ReturnMoreblockManager;
 import mod.hey.studios.moreblock.importer.MoreblockImporterDialog;
 import mod.hey.studios.util.Helper;
 import mod.jbk.editor.manage.MoreblockImporter;
+import sketchware.plus.ai.DirectJavaClassManager;
 import sketchware.plus.R;
 
 public class rs extends qA implements View.OnClickListener, MoreblockImporterDialog.CallBack {
@@ -64,6 +66,7 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
     private ArrayList<EventBean> drawerViewEvents;
     private TextView noEvents;
     private MaterialButton importMoreBlockFromCollection;
+    private MaterialButton btnEditClass;
     private String sc_id;
     private final ActivityResultLauncher<Intent> addEventLauncher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(),
             result -> refreshEvents());
@@ -148,6 +151,45 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
 
     public void setCurrentActivity(ProjectFileBean projectFileBean) {
         currentActivity = projectFileBean;
+        updateEditClassButton();
+    }
+
+    private void updateEditClassButton() {
+        if (btnEditClass != null && currentActivity != null) {
+            btnEditClass.setText("Edit " + currentActivity.getJavaName());
+            btnEditClass.setOnClickListener(v -> openDirectClassEditor());
+            if (getPaletteIndex() == 0) {
+                btnEditClass.setVisibility(View.VISIBLE);
+            } else {
+                btnEditClass.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    private void openDirectClassEditor() {
+        if (currentActivity == null || sc_id == null) return;
+        String javaName = currentActivity.getJavaName();
+
+        DirectJavaClassManager.setSkipCustomMerge(true);
+        String safeAuto = "";
+        try {
+            String rawAuto = new yq(requireContext().getApplicationContext(), sc_id)
+                    .getFileSrc(javaName, jC.b(sc_id), jC.a(sc_id), jC.c(sc_id));
+            safeAuto = rawAuto != null ? rawAuto : "";
+        } finally {
+            DirectJavaClassManager.setSkipCustomMerge(false);
+        }
+
+        String initialContent = DirectJavaClassManager.applyDirectClassMerge(sc_id, javaName, safeAuto);
+
+        Intent intent = new Intent(requireContext().getApplicationContext(), SrcCodeEditor.class);
+        intent.putExtra("title", javaName);
+        intent.putExtra("java", "");
+        intent.putExtra("sc_id", sc_id);
+        intent.putExtra(SrcCodeEditor.FLAG_DIRECT_JAVA_CLASS, true);
+        intent.putExtra(SrcCodeEditor.EXTRA_INITIAL_CONTENT, initialContent);
+        intent.putExtra(SrcCodeEditor.EXTRA_AUTO_BASE_CONTENT, safeAuto);
+        startActivity(intent);
     }
 
     private boolean isEventDataChanged(ArrayList<Pair<String, String>> newMoreBlocks, ArrayList<EventBean> newEvents) {
@@ -268,6 +310,12 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
                         } else {
                             importMoreBlockFromCollection.setVisibility(View.GONE);
                         }
+                        if (getPaletteIndex() == 0 && currentActivity != null) {
+                            btnEditClass.setVisibility(View.VISIBLE);
+                        } else {
+                            btnEditClass.setVisibility(View.GONE);
+                        }
+                        updateEditClassButton();
                         if (eventAdapter != null) {
                             eventAdapter.a(events.get(getPaletteIndex()));
                             eventAdapter.notifyDataSetChanged();
@@ -307,13 +355,19 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
         paletteView = parent.findViewById(R.id.palette);
         paletteView.setOnItemSelectedListener(
                 item -> {
-                    initializeEvents(events.get(getPaletteIndex(item.getItemId())));
-                    if (getPaletteIndex(item.getItemId()) == 4) {
+                    int index = getPaletteIndex(item.getItemId());
+                    initializeEvents(events.get(index));
+                    if (index == 4) {
                         importMoreBlockFromCollection.setVisibility(View.VISIBLE);
                     } else {
                         importMoreBlockFromCollection.setVisibility(View.GONE);
                     }
-                    eventAdapter.a(events.get(getPaletteIndex(item.getItemId())));
+                    if (index == 0 && currentActivity != null) {
+                        btnEditClass.setVisibility(View.VISIBLE);
+                    } else {
+                        btnEditClass.setVisibility(View.GONE);
+                    }
+                    eventAdapter.a(events.get(index));
                     eventAdapter.notifyDataSetChanged();
                     return true;
                 });
@@ -338,6 +392,8 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
         importMoreBlockFromCollection = parent.findViewById(R.id.tv_import);
         importMoreBlockFromCollection.setText(R.string.logic_button_import_more_block);
         importMoreBlockFromCollection.setOnClickListener(v -> showImportMoreBlockFromCollectionsDialog());
+        btnEditClass = parent.findViewById(R.id.btn_edit_class);
+        updateEditClassButton();
     }
 
     private void showSaveMoreBlockToCollectionsDialog(int moreBlockPosition) {

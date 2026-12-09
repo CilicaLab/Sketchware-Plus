@@ -52,6 +52,9 @@ import androidx.core.content.FileProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import mod.hey.studios.code.SrcCodeEditor;
+import sketchware.plus.ai.DirectJavaClassManager;
+
 import com.besome.sketch.beans.BlockBean;
 import com.besome.sketch.beans.BlockCollectionBean;
 import com.besome.sketch.beans.ComponentBean;
@@ -2088,6 +2091,10 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
             undo();
         } else if (itemId == R.id.menu_logic_showsource) {
             showSourceCode();
+        } else if (itemId == R.id.menu_logic_edit_event) {
+            openDirectEventCodeEditor();
+        } else if (itemId == R.id.menu_logic_edit_class) {
+            openDirectClassEditor();
         }
 
         return super.onOptionsItemSelected(menuItem);
@@ -2132,14 +2139,21 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         LoadEventBlocksTask loadEventBlocksTask = new LoadEventBlocksTask(this);
         loadEventBlocksTask.execute();
 
-        z();
+         z();
     }
+
+    private boolean needReloadBlocks = false;
 
     @Override
     public void onResume() {
         super.onResume();
         if (!super.isStoragePermissionGranted()) {
             finish();
+            return;
+        }
+        if (needReloadBlocks) {
+            needReloadBlocks = false;
+            recreate();
         }
     }
 
@@ -2584,6 +2598,62 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         intent.putExtra("code", code);
         intent.putExtra("sc_id", scId);
         intent.putExtra("scheme", CodeViewerActivity.SCHEME_JAVA);
+        intent.putExtra("title", eventName + " (" + M.getJavaName() + ")");
+        intent.putExtra(SrcCodeEditor.EXTRA_EVENT_KEY, s());
+        intent.putExtra(SrcCodeEditor.EXTRA_JAVA_NAME, M.getJavaName());
+        intent.putExtra("activity_name", M.getActivityName());
+        startActivity(intent);
+    }
+
+    public void openDirectEventCodeEditor() {
+        if (M == null || scId == null) return;
+        yq yq = new yq(this, scId);
+        synchronized (jC.a(scId)) {
+            synchronized (jC.b(scId)) {
+                synchronized (jC.c(scId)) {
+                    yq.a(jC.c(scId), jC.b(scId), jC.a(scId));
+                }
+            }
+        }
+        String currentEventCode = new Fx(M.getActivityName(), yq.N, o.getBlocks(), isViewBindingEnabled).a();
+        if (currentEventCode == null) currentEventCode = "";
+
+        Intent intent = new Intent(this, SrcCodeEditor.class);
+        intent.putExtra("title", eventName + " (" + M.getJavaName() + ")");
+        intent.putExtra("sc_id", scId);
+        intent.putExtra(SrcCodeEditor.FLAG_DIRECT_JAVA_EVENT, true);
+        intent.putExtra(SrcCodeEditor.EXTRA_INITIAL_CONTENT, currentEventCode);
+        intent.putExtra(SrcCodeEditor.EXTRA_EVENT_KEY, s());
+        intent.putExtra(SrcCodeEditor.EXTRA_JAVA_NAME, M.getJavaName());
+        intent.putExtra("activity_name", M.getActivityName());
+        needReloadBlocks = true;
+        startActivity(intent);
+    }
+
+    public void openDirectClassEditor() {
+        if (M == null || scId == null) return;
+        String javaName = M.getJavaName();
+
+        DirectJavaClassManager.setSkipCustomMerge(true);
+        String safeAuto = "";
+        try {
+            String rawAuto = new yq(getApplicationContext(), scId)
+                    .getFileSrc(javaName, jC.b(scId), jC.a(scId), jC.c(scId));
+            safeAuto = rawAuto != null ? rawAuto : "";
+        } finally {
+            DirectJavaClassManager.setSkipCustomMerge(false);
+        }
+
+        String initialContent = DirectJavaClassManager.applyDirectClassMerge(scId, javaName, safeAuto);
+
+        Intent intent = new Intent(this, SrcCodeEditor.class);
+        intent.putExtra("title", javaName);
+        intent.putExtra("java", "");
+        intent.putExtra("sc_id", scId);
+        intent.putExtra(SrcCodeEditor.FLAG_DIRECT_JAVA_CLASS, true);
+        intent.putExtra(SrcCodeEditor.EXTRA_INITIAL_CONTENT, initialContent);
+        intent.putExtra(SrcCodeEditor.EXTRA_AUTO_BASE_CONTENT, safeAuto);
+        needReloadBlocks = true;
         startActivity(intent);
     }
 

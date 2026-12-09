@@ -9,6 +9,20 @@
         app:showAsAction="always" />
 
     <item
+        android:id="@+id/menu_logic_edit_event"
+        android:icon="@drawable/ic_mtrl_edit"
+        android:orderInCategory="101"
+        android:title="Edit Event Code"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/menu_logic_edit_class"
+        android:icon="@drawable/ic_mtrl_java"
+        android:orderInCategory="102"
+        android:title="Edit Activity Java"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_logic_undo"
         android:icon="@drawable/ic_mtrl_undo"
         android:orderInCategory="100"

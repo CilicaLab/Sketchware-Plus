@@ -66,6 +66,8 @@ import mod.hey.studios.project.ProjectSettings;
 import mod.hey.studios.util.Helper;
 import mod.jbk.code.CodeEditorColorSchemes;
 import mod.jbk.code.CodeEditorLanguages;
+import sketchware.plus.ai.DirectJavaClassManager;
+import sketchware.plus.ai.EventBlockCodeMerger;
 import sketchware.plus.R;
 import sketchware.plus.activities.preview.LayoutPreviewActivity;
 import sketchware.plus.ai.SkAssistantDialog;
@@ -102,7 +104,9 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
         }
         beforeContent = newCodeText;
         binding.editor.setText(newCodeText);
-        if (fromAndroidManifest) {
+        if (directJavaClass) {
+            save();
+        } else if (fromAndroidManifest) {
             save();
         } else {
             String contentPath = getIntent().getStringExtra("content");
@@ -120,6 +124,12 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
 
     public static final String FLAG_FROM_ANDROID_MANIFEST = "from_android_manifest";
     public static final String FLAG_EDIT_PROJECT_MANIFEST = "edit_project_manifest";
+    public static final String FLAG_DIRECT_JAVA_CLASS = "direct_java_class";
+    public static final String FLAG_DIRECT_JAVA_EVENT = "direct_java_event";
+    public static final String EXTRA_INITIAL_CONTENT = "initial_content";
+    public static final String EXTRA_AUTO_BASE_CONTENT = "auto_base_content";
+    public static final String EXTRA_EVENT_KEY = "event_key";
+    public static final String EXTRA_JAVA_NAME = "java_name";
     public static final List<Pair<String, Class<? extends EditorColorScheme>>> KNOWN_COLOR_SCHEMES = List.of(
             new Pair<>("Default", EditorColorScheme.class),
             new Pair<>("GitHub (Sora)", SchemeGitHub.class),
@@ -139,6 +149,8 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
     private CodeEditorHsBinding binding;
     private boolean fromAndroidManifest;
     private boolean editProjectManifest;
+    private boolean directJavaClass;
+    private boolean directJavaEvent;
     private String manifestBaseline;
     private String manifestSnapshot;
     private String generatedManifest;
@@ -370,6 +382,8 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
 
         fromAndroidManifest = getIntent().getBooleanExtra(FLAG_FROM_ANDROID_MANIFEST, false);
         editProjectManifest = getIntent().getBooleanExtra(FLAG_EDIT_PROJECT_MANIFEST, false);
+        directJavaClass = getIntent().getBooleanExtra(FLAG_DIRECT_JAVA_CLASS, false);
+        directJavaEvent = getIntent().getBooleanExtra(FLAG_DIRECT_JAVA_EVENT, false);
         String title = getIntent().getStringExtra("title");
         scId = getIntent().getStringExtra("sc_id");
         activityName = getIntent().getStringExtra("activity_name");
@@ -377,7 +391,10 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
         binding.editor.setTypefaceText(EditorUtils.getTypeface(this));
         binding.editor.setTextSize(16);
 
-        if (fromAndroidManifest) {
+        if (directJavaClass || directJavaEvent) {
+            String initial = getIntent().getStringExtra(EXTRA_INITIAL_CONTENT);
+            beforeContent = initial != null ? initial : "";
+        } else if (fromAndroidManifest) {
             String filePath = FileUtil.getExternalStorageDir() + "/.sketchware/data/" + scId + "/Injection/androidmanifest/activities_components.json";
             if (FileUtil.isExistFile(filePath)) {
                 ArrayList<HashMap<String, Object>> arrayList = getGson()
@@ -390,14 +407,14 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
             }
         }
 
-        if (!fromAndroidManifest && !editProjectManifest)
+        if (!fromAndroidManifest && !editProjectManifest && !directJavaClass && !directJavaEvent)
             beforeContent = FileUtil.readFile(getIntent().getStringExtra("content"));
         binding.editor.setText(beforeContent);
 
         loadCESettings(this, binding.editor, "act", false);
 
         String lowerTitle = title != null ? title.toLowerCase() : "";
-        if (lowerTitle.endsWith(".java")) {
+        if (directJavaClass || directJavaEvent || lowerTitle.endsWith(".java")) {
             selectLanguage(binding.editor, 0);
         } else if (lowerTitle.endsWith(".kt") || lowerTitle.endsWith(".kotlin")) {
             selectLanguage(binding.editor, 1);
@@ -483,6 +500,30 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
     }
 
     public void save() {
+        if (directJavaEvent) {
+            beforeContent = binding.editor.getText().toString();
+            String eventKey = getIntent().getStringExtra(EXTRA_EVENT_KEY);
+            String javaName = getIntent().getStringExtra(EXTRA_JAVA_NAME);
+            if (javaName == null || javaName.isEmpty()) {
+                javaName = getIntent().getStringExtra("title");
+            }
+            if (scId != null && javaName != null && eventKey != null) {
+                saveEventJavaCode(scId, javaName, eventKey, beforeContent);
+            }
+            SketchwareUtil.toast("Event blocks updated");
+            return;
+        }
+        if (directJavaClass) {
+            beforeContent = binding.editor.getText().toString();
+            String className = getIntent().getStringExtra("title");
+            if (scId != null && className != null) {
+                String autoBase = getIntent().getStringExtra(EXTRA_AUTO_BASE_CONTENT);
+                DirectJavaClassManager.setCustomClass(scId, className, beforeContent, autoBase);
+                DirectJavaClassManager.syncInitializeLogicBlocks(this, scId, className, beforeContent);
+            }
+            SketchwareUtil.toast("Saved");
+            return;
+        }
         if (editProjectManifest) {
             if (manifestBaseline == null) return;
             try {
@@ -528,6 +569,34 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
         SketchwareUtil.toast("Saved");
     }
 
+    private void saveEventJavaCode(String scId, String javaName, String eventKey, String newJavaCode) {
+        try {
+            ArrayList<com.besome.sketch.beans.BlockBean> currentBlocks = a.a.a.jC.a(scId).a(javaName, eventKey);
+            if (currentBlocks == null) currentBlocks = new ArrayList<>();
+
+            a.a.a.yq yq = new a.a.a.yq(getApplicationContext(), scId);
+            yq.a(a.a.a.jC.c(scId), a.a.a.jC.b(scId), a.a.a.jC.a(scId));
+
+            String actName = javaName.endsWith(".java") ? javaName.substring(0, javaName.length() - 5) : javaName;
+            boolean isFragment = actName.toLowerCase().contains("fragment");
+            mod.hey.studios.project.ProjectSettings ps = new mod.hey.studios.project.ProjectSettings(scId);
+            boolean isVb = mod.hey.studios.project.ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(
+                    ps.getValue(mod.hey.studios.project.ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false")
+            );
+
+            List<EventBlockCodeMerger.BlockSegment> segments = EventBlockCodeMerger.extractSegments(
+                    currentBlocks, actName, yq.N, isVb, isFragment
+            );
+            ArrayList<com.besome.sketch.beans.BlockBean> mergedBlocks = EventBlockCodeMerger.mergeEditedJavaWithBlocks(
+                    segments, newJavaCode, 10, scId, javaName, null
+            );
+            a.a.a.jC.a(scId).a(javaName, eventKey, mergedBlocks);
+            a.a.a.jC.a(scId).f();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
     @Override
     public void onBackPressed() {
         if (beforeContent.equals(binding.editor.getText().toString())) {
@@ -570,10 +639,30 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
             if (scId != null && !scId.isEmpty()) {
                 toolbarMenu.add(Menu.NONE, Menu.NONE, Menu.NONE, "SK Assistant");
             }
+            if (directJavaClass && scId != null) {
+                toolbarMenu.add(Menu.NONE, Menu.NONE, Menu.NONE, "Reset custom code");
+            }
 
             binding.toolbar.setOnMenuItemClickListener(item -> {
                 String title1 = item.getTitle().toString();
                 switch (title1) {
+                    case "Reset custom code":
+                        if (directJavaClass && scId != null) {
+                            String className = getIntent().getStringExtra("title");
+                            new MaterialAlertDialogBuilder(this)
+                                    .setIcon(R.drawable.ic_warning_96dp)
+                                    .setTitle("Reset Custom Code")
+                                    .setMessage("Delete custom edits for " + className + " and restore auto-generated class?")
+                                    .setPositiveButton("Reset", (d, w) -> {
+                                        DirectJavaClassManager.clearCustomClass(scId, className);
+                                        SketchwareUtil.toast("Restored auto-generated " + className);
+                                        d.dismiss();
+                                        finish();
+                                    })
+                                    .setNegativeButton("Cancel", null)
+                                    .show();
+                        }
+                        break;
                     case "Undo":
                         binding.editor.undo();
                         break;

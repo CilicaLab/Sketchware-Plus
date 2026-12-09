@@ -254,4 +254,21 @@ public class SketchwareUtil {
         }
     }
 
+    public static void applyEdgeToEdgeInsets(Activity _activity, boolean _statusBar, boolean _navBar, Object _listener) {
+        if (_activity == null || _activity.getWindow() == null) return;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            _activity.getWindow().setDecorFitsSystemWindows(!_statusBar && !_navBar);
+        } else if (android.os.Build.VERSION.SDK_INT >= 21) {
+            View _decorView = _activity.getWindow().getDecorView();
+            int _flags = _decorView.getSystemUiVisibility();
+            if (_statusBar || _navBar) {
+                _flags |= View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
+            }
+            _decorView.setSystemUiVisibility(_flags);
+        }
+        if (_listener instanceof Runnable) {
+            ((Runnable) _listener).run();
+        }
+    }
+
 }

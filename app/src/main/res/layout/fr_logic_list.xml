@@ -35,6 +35,17 @@
                 android:text="@string/logic_button_import_more_block"
                 android:textColor="?attr/colorOnSurface" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_edit_class"
+                style="@style/Widget.Material3Expressive.Button.ElevatedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="8dp"
+                android:layout_marginTop="8dp"
+                android:text="Edit Activity.java"
+                android:textColor="?attr/colorOnSurface"
+                android:visibility="gone" />
+
             <TextView
                 android:id="@+id/tv_no_events"
                 android:layout_width="match_parent"
