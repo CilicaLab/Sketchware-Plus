@@ -59,7 +59,9 @@ public class ToolOrchestrator {
 
     public ToolOrchestrator(SkAssistantFragment fragment) {
         this.fragment = fragment;
-        this.context = fragment.getContext();
+        this.context = (fragment != null && fragment.getContext() != null)
+                ? fragment.getContext()
+                : sketchware.plus.SketchApplication.getContext();
         this.toolExecutor = new ToolExecutor(this);
     }
 

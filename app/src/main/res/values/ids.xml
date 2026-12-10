@@ -23,5 +23,6 @@
     <item name="item_xml_command_manager" type="id" />
     <item name="item_java_command_manager" type="id" />
     <item name="item_logcat_reader" type="id" />
+    <item name="item_mcp_manager" type="id" />
     <item name="item_collection_manager" type="id" />
 </resources>

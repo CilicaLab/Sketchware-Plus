@@ -75,6 +75,8 @@ public class DesignDrawer extends LinearLayout {
             designActivity.toJavaCommandManager();
         } else if (id == R.id.item_logcat_reader) {
             designActivity.toLogReader();
+        } else if (id == R.id.item_mcp_manager) {
+            designActivity.toMcpManager();
         } else if (id == R.id.item_collection_manager) {
             designActivity.toCollectionManager();
         } else {
@@ -137,6 +139,7 @@ public class DesignDrawer extends LinearLayout {
         addDrawerItem(R.id.item_xml_command_manager, R.drawable.ic_mtrl_code, R.string.design_drawer_menu_title_xml_command, R.string.design_drawer_menu_description_xml_command, content);
         addDrawerItem(R.id.item_java_command_manager, R.drawable.ic_mtrl_java, R.string.design_drawer_menu_title_java_command, R.string.design_drawer_menu_description_java_command, content);
         addDrawerItem(R.id.item_logcat_reader, R.drawable.ic_mtrl_article, R.string.design_drawer_menu_title_logcat_reader, R.string.design_drawer_menu_subtitle_logcat_reader, content);
+        addDrawerItem(R.id.item_mcp_manager, R.drawable.ic_mcp_server, R.string.mcp_manager_title, R.string.mcp_manager_auto_approve_note, content);
 
         // if you want to show text "Global", uncomment next line
         // addDrawerSubheaderItem(R.string.design_drawer_menu_bottom_title, this);

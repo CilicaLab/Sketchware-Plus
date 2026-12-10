@@ -17,6 +17,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:name=".SketchApplication"
@@ -517,6 +518,17 @@
 
         <service
             android:name="com.besome.sketch.design.BuildService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <activity
+            android:name="sketchware.plus.ai.mcp.McpManagerActivity"
+            android:configChanges="orientation|screenSize"
+            android:label="@string/mcp_manager_title" />
+
+        <service
+            android:name="sketchware.plus.ai.mcp.McpService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync" />

@@ -1292,6 +1292,10 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         launchActivity(ManageFontActivity.class, null);
     }
 
+    void toMcpManager() {
+        launchActivity(sketchware.plus.ai.mcp.McpManagerActivity.class, null);
+    }
+
     /**
      * Opens {@link ManageImageActivity}.
      */

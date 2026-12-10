@@ -257,7 +257,7 @@ public class CodeSpecialist extends BaseSpecialist {
                 log("  - Explanation: " + explanation);
                 log("  - Has Next Step Action: " + action.has("next_step_action"));
 
-                fragment.getActivity().runOnUiThread(() -> {
+                runOnUi(() -> {
                     fragment.addSystemMessage("--- MISSION PLAN ---\n" + explanation + "\n\nTarget: " + refinedGoal);
                     try {
                         if (action.has("next_step_action")) {
@@ -313,7 +313,7 @@ public class CodeSpecialist extends BaseSpecialist {
                 log("  - Iterations Completed: " + iterationCount);
                 log("  - Final Step History (" + stepHistory.size() + " items):\n  * " + String.join("\n  * ", stepHistory));
 
-                fragment.getActivity().runOnUiThread(() -> {
+                runOnUi(() -> {
                     if (activePatchDialog != null && activePatchDialog.isShowing()) {
                         activePatchDialog.dismiss();
                         activePatchDialog = null;
@@ -334,7 +334,7 @@ public class CodeSpecialist extends BaseSpecialist {
                 log("[CodeSpecialist.handleAction -> CHAT_MSG] Executing CHAT_MSG...");
                 String chatContent = action.optString("content");
                 log("  - Chat Content: " + chatContent);
-                fragment.getActivity().runOnUiThread(() -> fragment.addSystemMessage(chatContent));
+                runOnUi(() -> fragment.addSystemMessage(chatContent));
                 break;
 
             case "ADD_BLOCK":
@@ -361,7 +361,7 @@ public class CodeSpecialist extends BaseSpecialist {
                 log("  - Register Event Result: " + result);
                 stepHistory.add("REGISTER_EVENT: " + result);
 
-                fragment.getActivity().runOnUiThread(() -> {
+                runOnUi(() -> {
                     fragment.addSystemMessage("Registered Event: " + result);
                     fragment.refreshDesigner();
                 });
@@ -393,7 +393,7 @@ public class CodeSpecialist extends BaseSpecialist {
                 log("  - Add Variables Result: " + result);
                 stepHistory.add("ADD_VARIABLES: " + result);
 
-                fragment.getActivity().runOnUiThread(() -> {
+                runOnUi(() -> {
                     fragment.addSystemMessage("Add Variables: " + result);
                     fragment.refreshDesigner();
                 });
@@ -425,7 +425,7 @@ public class CodeSpecialist extends BaseSpecialist {
                 log("  - Add Lists Result: " + result);
                 stepHistory.add("ADD_LISTS: " + result);
 
-                fragment.getActivity().runOnUiThread(() -> {
+                runOnUi(() -> {
                     fragment.addSystemMessage("Add Lists: " + result);
                     fragment.refreshDesigner();
                 });
@@ -459,7 +459,7 @@ public class CodeSpecialist extends BaseSpecialist {
                 log("  - Add More Block Result: " + result);
                 stepHistory.add("ADD_MORE_BLOCK: " + result);
 
-                fragment.getActivity().runOnUiThread(() -> {
+                runOnUi(() -> {
                     fragment.addSystemMessage("Created More Block: " + result);
                     fragment.refreshDesigner();
                 });
@@ -485,7 +485,7 @@ public class CodeSpecialist extends BaseSpecialist {
                 log("  - Create Activity Result: " + result);
                 stepHistory.add("CREATE_ACTIVITY: " + result);
 
-                fragment.getActivity().runOnUiThread(() -> {
+                runOnUi(() -> {
                     fragment.addSystemMessage("Create Activity: " + result);
                     fragment.refreshDesigner();
                 });
@@ -529,7 +529,7 @@ public class CodeSpecialist extends BaseSpecialist {
             String javaCode = LogicIrBridge.irToJava(ir);
             log("[CodeSpecialist.applyGetLogicIr -> RETURNED TO AI/UI] Generated Java Code Representation:\n" + (javaCode.isEmpty() ? "(Empty)" : javaCode));
 
-            fragment.getActivity().runOnUiThread(() -> {
+            runOnUi(() -> {
                 fragment.addSystemMessage("--- EVENT LOGIC IR (" + javaName + " / " + eventKey + ") ---\n" +
                         "Java Representation:\n" + (javaCode.isEmpty() ? "(Empty)" : javaCode) + "\n\n" +
                         "IR JSON:\n" + ir.toString());
@@ -558,7 +558,7 @@ public class CodeSpecialist extends BaseSpecialist {
 
         if (proposedIr == null) {
             log("[CodeSpecialist.applyLogicIrWithGuardrails] GUARDRAIL ERROR: No valid IR JSON or javaCode supplied!");
-            fragment.getActivity().runOnUiThread(() -> {
+            runOnUi(() -> {
                 fragment.addSystemMessage(" Guardrail Error: No valid IR JSON or javaCode supplied for APPLY_LOGIC_IR.");
             });
             return;
@@ -578,7 +578,7 @@ public class CodeSpecialist extends BaseSpecialist {
 
         if (!validation.isValid) {
             log("[CodeSpecialist.applyLogicIrWithGuardrails] GUARDRAIL ERROR: Logic validation failed! Reason: " + validation.errorMessage);
-            fragment.getActivity().runOnUiThread(() -> {
+            runOnUi(() -> {
                 fragment.addSystemMessage(" Logic Guardrail Error: Proposed AI logic failed validation.\nReason: " + validation.errorMessage);
             });
             return;
@@ -597,7 +597,7 @@ public class CodeSpecialist extends BaseSpecialist {
 
         // Guardrail Step 3: User Confirmation & Diff Dialog
         log("[CodeSpecialist.applyLogicIrWithGuardrails] Step 3: Presenting UI Confirmation Dialog to user...");
-        fragment.getActivity().runOnUiThread(() -> {
+        runOnUi(() -> {
             ScrollView scrollView = new ScrollView(context);
             LinearLayout layout = new LinearLayout(context);
             layout.setOrientation(LinearLayout.VERTICAL);
@@ -744,7 +744,7 @@ public class CodeSpecialist extends BaseSpecialist {
         log("[CodeSpecialist.displaySourceAideResult -> RETURNED TO AI/UI] Title: '" + title + "' | Status: '" + result.optString("status") + "'");
         log("[CodeSpecialist.displaySourceAideResult -> RETURNED TO AI/UI] Full Return Object:\n" + formatJson(result));
 
-        fragment.getActivity().runOnUiThread(() -> {
+        runOnUi(() -> {
             try {
                 if ("success".equals(result.optString("status"))) {
                     String formatted = formatJson(result);
@@ -808,7 +808,7 @@ public class CodeSpecialist extends BaseSpecialist {
 
         if (!VALID_COMMANDS.contains(command.toLowerCase())) {
             log("[CodeSpecialist.applyAddJavaCommand] ERROR: Invalid Java Command '" + command + "'. Allowed commands: " + VALID_COMMANDS);
-            fragment.getActivity().runOnUiThread(() ->
+            runOnUi(() ->
                     fragment.addSystemMessage("Invalid Java Command: " + command));
             return;
         }
@@ -829,7 +829,7 @@ public class CodeSpecialist extends BaseSpecialist {
 
             log("[CodeSpecialist.applyAddJavaCommand -> RETURNED TO AI/UI] Return Payload from SourceCodeAide:\n" + formatJson(result));
 
-            fragment.getActivity().runOnUiThread(() -> {
+            runOnUi(() -> {
                 if ("success".equals(result.optString("status"))) {
                     fragment.addSystemMessage(" Java Command added successfully (" + command + " near '" + reference + "')");
                     String stepMsg = "ADD_JAVA_COMMAND: " + command + " near '" + reference + "'";

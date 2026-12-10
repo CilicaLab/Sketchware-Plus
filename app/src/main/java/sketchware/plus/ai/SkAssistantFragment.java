@@ -259,7 +259,7 @@ public class SkAssistantFragment extends Fragment {
         initializeSpecialists();
     }
 
-    private void initializeSpecialists() {
+    public void initializeSpecialists() {
         layoutSpecialist = new LayoutSpecialist(this);
         componentSpecialist = new ComponentSpecialist(this);
         codeSpecialist = new CodeSpecialist(this);

@@ -1,0 +1,315 @@
+package sketchware.plus.ai.mcp;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.besome.sketch.lib.base.BaseAppCompatActivity;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import sketchware.plus.R;
+import sketchware.plus.databinding.ActivityMcpManagerBinding;
+import sketchware.plus.utility.SketchwareUtil;
+
+public class McpManagerActivity extends BaseAppCompatActivity
+        implements McpLog.Listener, McpServer.StatusListener, TunnelManager.Listener {
+
+    private static final String PREFS_NAME = "sketchware_mcp_prefs";
+    private static final String KEY_API_KEY = "mcp_api_key";
+    private static final String KEY_PORT = "mcp_port";
+
+    private ActivityMcpManagerBinding binding;
+    private String scId;
+    private ActionLogAdapter adapter;
+    private SharedPreferences prefs;
+    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        enableEdgeToEdgeNoContrast();
+        super.onCreate(savedInstanceState);
+        binding = ActivityMcpManagerBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+
+        scId = getIntent().getStringExtra("sc_id");
+        prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+
+        setSupportActionBar(binding.toolbar);
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setTitle(R.string.mcp_manager_title);
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+        }
+        binding.toolbar.setNavigationOnClickListener(v -> onBackPressed());
+
+        adapter = new ActionLogAdapter(this::confirmAndUndo);
+        binding.actionLogRecycler.setLayoutManager(new LinearLayoutManager(this));
+        binding.actionLogRecycler.setAdapter(adapter);
+
+        String savedKey = prefs.getString(KEY_API_KEY, "");
+        if (savedKey == null || savedKey.isEmpty()) {
+            savedKey = generateApiKey();
+            prefs.edit().putString(KEY_API_KEY, savedKey).apply();
+        }
+
+        McpServer server = McpServer.getInstance();
+        binding.apiKeyInput.setText(server.isRunning() ? server.getApiKey() : savedKey);
+
+        binding.btnToggleServer.setOnClickListener(v -> toggleServer());
+        binding.btnRegenKey.setOnClickListener(v -> {
+            if (isServerRunning()) {
+                SketchwareUtil.toast("Stop bridge first to change access token");
+                return;
+            }
+            String fresh = generateApiKey();
+            binding.apiKeyInput.setText(fresh);
+            prefs.edit().putString(KEY_API_KEY, fresh).apply();
+            SketchwareUtil.toast("New Access Token generated");
+        });
+        binding.btnCopyUrl.setOnClickListener(v -> {
+            String pub = TunnelManager.getInstance().getPublicMcpUrl();
+            String url = !pub.isEmpty() ? pub : server.getEndpointUrl();
+            copyText("Bridge Endpoint URL", url);
+        });
+        binding.btnCopyKey.setOnClickListener(v -> copyText("Access Token", currentApiKeyText()));
+        binding.btnCopyConfig.setOnClickListener(v -> {
+            String pub = TunnelManager.getInstance().getPublicMcpUrl();
+            String url = !pub.isEmpty() ? pub : server.getEndpointUrl();
+            String key = currentApiKeyText();
+            String json = "{\n  \"mcpServers\": {\n    \"sketchware-plus\": {\n      \"url\": \""
+                    + url + "\",\n      \"headers\": {\n        \"X-API-Key\": \""
+                    + key + "\"\n      }\n    }\n  }\n}";
+            copyText("MCP JSON Config", json);
+        });
+        binding.btnClearLog.setOnClickListener(v -> ioExecutor.execute(() -> McpLog.clear(scId)));
+
+        McpLog.addListener(this);
+        server.addStatusListener(this);
+        TunnelManager.getInstance().addListener(this);
+
+        updateServerUi();
+        reloadLog();
+    }
+
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        McpLog.removeListener(this);
+        McpServer.getInstance().removeStatusListener(this);
+        TunnelManager.getInstance().removeListener(this);
+        ioExecutor.shutdown();
+    }
+
+    private String currentApiKeyText() {
+        return binding.apiKeyInput.getText() != null ? binding.apiKeyInput.getText().toString().trim() : "";
+    }
+
+    private boolean isServerRunning() {
+        return McpServer.getInstance().isRunning() || TunnelManager.getInstance().isRunning();
+    }
+
+    private static String generateApiKey() {
+        byte[] bytes = new byte[12];
+        new SecureRandom().nextBytes(bytes);
+        StringBuilder sb = new StringBuilder("swp_");
+        for (byte b : bytes) {
+            sb.append(String.format("%02x", b));
+        }
+        return sb.toString();
+    }
+
+    private void startServerService(int port) {
+        String key = currentApiKeyText();
+        prefs.edit().putInt(KEY_PORT, port).putString(KEY_API_KEY, key).apply();
+        Intent startIntent = new Intent(this, McpService.class);
+        startIntent.setAction(McpService.ACTION_START);
+        startIntent.putExtra(McpService.EXTRA_SC_ID, scId);
+        startIntent.putExtra(McpService.EXTRA_PORT, port);
+        startIntent.putExtra(McpService.EXTRA_API_KEY, key);
+        ContextCompat.startForegroundService(this, startIntent);
+    }
+
+    private void checkAndRequestBatteryOptimization() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null && !pm.isIgnoringBatteryOptimizations(getPackageName())) {
+                new MaterialAlertDialogBuilder(this)
+                        .setTitle("Unrestricted Battery Recommended")
+                        .setMessage("To ensure the AI Remote Bridge stays connected in the background when your phone screen turns off, please allow Sketchware Plus to ignore battery optimizations.")
+                        .setPositiveButton("Allow Unrestricted", (d, w) -> {
+                            try {
+                                Intent intent = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
+                                intent.setData(Uri.parse("package:" + getPackageName()));
+                                startActivity(intent);
+                            } catch (Exception e) {
+                                try {
+                                    Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                                    startActivity(intent);
+                                } catch (Exception ignored) {}
+                            }
+                        })
+                        .setNegativeButton("Later", null)
+                        .show();
+            }
+        }
+    }
+
+    private void toggleServer() {
+        if (isServerRunning()) {
+            TunnelManager.getInstance().stop();
+            Intent stopIntent = new Intent(this, McpService.class);
+            stopIntent.setAction(McpService.ACTION_STOP);
+            startService(stopIntent);
+            return;
+        }
+        checkAndRequestBatteryOptimization();
+        startServerService(McpServer.DEFAULT_PORT);
+        SketchwareUtil.toast("Starting AI Remote Bridge...");
+    }
+
+    private void confirmAndUndo(McpLog.Entry entry) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Undo Action?")
+                .setMessage("Revert \"" + entry.tool + "\" (" + entry.summary + ") and restore previous files?")
+                .setPositiveButton("Undo", (d, w) -> ioExecutor.execute(() -> {
+                    String err = McpLog.undo(scId, entry.id);
+                    runOnUiThread(() -> {
+                        if (err == null) {
+                            SketchwareUtil.toast("Action undone & files restored");
+                        } else {
+                            SketchwareUtil.toastError(err);
+                        }
+                    });
+                }))
+                .setNegativeButton(R.string.common_word_cancel, null)
+                .show();
+    }
+
+    private void updateServerUi() {
+        boolean running = isServerRunning();
+        String pub = TunnelManager.getInstance().getPublicMcpUrl();
+        if (!pub.isEmpty()) {
+            binding.serverStatusText.setText("ONLINE • " + pub);
+        } else if (running) {
+            String status = TunnelManager.getInstance().getStatusText();
+            binding.serverStatusText.setText("CONNECTING • " + (status != null && !status.isEmpty() ? status : "Establishing Secure Tunnel..."));
+        } else {
+            binding.serverStatusText.setText("OFFLINE • Bridge Disconnected");
+        }
+        binding.btnToggleServer.setText(running ? R.string.mcp_manager_stop : R.string.mcp_manager_start);
+        binding.apiKeyInput.setEnabled(!running);
+        binding.btnRegenKey.setEnabled(!running);
+    }
+
+    private void reloadLog() {
+        ioExecutor.execute(() -> {
+            List<McpLog.Entry> entries = McpLog.getEntries(scId);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                adapter.submit(entries);
+                binding.emptyLogText.setVisibility(entries.isEmpty() ? View.VISIBLE : View.GONE);
+            });
+        });
+    }
+
+    private void copyText(String label, String text) {
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText(label, text));
+            SketchwareUtil.toast(label + " copied");
+        }
+    }
+
+    @Override
+    public void onLogUpdated(String updatedScId) {
+        if (scId != null && scId.equals(updatedScId)) {
+            reloadLog();
+        }
+    }
+
+    @Override
+    public void onStatusChanged(boolean running, int port, String activeScId, String error) {
+        runOnUiThread(this::updateServerUi);
+    }
+
+    @Override
+    public void onTunnelStateChanged(boolean running, String statusText, String publicBaseUrl) {
+        runOnUiThread(this::updateServerUi);
+    }
+
+    private interface UndoClickListener {
+        void onUndoClick(McpLog.Entry entry);
+    }
+
+    private static final class ActionLogAdapter extends RecyclerView.Adapter<ActionLogAdapter.VH> {
+        private final List<McpLog.Entry> items = new ArrayList<>();
+        private final UndoClickListener undoListener;
+
+        ActionLogAdapter(UndoClickListener undoListener) {
+            this.undoListener = undoListener;
+        }
+
+        void submit(List<McpLog.Entry> newItems) {
+            items.clear();
+            items.addAll(newItems);
+            notifyDataSetChanged();
+        }
+
+        @NonNull
+        @Override
+        public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_mcp_action_log, parent, false);
+            return new VH(v);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull VH h, int position) {
+            McpLog.Entry e = items.get(position);
+            String badge = e.undone ? "UNDONE" : (e.success ? "OK" : "ERROR");
+            h.title.setText(e.tool + "  •  " + badge);
+            h.subtitle.setText("[" + e.timestamp + "] " + e.summary + (e.error != null ? "\n" + e.error : ""));
+            h.btnUndo.setVisibility(e.canUndo() ? View.VISIBLE : View.GONE);
+            h.btnUndo.setOnClickListener(v -> undoListener.onUndoClick(e));
+        }
+
+        @Override
+        public int getItemCount() {
+            return items.size();
+        }
+
+        static final class VH extends RecyclerView.ViewHolder {
+            final TextView title;
+            final TextView subtitle;
+            final MaterialButton btnUndo;
+
+            VH(View itemView) {
+                super(itemView);
+                title = itemView.findViewById(R.id.log_title);
+                subtitle = itemView.findViewById(R.id.log_subtitle);
+                btnUndo = itemView.findViewById(R.id.btn_undo_action);
+            }
+        }
+    }
+}
