@@ -88,6 +88,14 @@ public class McpManagerActivity extends BaseAppCompatActivity
             prefs.edit().putString(KEY_API_KEY, fresh).apply();
             SketchwareUtil.toast("New Access Token generated");
         });
+        binding.btnNewUrl.setOnClickListener(v -> {
+            if (isServerRunning()) {
+                SketchwareUtil.toast("Stop bridge first to generate new tunnel URL");
+                return;
+            }
+            TunnelManager.clearSavedCredentials(this);
+            SketchwareUtil.toast("Saved tunnel URL cleared. Next start will generate a fresh endpoint.");
+        });
         binding.btnCopyUrl.setOnClickListener(v -> {
             String pub = TunnelManager.getInstance().getPublicMcpUrl();
             String url = !pub.isEmpty() ? pub : server.getEndpointUrl();

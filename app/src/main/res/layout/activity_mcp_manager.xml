@@ -154,7 +154,6 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:gravity="center_vertical"
                         android:orientation="horizontal">
 
                         <com.google.android.material.textfield.TextInputLayout
@@ -164,7 +163,8 @@
                             android:layout_marginEnd="8dp"
                             android:layout_weight="1"
                             android:hint="Access Token (API Key)"
-                            app:helperText="Authenticates requests from your AI assistant">
+                            app:helperText="Authenticates requests from your AI assistant"
+                            app:startIconDrawable="@drawable/ic_mtrl_key">
 
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/api_key_input"
@@ -174,12 +174,29 @@
                                 android:singleLine="true" />
                         </com.google.android.material.textfield.TextInputLayout>
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_regen_key"
-                            style="?attr/materialButtonOutlinedStyle"
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="New Token" />
+                            android:layout_gravity="top"
+                            android:orientation="vertical">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_regen_key"
+                                style="?attr/materialButtonOutlinedStyle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="New Token"
+                                app:icon="@drawable/ic_mtrl_refresh" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_new_url"
+                                style="?attr/materialButtonOutlinedStyle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="New URL"
+                                app:icon="@drawable/ic_mtrl_refresh" />
+                        </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

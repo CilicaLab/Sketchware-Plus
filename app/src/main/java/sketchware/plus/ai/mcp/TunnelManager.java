@@ -214,39 +214,78 @@ public final class TunnelManager {
                     Process proc = pb.start();
                     this.process = proc;
 
-                    boolean announcedOnline = false;
-                    String lastErrorLine = "";
-                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
-                        String line;
-                        while ((line = reader.readLine()) != null) {
-                            String trimmed = line.trim();
-                            if (!announcedOnline && (trimmed.contains("Registered tunnel connection")
-                                    || trimmed.contains("Connection ") && trimmed.contains("registered"))) {
-                                announcedOnline = true;
-                                emit(true, "ONLINE • " + publicUrl + "/mcp", publicUrl);
+                    final boolean[] announcedOnline = {false};
+                    final String[] lastErrorLine = {""};
+
+                    Thread readerThread = new Thread(() -> {
+                        try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
+                            String line;
+                            while ((line = reader.readLine()) != null) {
+                                String trimmed = line.trim();
+                                if (!announcedOnline[0] && (trimmed.contains("Registered tunnel connection")
+                                        || trimmed.contains("Connection ") && trimmed.contains("registered")
+                                        || (trimmed.contains("connected") && trimmed.contains("tunnel")))) {
+                                    announcedOnline[0] = true;
+                                    emit(true, "ONLINE • " + publicUrl + "/mcp", publicUrl);
+                                }
+                                if (!trimmed.isEmpty() && (trimmed.contains("ERR") || trimmed.contains("error") || trimmed.contains("failed"))) {
+                                    lastErrorLine[0] = trimmed;
+                                }
                             }
-                            if (!trimmed.isEmpty() && (trimmed.contains("ERR") || trimmed.contains("error") || trimmed.contains("failed"))) {
-                                lastErrorLine = trimmed;
-                            }
+                        } catch (Exception ignored) {
+                        }
+                    });
+                    readerThread.start();
+
+                    // Wait for connection with a 20-second timeout to prevent hanging forever
+                    long startTime = System.currentTimeMillis();
+                    while (running && !announcedOnline[0] && proc.isAlive()) {
+                        if (System.currentTimeMillis() - startTime > 20_000) {
+                            break;
+                        }
+                        try {
+                            Thread.sleep(200);
+                        } catch (InterruptedException e) {
+                            break;
                         }
                     }
 
-                    int exitCode = proc.waitFor();
-                    this.process = null;
+                    if (!announcedOnline[0]) {
+                        try {
+                            proc.destroyForcibly();
+                        } catch (Exception ignored) {
+                        }
+                        try {
+                            readerThread.join(1000);
+                        } catch (Exception ignored) {
+                        }
+                        this.process = null;
 
-                    if (announcedOnline || !running) {
+                        if (!running) break;
+
+                        if (attempt == 0) {
+                            clearSavedCredentials(appCtx);
+                            domainRenewed = true;
+                            forceNew = true;
+                            continue;
+                        } else {
+                            String detail = lastErrorLine[0].isEmpty() ? "connection timeout" : truncate(lastErrorLine[0], 120);
+                            emit(false, "Bridge failed (" + detail + ")", "");
+                            break;
+                        }
+                    } else {
+                        try {
+                            proc.waitFor();
+                        } catch (InterruptedException ignored) {
+                        }
+                        this.process = null;
+
                         if (running) {
-                            String detail = lastErrorLine.isEmpty() ? ("exit " + exitCode) : ("exit " + exitCode + ": " + truncate(lastErrorLine, 120));
+                            int exitCode = proc.exitValue();
+                            String detail = lastErrorLine[0].isEmpty() ? ("exit " + exitCode) : ("exit " + exitCode + ": " + truncate(lastErrorLine[0], 120));
                             emit(false, "Bridge stopped (" + detail + ")", "");
                         }
                         break;
-                    }
-
-                    // If saved credentials failed to connect, clear them and retry with fresh ones
-                    if (attempt == 0) {
-                        clearSavedCredentials(appCtx);
-                        domainRenewed = true;
-                        forceNew = true;
                     }
                 }
             } catch (Exception e) {
@@ -257,7 +296,7 @@ public final class TunnelManager {
                 this.process = null;
                 if (p != null) {
                     try {
-                        p.destroy();
+                        p.destroyForcibly();
                     } catch (Exception ignored) {
                     }
                 }
