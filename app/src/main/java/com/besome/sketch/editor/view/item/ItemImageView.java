@@ -70,7 +70,24 @@ public class ItemImageView extends AppCompatImageView implements ItemView {
         if (selected) {
             canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), paint);
         }
-        super.onDraw(canvas);
+        try {
+            super.onDraw(canvas);
+        } catch (IllegalArgumentException e) {
+            if (e.getMessage() != null && e.getMessage().contains("hardware bitmap")) {
+                android.graphics.drawable.Drawable d = getDrawable();
+                if (d instanceof android.graphics.drawable.BitmapDrawable bd) {
+                    android.graphics.Bitmap bm = bd.getBitmap();
+                    if (bm != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
+                            && bm.getConfig() == android.graphics.Bitmap.Config.HARDWARE) {
+                        android.graphics.Bitmap swBitmap = bm.copy(android.graphics.Bitmap.Config.ARGB_8888, false);
+                        setImageBitmap(swBitmap);
+                        super.onDraw(canvas);
+                        return;
+                    }
+                }
+            }
+            throw e;
+        }
     }
 
     @Override

@@ -69,9 +69,44 @@ public class ViewDummy extends RelativeLayout {
     }
 
     public final Bitmap createBitmapOfView(View view) {
-        Bitmap bitmap = Bitmap.createBitmap(view.getMeasuredWidth(), view.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
-        view.draw(new Canvas(bitmap));
+        int width = Math.max(1, view.getMeasuredWidth());
+        int height = Math.max(1, view.getMeasuredHeight());
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        try {
+            view.draw(canvas);
+        } catch (IllegalArgumentException e) {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
+                    && e.getMessage() != null && e.getMessage().contains("hardware bitmap")) {
+                copyHardwareBitmapsToSoftware(view);
+                try {
+                    view.draw(canvas);
+                } catch (Exception ignored) {
+                }
+            }
+        } catch (Exception ignored) {
+        }
         return bitmap;
+    }
+
+    private void copyHardwareBitmapsToSoftware(View v) {
+        if (v == null) return;
+        if (v instanceof ImageView iv) {
+            android.graphics.drawable.Drawable d = iv.getDrawable();
+            if (d instanceof android.graphics.drawable.BitmapDrawable bd) {
+                Bitmap bm = bd.getBitmap();
+                if (bm != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
+                        && bm.getConfig() == Bitmap.Config.HARDWARE) {
+                    Bitmap swBitmap = bm.copy(Bitmap.Config.ARGB_8888, false);
+                    iv.setImageBitmap(swBitmap);
+                }
+            }
+        }
+        if (v instanceof android.view.ViewGroup vg) {
+            for (int i = 0; i < vg.getChildCount(); i++) {
+                copyHardwareBitmapsToSoftware(vg.getChildAt(i));
+            }
+        }
     }
 
     public void a(Rs rs) {

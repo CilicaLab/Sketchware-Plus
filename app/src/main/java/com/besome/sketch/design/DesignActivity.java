@@ -157,11 +157,37 @@ import sketchware.plus.ai.AiClient;
 import sketchware.plus.dialogs.BuildSettingsBottomSheet;
 import sketchware.plus.utility.FileUtil;
 import sketchware.plus.utility.SketchwareUtil;
+import java.lang.ref.WeakReference;
+
 import sketchware.plus.utility.ThemeUtils;
 import sketchware.plus.utility.apk.ApkSignatures;
 
 public class DesignActivity extends BaseAppCompatActivity implements View.OnClickListener {
     public static String sc_id;
+    public static WeakReference<DesignActivity> activeInstance = null;
+
+    public static void refreshCurrentCanvas(String scId) {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            try {
+                if (scId != null && !scId.isEmpty()) {
+                    jC.a(scId, true);
+                    jC.b(scId, true);
+                    jC.c(scId, true);
+                    jC.d(scId, true);
+                }
+                if (activeInstance != null) {
+                    DesignActivity activity = activeInstance.get();
+                    if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
+                        if (scId == null || scId.equals(DesignActivity.sc_id)) {
+                            activity.invalidateAllTabs();
+                            activity.refresh(true);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        });
+    }
     private final Handler handler = new Handler(Looper.getMainLooper());
     private FirebaseCrashlytics crashlytics;
     private ImageView xmlLayoutOrientation;
@@ -878,6 +904,9 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
 
     @Override
     public void onDestroy() {
+        if (activeInstance != null && activeInstance.get() == this) {
+            activeInstance = null;
+        }
         FloatingBuildProgressManager.getInstance(this).dismissOverlay();
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
@@ -937,6 +966,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
     @Override
     public void onResume() {
         super.onResume();
+        activeInstance = new WeakReference<>(this);
         if (!isStoragePermissionGranted()) {
             finish();
         }

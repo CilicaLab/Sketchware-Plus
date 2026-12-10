@@ -38,8 +38,8 @@ android {
         //noinspection ExpiredTargetSdkVersion since we don't target getting Sketchware Plus on Google Play.
         targetSdk = 28
         minSdk = 26
-        versionCode = 156
-        versionName = "v7.0.5"
+        versionCode = 157
+        versionName = "v7.0.6"
         multiDexEnabled = true
 
         buildConfigField("String", "GIT_HASH", "\"${gitCommitHash}\"")

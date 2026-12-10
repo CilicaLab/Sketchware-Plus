@@ -14,6 +14,7 @@ import org.json.JSONObject;
 import java.util.List;
 
 import a.a.a.jC;
+import com.besome.sketch.design.DesignActivity;
 import sketchware.plus.ai.AssistantToolRegistry;
 import sketchware.plus.ai.SkAssistantFragment;
 import sketchware.plus.ai.ToolOrchestrator;
@@ -103,6 +104,7 @@ public final class McpToolExecutor {
                 boolean ok = err == null;
                 String msg = ok ? "Action undone successfully" : err;
                 McpLog.record(scId, toolName, msg, null, ok, err);
+                DesignActivity.refreshCurrentCanvas(scId);
                 return toolTextResult(GSON.toJson(mapOf("success", ok, "result", msg)), !ok);
             }
 
@@ -117,6 +119,7 @@ public final class McpToolExecutor {
             String output = orchestrator.dispatchTool(toolName, jsonArgs);
 
             McpLog.record(scId, toolName, "Executed tool: " + toolName, null, true, null);
+            DesignActivity.refreshCurrentCanvas(scId);
             return toolTextResult(output, false);
         } catch (Throwable t) {
             String msg = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
