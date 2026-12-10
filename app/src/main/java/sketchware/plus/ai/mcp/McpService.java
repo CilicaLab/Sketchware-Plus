@@ -69,7 +69,7 @@ public class McpService extends Service implements TunnelManager.Listener {
         final int port = activePort;
         final String apiKey = sp.getString("api_key", McpServer.getInstance().getApiKey());
 
-        Notification notification = buildNotification(scId, port);
+        Notification notification = buildNotification(scId);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         } else {
@@ -102,13 +102,19 @@ public class McpService extends Service implements TunnelManager.Listener {
 
     @Override
     public void onTunnelStateChanged(boolean running, String statusText, String publicBaseUrl) {
-        updateNotification();
+        if (!running) {
+            McpServer.getInstance().stop();
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+        } else {
+            updateNotification();
+        }
     }
 
     private void updateNotification() {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (nm != null) {
-            nm.notify(NOTIFICATION_ID, buildNotification(activeScId, activePort));
+            nm.notify(NOTIFICATION_ID, buildNotification(activeScId));
         }
     }
 
@@ -133,7 +139,7 @@ public class McpService extends Service implements TunnelManager.Listener {
         }
     }
 
-    private Notification buildNotification(String scId, int port) {
+    private Notification buildNotification(String scId) {
         Intent openIntent = new Intent(this, McpManagerActivity.class);
         if (scId != null) openIntent.putExtra("sc_id", scId);
         openIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -151,11 +157,11 @@ public class McpService extends Service implements TunnelManager.Listener {
         String title = isOnline
                 ? (renewed ? "AI Remote Bridge (New Endpoint URL)" : "AI Remote Bridge (Online)")
                 : "AI Remote Bridge (Connecting...)";
-        String contentText = isOnline ? publicUrl : "Establishing Cloudflare Tunnel...";
+        String contentText = isOnline ? publicUrl : "Establishing Secure Tunnel...";
 
         String bigText = isOnline
                 ? (renewed ? "NEW Endpoint URL Generated:\n" + publicUrl + "\n\nTap to open manager & copy new config." : "Public Endpoint:\n" + publicUrl + "\n\nConnected & ready for Cursor, Windsurf, or Claude Desktop.")
-                : "Connecting secure Cloudflare Tunnel for localhost:" + port + "...\nProject: " + (scId != null ? scId : "Global");
+                : "Connecting secure tunnel for AI Remote Bridge...\nProject: " + (scId != null ? scId : "Global");
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_mcp_server)

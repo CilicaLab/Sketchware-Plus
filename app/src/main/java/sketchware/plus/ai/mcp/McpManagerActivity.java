@@ -68,26 +68,12 @@ public class McpManagerActivity extends BaseAppCompatActivity
         binding.actionLogRecycler.setLayoutManager(new LinearLayoutManager(this));
         binding.actionLogRecycler.setAdapter(adapter);
 
-        String savedKey = prefs.getString(KEY_API_KEY, "");
-        if (savedKey == null || savedKey.isEmpty()) {
-            savedKey = generateApiKey();
-            prefs.edit().putString(KEY_API_KEY, savedKey).apply();
-        }
+        currentApiKeyText(); // Ensures key is initialized in prefs
 
         McpServer server = McpServer.getInstance();
-        binding.apiKeyInput.setText(server.isRunning() ? server.getApiKey() : savedKey);
 
         binding.btnToggleServer.setOnClickListener(v -> toggleServer());
-        binding.btnRegenKey.setOnClickListener(v -> {
-            if (isServerRunning()) {
-                SketchwareUtil.toast("Stop bridge first to change access token");
-                return;
-            }
-            String fresh = generateApiKey();
-            binding.apiKeyInput.setText(fresh);
-            prefs.edit().putString(KEY_API_KEY, fresh).apply();
-            SketchwareUtil.toast("New Access Token generated");
-        });
+        binding.btnTokenSettings.setOnClickListener(v -> showAccessTokenDialog());
         binding.btnNewUrl.setOnClickListener(v -> {
             if (isServerRunning()) {
                 SketchwareUtil.toast("Stop bridge first to generate new tunnel URL");
@@ -111,14 +97,56 @@ public class McpManagerActivity extends BaseAppCompatActivity
                     + key + "\"\n      }\n    }\n  }\n}";
             copyText("MCP JSON Config", json);
         });
-        binding.btnClearLog.setOnClickListener(v -> ioExecutor.execute(() -> McpLog.clear(scId)));
+        binding.btnClearLog.setOnClickListener(v -> {
+            if (scId != null && !scId.trim().isEmpty()) {
+                ioExecutor.execute(() -> McpLog.clear(scId));
+            }
+        });
 
         McpLog.addListener(this);
         server.addStatusListener(this);
         TunnelManager.getInstance().addListener(this);
 
         updateServerUi();
-        reloadLog();
+
+        boolean isProjectContext = scId != null && !scId.trim().isEmpty() && !"system".equalsIgnoreCase(scId);
+        binding.actionHistoryCard.setVisibility(isProjectContext ? View.VISIBLE : View.GONE);
+        if (isProjectContext) {
+            reloadLog();
+        }
+    }
+
+    private void showAccessTokenDialog() {
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_mcp_token_settings, null);
+        com.google.android.material.textfield.TextInputEditText tokenInput = dialogView.findViewById(R.id.token_input);
+        MaterialButton btnRegen = dialogView.findViewById(R.id.btn_regen_token);
+
+        String currentKey = currentApiKeyText();
+        tokenInput.setText(currentKey);
+
+        btnRegen.setOnClickListener(v -> {
+            if (isServerRunning()) {
+                SketchwareUtil.toast("Stop bridge first to change access token");
+                return;
+            }
+            String fresh = generateApiKey();
+            tokenInput.setText(fresh);
+            prefs.edit().putString(KEY_API_KEY, fresh).apply();
+            SketchwareUtil.toast("New Access Token generated");
+        });
+
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Access Token Settings")
+                .setView(dialogView)
+                .setPositiveButton("Save", (d, w) -> {
+                    String val = tokenInput.getText() != null ? tokenInput.getText().toString().trim() : "";
+                    if (!val.isEmpty()) {
+                        prefs.edit().putString(KEY_API_KEY, val).apply();
+                        SketchwareUtil.toast("Access Token saved");
+                    }
+                })
+                .setNegativeButton(R.string.common_word_cancel, null)
+                .show();
     }
 
     @Override
@@ -131,7 +159,12 @@ public class McpManagerActivity extends BaseAppCompatActivity
     }
 
     private String currentApiKeyText() {
-        return binding.apiKeyInput.getText() != null ? binding.apiKeyInput.getText().toString().trim() : "";
+        String key = prefs.getString(KEY_API_KEY, "");
+        if (key == null || key.trim().isEmpty()) {
+            key = generateApiKey();
+            prefs.edit().putString(KEY_API_KEY, key).apply();
+        }
+        return key;
     }
 
     private boolean isServerRunning() {
@@ -216,22 +249,29 @@ public class McpManagerActivity extends BaseAppCompatActivity
     }
 
     private void updateServerUi() {
-        boolean running = isServerRunning();
+        boolean tunnelRunning = TunnelManager.getInstance().isRunning();
         String pub = TunnelManager.getInstance().getPublicMcpUrl();
-        if (!pub.isEmpty()) {
+        String status = TunnelManager.getInstance().getStatusText();
+
+        boolean isOnline = !pub.isEmpty();
+        boolean isConnecting = tunnelRunning && pub.isEmpty();
+        boolean activeState = isOnline || isConnecting;
+        boolean isFailed = !activeState && status != null && (status.contains("failed") || status.contains("error") || status.contains("missing") || status.contains("timeout"));
+
+        if (isOnline) {
             binding.serverStatusText.setText("ONLINE • " + pub);
             if (TunnelManager.getInstance().consumeDomainRenewedFlag()) {
                 showDomainRenewedDialog(pub);
             }
-        } else if (running) {
-            String status = TunnelManager.getInstance().getStatusText();
+        } else if (isConnecting) {
             binding.serverStatusText.setText("CONNECTING • " + (status != null && !status.isEmpty() ? status : "Establishing Secure Tunnel..."));
+        } else if (isFailed) {
+            binding.serverStatusText.setText(status);
         } else {
             binding.serverStatusText.setText("OFFLINE • Bridge Disconnected");
         }
-        binding.btnToggleServer.setText(running ? R.string.mcp_manager_stop : R.string.mcp_manager_start);
-        binding.apiKeyInput.setEnabled(!running);
-        binding.btnRegenKey.setEnabled(!running);
+
+        binding.btnToggleServer.setText(activeState ? R.string.mcp_manager_stop : R.string.mcp_manager_start);
     }
 
     private void showDomainRenewedDialog(String newUrl) {

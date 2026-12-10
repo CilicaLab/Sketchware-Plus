@@ -61,7 +61,7 @@ public final class McpLog {
         }
     }
 
-    private static final int MAX_ENTRIES = 150;
+    private static final int MAX_ENTRIES = 30;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Type LIST_TYPE = new TypeToken<ArrayList<Entry>>() {}.getType();
     private static final CopyOnWriteArrayList<Listener> LISTENERS = new CopyOnWriteArrayList<>();

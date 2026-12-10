@@ -153,50 +153,27 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="10dp"
                         android:orientation="horizontal">
 
-                        <com.google.android.material.textfield.TextInputLayout
-                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_new_url"
+                            style="?attr/materialButtonOutlinedStyle"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="8dp"
+                            android:layout_marginEnd="6dp"
                             android:layout_weight="1"
-                            android:hint="Access Token (API Key)"
-                            app:helperText="Authenticates requests from your AI assistant"
-                            app:startIconDrawable="@drawable/ic_mtrl_key">
+                            android:text="New URL"
+                            app:icon="@drawable/ic_mtrl_refresh" />
 
-                            <com.google.android.material.textfield.TextInputEditText
-                                android:id="@+id/api_key_input"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:inputType="textNoSuggestions"
-                                android:singleLine="true" />
-                        </com.google.android.material.textfield.TextInputLayout>
-
-                        <LinearLayout
-                            android:layout_width="wrap_content"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_token_settings"
+                            style="?attr/materialButtonOutlinedStyle"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="top"
-                            android:orientation="vertical">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_regen_key"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="New Token"
-                                app:icon="@drawable/ic_mtrl_refresh" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_new_url"
-                                style="?attr/materialButtonOutlinedStyle"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="6dp"
-                                android:text="New URL"
-                                app:icon="@drawable/ic_mtrl_refresh" />
-                        </LinearLayout>
+                            android:layout_weight="1"
+                            android:text="Token Settings"
+                            app:icon="@drawable/ic_mtrl_key" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -242,8 +219,10 @@
                             style="?attr/materialButtonOutlinedStyle"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="6dp"
+                            android:layout_marginEnd="4dp"
                             android:layout_weight="1"
+                            android:paddingHorizontal="4dp"
+                            android:singleLine="true"
                             android:text="Copy URL" />
 
                         <com.google.android.material.button.MaterialButton
@@ -251,8 +230,10 @@
                             style="?attr/materialButtonOutlinedStyle"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginEnd="6dp"
+                            android:layout_marginEnd="4dp"
                             android:layout_weight="1"
+                            android:paddingHorizontal="4dp"
+                            android:singleLine="true"
                             android:text="Copy Token" />
 
                         <com.google.android.material.button.MaterialButton
@@ -260,7 +241,9 @@
                             style="?attr/materialButtonTonalStyle"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1.2"
+                            android:layout_weight="1"
+                            android:paddingHorizontal="4dp"
+                            android:singleLine="true"
                             android:text="Copy JSON"
                             app:icon="@drawable/ic_mtrl_copy" />
                     </LinearLayout>
@@ -269,6 +252,7 @@
 
             <!-- Action Log & Safety -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/action_history_card"
                 style="?attr/materialCardViewFilledStyle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
