@@ -19,6 +19,8 @@ import androidx.appcompat.content.res.AppCompatResources;
 
 import com.besome.sketch.lib.base.BaseAppCompatActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import io.github.rosemoe.sora.event.ContentChangeEvent;
+import sketchware.plus.editor.SyntaxCheckingManager;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
@@ -46,6 +48,7 @@ import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathFactory;
 
 import a.a.a.Lx;
+import a.a.a.Fx;
 import a.a.a.jC;
 import a.a.a.yq;
 import sketchware.plus.xml.ManifestEdits;
@@ -130,6 +133,7 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
     public static final String EXTRA_AUTO_BASE_CONTENT = "auto_base_content";
     public static final String EXTRA_EVENT_KEY = "event_key";
     public static final String EXTRA_JAVA_NAME = "java_name";
+    public static final String EXTRA_RESULT_CODE = "result_code";
     public static final List<Pair<String, Class<? extends EditorColorScheme>>> KNOWN_COLOR_SCHEMES = List.of(
             new Pair<>("Default", EditorColorScheme.class),
             new Pair<>("GitHub (Sora)", SchemeGitHub.class),
@@ -151,6 +155,8 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
     private boolean editProjectManifest;
     private boolean directJavaClass;
     private boolean directJavaEvent;
+    private SyntaxCheckingManager diagnosticsManager;
+    private List<SyntaxCheckingManager.Issue> currentIssues = new ArrayList<>();
     private String manifestBaseline;
     private String manifestSnapshot;
     private String generatedManifest;
@@ -424,6 +430,40 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
             selectLanguage(binding.editor, 0);
         }
 
+        if (languageId >= 0) {
+            diagnosticsManager = new SyntaxCheckingManager(
+                    binding.editor,
+                    languageId,
+                    directJavaEvent,
+                    (issues, errorCount, warningCount) -> {
+                        currentIssues = issues;
+                        String langLabel = languageId == 1 ? "Kotlin" : (languageId == 2 ? "XML" : "Java");
+                        if (errorCount == 0 && warningCount == 0) {
+                            binding.diagnosticsText.setText(langLabel + " • No syntax errors");
+                            binding.diagnosticsText.setTextColor(ThemeUtils.getColor(this, R.attr.colorPrimary));
+                        } else {
+                            StringBuilder sb = new StringBuilder(langLabel).append(" • ");
+                            if (errorCount > 0) sb.append(errorCount).append(errorCount == 1 ? " error" : " errors");
+                            if (errorCount > 0 && warningCount > 0) sb.append(", ");
+                            if (warningCount > 0) sb.append(warningCount).append(warningCount == 1 ? " warning" : " warnings");
+                            sb.append(" • Tap to view");
+                            binding.diagnosticsText.setText(sb.toString());
+                            binding.diagnosticsText.setTextColor(ThemeUtils.getColor(this,
+                                    errorCount > 0 ? R.attr.colorError : R.attr.colorPrimary));
+                        }
+                    }
+            );
+            binding.diagnosticsBar.setVisibility(View.VISIBLE);
+            binding.diagnosticsBar.setOnClickListener(v -> showDiagnosticsDialog());
+            binding.editor.subscribeAlways(ContentChangeEvent.class, event -> {
+                binding.editor.setDiagnostics(null);
+                if (diagnosticsManager != null) diagnosticsManager.scheduleCheck(400);
+            });
+            diagnosticsManager.scheduleCheck(150);
+        } else {
+            binding.diagnosticsBar.setVisibility(View.GONE);
+        }
+
         loadToolbar();
 
         UI.addSystemWindowInsetToPadding(binding.getRoot(), true, true, true, true);
@@ -499,18 +539,115 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
         if (!getCodeText().equals(merged)) binding.editor.setText(merged);
     }
 
+    private void showDiagnosticsDialog() {
+        if (currentIssues == null || currentIssues.isEmpty()) {
+            SketchwareUtil.toast("No syntax errors found");
+            return;
+        }
+
+        android.widget.ScrollView scrollView = new android.widget.ScrollView(this);
+        android.widget.LinearLayout listContainer = new android.widget.LinearLayout(this);
+        listContainer.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int paddingPx = (int) (16 * getResources().getDisplayMetrics().density);
+        int gapPx = (int) (8 * getResources().getDisplayMetrics().density);
+        listContainer.setPadding(paddingPx, gapPx, paddingPx, paddingPx);
+        scrollView.addView(listContainer);
+
+        final androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setTitle("Syntax Diagnostics (" + currentIssues.size() + ")")
+                .setView(scrollView)
+                .setPositiveButton(android.R.string.ok, null)
+                .create();
+
+        for (SyntaxCheckingManager.Issue issue : currentIssues) {
+            com.google.android.material.card.MaterialCardView card = new com.google.android.material.card.MaterialCardView(this);
+            card.setCardElevation(0);
+            card.setStrokeWidth((int) (1 * getResources().getDisplayMetrics().density));
+            card.setStrokeColor(ThemeUtils.getColor(this, R.attr.colorOutlineVariant));
+            card.setRadius(12 * getResources().getDisplayMetrics().density);
+            card.setClickable(true);
+            card.setFocusable(true);
+
+            android.widget.LinearLayout itemLayout = new android.widget.LinearLayout(this);
+            itemLayout.setOrientation(android.widget.LinearLayout.VERTICAL);
+            itemLayout.setPadding(paddingPx, (int) (12 * getResources().getDisplayMetrics().density), paddingPx, (int) (12 * getResources().getDisplayMetrics().density));
+
+            android.widget.LinearLayout headerLayout = new android.widget.LinearLayout(this);
+            headerLayout.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            headerLayout.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+            android.widget.TextView badge = new android.widget.TextView(this);
+            badge.setText(issue.isError ? "ERROR" : "WARNING");
+            badge.setTextSize(11);
+            badge.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            badge.setTextColor(ThemeUtils.getColor(this, issue.isError ? R.attr.colorOnError : R.attr.colorOnTertiaryContainer));
+            badge.setBackgroundColor(ThemeUtils.getColor(this, issue.isError ? R.attr.colorError : R.attr.colorTertiaryContainer));
+            badge.setPadding((int) (6 * getResources().getDisplayMetrics().density), (int) (2 * getResources().getDisplayMetrics().density), (int) (6 * getResources().getDisplayMetrics().density), (int) (2 * getResources().getDisplayMetrics().density));
+
+            android.widget.TextView locationText = new android.widget.TextView(this);
+            locationText.setText("  Line " + issue.line + ", Col " + issue.column);
+            locationText.setTextSize(13);
+            locationText.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            locationText.setTextColor(ThemeUtils.getColor(this, R.attr.colorOnSurface));
+
+            headerLayout.addView(badge);
+            headerLayout.addView(locationText);
+
+            android.widget.TextView messageText = new android.widget.TextView(this);
+            messageText.setText(issue.message);
+            messageText.setTextSize(14);
+            messageText.setTextColor(ThemeUtils.getColor(this, R.attr.colorOnSurfaceVariant));
+            messageText.setPadding(0, (int) (6 * getResources().getDisplayMetrics().density), 0, 0);
+
+            android.widget.TextView hintText = new android.widget.TextView(this);
+            hintText.setText("Tap to jump to line " + issue.line);
+            hintText.setTextSize(11);
+            hintText.setTextColor(ThemeUtils.getColor(this, R.attr.colorPrimary));
+            hintText.setPadding(0, (int) (4 * getResources().getDisplayMetrics().density), 0, 0);
+
+            itemLayout.addView(headerLayout);
+            itemLayout.addView(messageText);
+            itemLayout.addView(hintText);
+            card.addView(itemLayout);
+
+            card.setOnClickListener(v -> {
+                dialog.dismiss();
+                int targetLine = Math.max(0, issue.line - 1);
+                int targetCol = Math.max(0, issue.column - 1);
+                try {
+                    binding.editor.setSelection(targetLine, targetCol, true);
+                } catch (Exception ignored) {
+                }
+                SketchwareUtil.toast("Jumped to Line " + issue.line);
+            });
+
+            android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                    android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            lp.setMargins(0, 0, 0, gapPx);
+            listContainer.addView(card, lp);
+        }
+
+        dialog.show();
+    }
+
+    @Override
+    public void onDestroy() {
+        if (diagnosticsManager != null) {
+            diagnosticsManager.destroy();
+        }
+        super.onDestroy();
+    }
+
     public void save() {
         if (directJavaEvent) {
             beforeContent = binding.editor.getText().toString();
-            String eventKey = getIntent().getStringExtra(EXTRA_EVENT_KEY);
-            String javaName = getIntent().getStringExtra(EXTRA_JAVA_NAME);
-            if (javaName == null || javaName.isEmpty()) {
-                javaName = getIntent().getStringExtra("title");
-            }
-            if (scId != null && javaName != null && eventKey != null) {
-                saveEventJavaCode(scId, javaName, eventKey, beforeContent);
-            }
-            SketchwareUtil.toast("Event blocks updated");
+            Intent resultIntent = new Intent();
+            resultIntent.putExtra(EXTRA_RESULT_CODE, beforeContent);
+            setResult(Activity.RESULT_OK, resultIntent);
+            SketchwareUtil.toast("Saved");
+            finish();
             return;
         }
         if (directJavaClass) {
@@ -618,6 +755,7 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
             List<EventBlockCodeMerger.BlockSegment> segments = EventBlockCodeMerger.extractSegments(
                     currentBlocks, actName, yq.N, isVb, isFragment
             );
+            String previousEventCode = new Fx(actName, yq.N, currentBlocks, isVb).a();
             android.util.Log.d(tag, "saveEventJavaCode: extracted segments count=" + segments.size());
 
             ArrayList<com.besome.sketch.beans.BlockBean> mergedBlocks = EventBlockCodeMerger.mergeEditedJavaWithBlocks(
@@ -635,6 +773,13 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
                 a.a.a.jC.a(scId).a(javaName, fallbackKey, mergedBlocks);
             }
             a.a.a.jC.a(scId).f();
+            String updatedEventCode = new Fx(actName, yq.N, mergedBlocks, isVb).a();
+            DirectJavaClassManager.syncEventInCustomClass(
+                    this, scId, javaName,
+                    getIntent().getStringExtra("event_id"),
+                    getIntent().getStringExtra("event_name"),
+                    previousEventCode, updatedEventCode
+            );
             android.util.Log.d(tag, "saveEventJavaCode SUCCESS: saved & flushed to disk for " + javaName + " under keys: [" + normalizedKey + ", " + rawEventKey + ", " + fallbackKey + "]");
         } catch (Exception e) {
             android.util.Log.e(tag, "saveEventJavaCode FAILED with Exception", e);

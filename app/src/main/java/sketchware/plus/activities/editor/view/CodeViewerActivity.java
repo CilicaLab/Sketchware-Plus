@@ -51,31 +51,35 @@ public class CodeViewerActivity extends BaseAppCompatActivity {
         loadColorScheme(scheme);
 
         if (SCHEME_JAVA.equals(scheme) && scId != null && !scId.isEmpty()) {
-            binding.toolbar.getMenu().add(android.view.Menu.NONE, 1, android.view.Menu.NONE, "Edit Code")
-                    .setIcon(androidx.appcompat.content.res.AppCompatResources.getDrawable(this, sketchware.plus.R.drawable.ic_mtrl_edit))
-                    .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
-            binding.toolbar.setOnMenuItemClickListener(item -> {
-                if (item.getItemId() == 1) {
-                    var editIntent = new android.content.Intent(this, SrcCodeEditor.class);
-                    editIntent.putExtra("title", getIntent().hasExtra("title") ? getIntent().getStringExtra("title") : "Event Code");
-                    editIntent.putExtra("sc_id", scId);
-                    editIntent.putExtra(SrcCodeEditor.FLAG_DIRECT_JAVA_EVENT, true);
-                    editIntent.putExtra(SrcCodeEditor.EXTRA_INITIAL_CONTENT, rawCode != null ? rawCode : "");
-                    if (getIntent().hasExtra(SrcCodeEditor.EXTRA_EVENT_KEY)) {
-                        editIntent.putExtra(SrcCodeEditor.EXTRA_EVENT_KEY, getIntent().getStringExtra(SrcCodeEditor.EXTRA_EVENT_KEY));
+            boolean directJavaEnabled = getSharedPreferences("P12", MODE_PRIVATE)
+                    .getBoolean("PREF_DIRECT_JAVA_EDITING_ENABLED", false);
+            if (directJavaEnabled) {
+                binding.toolbar.getMenu().add(android.view.Menu.NONE, 1, android.view.Menu.NONE, "Edit Code")
+                        .setIcon(androidx.appcompat.content.res.AppCompatResources.getDrawable(this, sketchware.plus.R.drawable.ic_mtrl_edit))
+                        .setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
+                binding.toolbar.setOnMenuItemClickListener(item -> {
+                    if (item.getItemId() == 1) {
+                        var editIntent = new android.content.Intent(this, SrcCodeEditor.class);
+                        editIntent.putExtra("title", getIntent().hasExtra("title") ? getIntent().getStringExtra("title") : "Event Code");
+                        editIntent.putExtra("sc_id", scId);
+                        editIntent.putExtra(SrcCodeEditor.FLAG_DIRECT_JAVA_EVENT, true);
+                        editIntent.putExtra(SrcCodeEditor.EXTRA_INITIAL_CONTENT, rawCode != null ? rawCode : "");
+                        if (getIntent().hasExtra(SrcCodeEditor.EXTRA_EVENT_KEY)) {
+                            editIntent.putExtra(SrcCodeEditor.EXTRA_EVENT_KEY, getIntent().getStringExtra(SrcCodeEditor.EXTRA_EVENT_KEY));
+                        }
+                        if (getIntent().hasExtra(SrcCodeEditor.EXTRA_JAVA_NAME)) {
+                            editIntent.putExtra(SrcCodeEditor.EXTRA_JAVA_NAME, getIntent().getStringExtra(SrcCodeEditor.EXTRA_JAVA_NAME));
+                        }
+                        if (getIntent().hasExtra("activity_name")) {
+                            editIntent.putExtra("activity_name", getIntent().getStringExtra("activity_name"));
+                        }
+                        startActivity(editIntent);
+                        finish();
+                        return true;
                     }
-                    if (getIntent().hasExtra(SrcCodeEditor.EXTRA_JAVA_NAME)) {
-                        editIntent.putExtra(SrcCodeEditor.EXTRA_JAVA_NAME, getIntent().getStringExtra(SrcCodeEditor.EXTRA_JAVA_NAME));
-                    }
-                    if (getIntent().hasExtra("activity_name")) {
-                        editIntent.putExtra("activity_name", getIntent().getStringExtra("activity_name"));
-                    }
-                    startActivity(editIntent);
-                    finish();
-                    return true;
-                }
-                return false;
-            });
+                    return false;
+                });
+            }
         }
 
         UI.addSystemWindowInsetToPadding(binding.appBarLayout, true, true, true, false);

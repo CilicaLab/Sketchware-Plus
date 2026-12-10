@@ -12,14 +12,7 @@
         android:id="@+id/menu_logic_edit_event"
         android:icon="@drawable/ic_mtrl_edit"
         android:orderInCategory="101"
-        android:title="Edit Event Code"
-        app:showAsAction="never" />
-
-    <item
-        android:id="@+id/menu_logic_edit_class"
-        android:icon="@drawable/ic_mtrl_java"
-        android:orderInCategory="102"
-        android:title="Edit Activity Java"
+        android:title="Edit Block Code"
         app:showAsAction="never" />
 
     <item

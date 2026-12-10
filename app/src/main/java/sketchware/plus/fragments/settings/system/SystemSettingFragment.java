@@ -83,6 +83,7 @@ public class SystemSettingFragment extends qA {
         binding.switchVibration.setChecked(prefs.getBoolean("P12I0", true));
         binding.switchAutoSave.setChecked(prefs.getBoolean("P12I2", false));
         binding.switchBuildDetails.setChecked(prefs.getBoolean("P12I6", false));
+        binding.switchDirectJavaEditing.setChecked(prefs.getBoolean("PREF_DIRECT_JAVA_EDITING_ENABLED", false));
         binding.switchAiMarkdown.setChecked(prefs.getBoolean("P12_MARKDOWN_ENABLED", true));
         boolean separateApiKeys = prefs.getBoolean("P12_SEPARATE_API_KEYS", false);
         binding.switchSeparateApiKeys.setChecked(separateApiKeys);
@@ -121,6 +122,13 @@ public class SystemSettingFragment extends qA {
         binding.switchBuildDetails.setOnCheckedChangeListener((buttonView, isChecked) -> {
             HapticManager.vibrateSwitch(buttonView, isChecked);
             getPrefs().edit().putBoolean("P12I6", isChecked).apply();
+        });
+
+        // Direct Java Editing Switch
+        binding.cardDirectJavaEditing.setOnClickListener(v -> binding.switchDirectJavaEditing.setChecked(!binding.switchDirectJavaEditing.isChecked()));
+        binding.switchDirectJavaEditing.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            HapticManager.vibrateSwitch(buttonView, isChecked);
+            getPrefs().edit().putBoolean("PREF_DIRECT_JAVA_EDITING_ENABLED", isChecked).apply();
         });
 
         // AI Markdown Switch
@@ -681,7 +689,8 @@ public class SystemSettingFragment extends qA {
         sketchware.plus.utility.SegmentedListHelper.applySegmentedGroup(requireContext(),
                 binding.cardVibration,
                 binding.cardAutoSave,
-                binding.cardBuildDetails
+                binding.cardBuildDetails,
+                binding.cardDirectJavaEditing
         );
 
         // Section 2: AI Settings

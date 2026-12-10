@@ -3,6 +3,7 @@ package sketchware.plus.ai;
 import android.content.Context;
 
 import com.besome.sketch.beans.BlockBean;
+import com.besome.sketch.beans.EventBean;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.List;
 
 import a.a.a.jC;
 import a.a.a.yq;
+import a.a.a.Fx;
 import mod.hey.studios.project.ProjectSettings;
 import sketchware.plus.utility.FileUtil;
 
@@ -357,6 +359,7 @@ public final class DirectJavaClassManager {
         if (context == null || scId == null || javaName == null || fullJavaCode == null) return;
         try {
             String sanitizedJava = sanitizeClassContent(fullJavaCode);
+            syncEventBlocks(context, scId, javaName, sanitizedJava, getBaseClass(scId, javaName));
             String body = extractMethodBody(sanitizedJava, "initializeLogic");
             if (body == null) return;
 
@@ -379,8 +382,371 @@ public final class DirectJavaClassManager {
             ArrayList<BlockBean> merged = EventBlockCodeMerger.mergeEditedJavaWithBlocks(segments, body, 10);
             jC.a(scId).a(javaName, "onCreate_initializeLogic", merged);
             jC.a(scId).f();
-        } catch (Exception ignored) {
+        } catch (Exception error) {
+            android.util.Log.e("DirectJavaClassManager", "Could not sync Java class changes to logic blocks", error);
         }
+    }
+
+    public static void syncEventInCustomClass(
+            Context context,
+            String scId,
+            String javaName,
+            String eventId,
+            String eventName,
+            String previousEventCode,
+            String updatedEventCode
+    ) {
+        if (context == null || scId == null || javaName == null || eventId == null || eventName == null) return;
+
+        File customFile = getCustomClassFile(scId, javaName);
+        File baseFile = getBaseClassFile(scId, javaName);
+        if (!customFile.isFile() || !baseFile.isFile()) return;
+
+        String base = FileUtil.readFile(baseFile.getAbsolutePath());
+        String custom = FileUtil.readFile(customFile.getAbsolutePath());
+        String key = eventId + "_" + eventName;
+        ArrayList<BlockBean> currentBlocks = jC.a(scId).a(javaName, key);
+        if (currentBlocks == null) currentBlocks = new ArrayList<>();
+
+        String oldCode = previousEventCode;
+        if (oldCode == null) {
+            oldCode = generateEventCode(context, scId, javaName, currentBlocks);
+        }
+        String newCode = updatedEventCode;
+        if (newCode == null) {
+            newCode = "";
+        }
+
+        EventBean event = new EventBean(EventBean.EVENT_TYPE_VIEW, 0, eventId, eventName);
+        String updatedBase = replaceEventCodeRange(base, base, event, oldCode, newCode);
+        String updatedCustom = replaceEventCodeRange(base, custom, event, oldCode, newCode);
+        if (updatedBase == null || updatedCustom == null) {
+            android.util.Log.w("DirectJavaClassManager", "Could not locate event source to sync: " + key);
+            return;
+        }
+
+        FileUtil.writeFile(baseFile.getAbsolutePath(), updatedBase);
+        FileUtil.writeFile(customFile.getAbsolutePath(), sanitizeClassContent(updatedCustom));
+    }
+
+    private static void syncEventBlocks(
+            Context context,
+            String scId,
+            String javaName,
+            String fullJavaCode,
+            String baseJavaCode
+    ) {
+        if (context == null || baseJavaCode == null || baseJavaCode.isEmpty()) return;
+
+        ArrayList<EventBean> events = jC.a(scId).g(javaName);
+        if (events == null || events.isEmpty()) return;
+
+        String activityName = javaName.endsWith(".java")
+                ? javaName.substring(0, javaName.length() - 5)
+                : javaName;
+        boolean isFragment = activityName.toLowerCase().contains("fragment");
+        boolean isViewBindingEnabled = ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(
+                new ProjectSettings(scId).getValue(ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false")
+        );
+
+        yq generator = new yq(context.getApplicationContext(), scId);
+        generator.a(jC.c(scId), jC.b(scId), jC.a(scId));
+        List<String[]> baseCodeUpdates = new ArrayList<>();
+
+        for (EventBean event : events) {
+            String eventKey = event.targetId + "_" + event.eventName;
+            ArrayList<BlockBean> currentBlocks = jC.a(scId).a(javaName, eventKey);
+            if (currentBlocks == null) currentBlocks = new ArrayList<>();
+            String generatedEventCode = new Fx(activityName, generator.N, currentBlocks, isViewBindingEnabled).a();
+            int[] range = findEventCodeRange(baseJavaCode, event, generatedEventCode);
+            if (range == null) continue;
+
+            String editedEventCode = extractEditedCode(baseJavaCode, fullJavaCode, range);
+            if (editedEventCode == null || nonEmptyTrimmedLines(editedEventCode).equals(nonEmptyTrimmedLines(generatedEventCode))) {
+                continue;
+            }
+
+            List<EventBlockCodeMerger.BlockSegment> segments = EventBlockCodeMerger.extractSegments(
+                    currentBlocks, activityName, generator.N, isViewBindingEnabled, isFragment
+            );
+            ArrayList<BlockBean> merged = EventBlockCodeMerger.mergeEditedJavaWithBlocks(
+                    segments, editedEventCode, 10, scId, javaName, null
+            );
+            jC.a(scId).a(javaName, eventKey, merged);
+            String updatedEventCode = new Fx(activityName, generator.N, merged, isViewBindingEnabled).a();
+            if (updatedEventCode != null) {
+                baseCodeUpdates.add(new String[]{
+                        event.targetId, event.eventName, generatedEventCode, updatedEventCode
+                });
+            }
+        }
+        if (!baseCodeUpdates.isEmpty()) {
+            String updatedBase = baseJavaCode;
+            for (String[] update : baseCodeUpdates) {
+                EventBean event = new EventBean(EventBean.EVENT_TYPE_VIEW, 0, update[0], update[1]);
+                String nextBase = replaceEventCodeRange(updatedBase, updatedBase, event, update[2], update[3]);
+                if (nextBase == null) {
+                    android.util.Log.w("DirectJavaClassManager", "Could not update generated event baseline");
+                    continue;
+                }
+                updatedBase = nextBase;
+            }
+            File baseFile = getBaseClassFile(scId, javaName);
+            FileUtil.writeFile(baseFile.getAbsolutePath(), updatedBase);
+        }
+        jC.a(scId).f();
+    }
+
+    private static String generateEventCode(Context context, String scId, String javaName, ArrayList<BlockBean> blocks) {
+        String activityName = javaName.endsWith(".java")
+                ? javaName.substring(0, javaName.length() - 5)
+                : javaName;
+        boolean isViewBindingEnabled = ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(
+                new ProjectSettings(scId).getValue(ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false")
+        );
+        yq generator = new yq(context.getApplicationContext(), scId);
+        generator.a(jC.c(scId), jC.b(scId), jC.a(scId));
+        String code = new Fx(activityName, generator.N, blocks, isViewBindingEnabled).a();
+        return code != null ? code : "";
+    }
+
+    private static String replaceCodeRange(String base, String destination, String oldCode, String newCode) {
+        int[] range = findCodeLineRange(base, oldCode);
+        if (range == null) return null;
+        return replaceCodeRange(base, destination, range, newCode);
+    }
+
+    private static String replaceEventCodeRange(
+            String base,
+            String destination,
+            EventBean event,
+            String oldCode,
+            String newCode
+    ) {
+        int[] range = findCodeLineRange(base, oldCode);
+        if (range == null && (oldCode == null || oldCode.trim().isEmpty())) {
+            range = findEventInsertionRange(base, event);
+        }
+        return range == null ? null : replaceCodeRange(base, destination, range, newCode);
+    }
+
+    private static String replaceCodeRange(String base, String destination, int[] range, String newCode) {
+        String[] baseLines = splitSourceLines(base);
+        String[] destinationLines = splitSourceLines(destination);
+
+        int[] mapping = lcsMapping(
+                normalizeLines(Arrays.asList(baseLines)),
+                normalizeLines(Arrays.asList(destinationLines))
+        );
+        int before = range[0] - 1;
+        while (before >= 0 && mapping[before] < 0) before--;
+        int after = range[1] + 1;
+        while (after < mapping.length && mapping[after] < 0) after++;
+        if (before < 0 || after >= mapping.length || mapping[before] >= mapping[after]) return null;
+
+        int destinationStart = mapping[before] + 1;
+        int destinationEnd = mapping[after];
+        String indent;
+        if (range[0] <= range[1] && range[0] < baseLines.length) {
+            indent = leadingWhitespace(baseLines[range[0]]);
+        } else {
+            int callbackIndentLine = Math.min(range[1] + 1, baseLines.length - 1);
+            indent = leadingWhitespace(baseLines[callbackIndentLine]) + "\t";
+        }
+        List<String> replacement = indentedLines(newCode, indent);
+        List<String> result = new ArrayList<>();
+        result.addAll(Arrays.asList(destinationLines).subList(0, destinationStart));
+        result.addAll(replacement);
+        result.addAll(Arrays.asList(destinationLines).subList(destinationEnd, destinationLines.length));
+        return String.join("\n", result);
+    }
+
+    private static String extractEditedCode(String base, String edited, int[] eventRange) {
+        String[] baseLines = splitSourceLines(base);
+        String[] editedLines = splitSourceLines(edited);
+        int[] mapping = lcsMapping(
+                normalizeLines(Arrays.asList(baseLines)),
+                normalizeLines(Arrays.asList(editedLines))
+        );
+        int before = eventRange[0] - 1;
+        while (before >= 0 && mapping[before] < 0) before--;
+        int after = eventRange[1] + 1;
+        while (after < mapping.length && mapping[after] < 0) after++;
+        if (before < 0 || after >= mapping.length || mapping[before] >= mapping[after]) return null;
+
+        int start = mapping[before] + 1;
+        int end = mapping[after];
+        while (start < end && editedLines[start].trim().isEmpty()) start++;
+        while (end > start && editedLines[end - 1].trim().isEmpty()) end--;
+        List<String> eventLines = new ArrayList<>();
+        for (int i = start; i < end; i++) {
+            eventLines.add(editedLines[i]);
+        }
+        String commonIndent = commonIndent(eventLines);
+        StringBuilder code = new StringBuilder();
+        for (String line : eventLines) {
+            if (code.length() > 0) code.append('\n');
+            code.append(removeIndent(line, commonIndent));
+        }
+        return code.toString();
+    }
+
+    private static int[] findCodeLineRange(String source, String code) {
+        if (source == null || code == null || code.trim().isEmpty()) return null;
+        String[] sourceLines = splitSourceLines(source);
+        List<String> codeLines = nonEmptyTrimmedLines(code);
+        if (codeLines.isEmpty()) return null;
+
+        int[] match = null;
+        for (int start = 0; start < sourceLines.length; start++) {
+            if (!sourceLines[start].trim().equals(codeLines.get(0))) continue;
+            int sourceIndex = start;
+            int codeIndex = 0;
+            int end = start;
+            while (sourceIndex < sourceLines.length && codeIndex < codeLines.size()) {
+                if (sourceLines[sourceIndex].trim().isEmpty()) {
+                    sourceIndex++;
+                    continue;
+                }
+                if (!sourceLines[sourceIndex].trim().equals(codeLines.get(codeIndex))) break;
+                end = sourceIndex++;
+                codeIndex++;
+            }
+            if (codeIndex == codeLines.size()) {
+                if (match != null) return null;
+                match = new int[]{start, end};
+            }
+        }
+        return match;
+    }
+
+    private static int[] findEventCodeRange(String source, EventBean event, String generatedCode) {
+        int[] range = findCodeLineRange(source, generatedCode);
+        if (range == null && (generatedCode == null || generatedCode.trim().isEmpty())) {
+            return findEventInsertionRange(source, event);
+        }
+        return range;
+    }
+
+    private static int[] findEventInsertionRange(String source, EventBean event) {
+        String marker = "__SKETCHWARE_EVENT_BODY_MARKER__";
+        String template = a.a.a.Lx.getEventCode(event.targetId, event.eventName, marker);
+        int markerIndex = template.indexOf(marker);
+        if (markerIndex < 0) return null;
+
+        List<String> prefix = nonEmptyTrimmedLines(template.substring(0, markerIndex));
+        List<String> suffix = nonEmptyTrimmedLines(template.substring(markerIndex + marker.length()));
+        if (prefix.isEmpty() || suffix.isEmpty()) return null;
+        prefix = prefix.subList(Math.max(0, prefix.size() - 3), prefix.size());
+        suffix = suffix.subList(0, Math.min(3, suffix.size()));
+
+        String[] sourceLines = splitSourceLines(source);
+        List<int[]> prefixRanges = findLineSequences(sourceLines, prefix, 0);
+        int[] bestRange = null;
+        int bestTargetDistance = Integer.MAX_VALUE;
+        boolean ambiguous = false;
+        for (int[] prefixRange : prefixRanges) {
+            List<int[]> suffixRanges = findLineSequences(sourceLines, suffix, prefixRange[1] + 1);
+            for (int[] suffixRange : suffixRanges) {
+                int targetDistance = findTargetDistance(sourceLines, prefixRange[0], event.targetId);
+                if (targetDistance < bestTargetDistance) {
+                    bestTargetDistance = targetDistance;
+                    bestRange = new int[]{prefixRange[1] + 1, suffixRange[0] - 1};
+                    ambiguous = false;
+                } else if (targetDistance == bestTargetDistance) {
+                    ambiguous = true;
+                }
+                break;
+            }
+        }
+        return ambiguous ? null : bestRange;
+    }
+
+    private static List<int[]> findLineSequences(String[] sourceLines, List<String> sequence, int fromIndex) {
+        List<int[]> matches = new ArrayList<>();
+        for (int start = fromIndex; start < sourceLines.length; start++) {
+            if (!sourceLines[start].trim().equals(sequence.get(0))) continue;
+            int sourceIndex = start;
+            int sequenceIndex = 0;
+            int end = start;
+            while (sourceIndex < sourceLines.length && sequenceIndex < sequence.size()) {
+                if (sourceLines[sourceIndex].trim().isEmpty()) {
+                    sourceIndex++;
+                    continue;
+                }
+                if (!sourceLines[sourceIndex].trim().equals(sequence.get(sequenceIndex))) break;
+                end = sourceIndex++;
+                sequenceIndex++;
+            }
+            if (sequenceIndex == sequence.size()) {
+                matches.add(new int[]{start, end});
+            }
+        }
+        return matches;
+    }
+
+    private static int findTargetDistance(String[] sourceLines, int callbackStart, String targetId) {
+        if (targetId == null || targetId.isEmpty()) return Integer.MAX_VALUE;
+        int firstLine = Math.max(0, callbackStart - 40);
+        for (int i = callbackStart - 1; i >= firstLine; i--) {
+            if (sourceLines[i].contains(targetId)) return callbackStart - i;
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    private static List<String> nonEmptyTrimmedLines(String code) {
+        List<String> lines = new ArrayList<>();
+        for (String line : splitSourceLines(code)) {
+            String trimmed = line.trim();
+            if (!trimmed.isEmpty()) lines.add(trimmed);
+        }
+        return lines;
+    }
+
+    private static List<String> indentedLines(String code, String indent) {
+        List<String> lines = new ArrayList<>();
+        if (code == null || code.trim().isEmpty()) return lines;
+        List<String> sourceLines = Arrays.asList(splitSourceLines(code.trim()));
+        String commonIndent = commonIndent(sourceLines);
+        for (String line : sourceLines) {
+            lines.add(indent + removeIndent(line, commonIndent));
+        }
+        return lines;
+    }
+
+    private static String[] splitSourceLines(String text) {
+        return text.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
+    }
+
+    private static String leadingWhitespace(String line) {
+        int index = 0;
+        while (index < line.length() && Character.isWhitespace(line.charAt(index))) index++;
+        return line.substring(0, index);
+    }
+
+    private static String removeIndent(String line, String indent) {
+        if (indent.isEmpty() || line.trim().isEmpty()) return "";
+        return line.startsWith(indent) ? line.substring(indent.length()) : line;
+    }
+
+    private static String commonIndent(List<String> lines) {
+        String common = null;
+        for (String line : lines) {
+            if (line.trim().isEmpty()) continue;
+            String indent = leadingWhitespace(line);
+            if (common == null) {
+                common = indent;
+                continue;
+            }
+            int shared = 0;
+            while (shared < common.length() && shared < indent.length()
+                    && common.charAt(shared) == indent.charAt(shared)) {
+                shared++;
+            }
+            common = common.substring(0, shared);
+            if (common.isEmpty()) break;
+        }
+        return common == null ? "" : common;
     }
 
     public static String extractMethodBody(String source, String methodName) {

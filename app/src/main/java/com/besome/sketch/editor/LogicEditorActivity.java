@@ -29,7 +29,10 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.animation.DecelerateInterpolator;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import sketchware.plus.utility.HapticManager;
 import android.view.inputmethod.EditorInfo;
@@ -54,6 +57,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import mod.hey.studios.code.SrcCodeEditor;
 import sketchware.plus.ai.DirectJavaClassManager;
+import sketchware.plus.ai.EventBlockCodeMerger;
 
 import com.besome.sketch.beans.BlockBean;
 import com.besome.sketch.beans.BlockCollectionBean;
@@ -201,6 +205,17 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         intent.putExtra("title", "Add Source Directly");
         openAsdCodeEditor.launch(intent);
     }
+
+    private List<EventBlockCodeMerger.BlockSegment> pendingDirectEditSegments;
+    private final ActivityResultLauncher<Intent> directJavaEditLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    String editedCode = result.getData().getStringExtra(SrcCodeEditor.EXTRA_RESULT_CODE);
+                    if (editedCode != null) {
+                        applyDirectJavaAsSourceBlock(editedCode);
+                    }
+                }
+            });
     private Rs w;
     private float posInitY, posInitX, s, t;
     private int minDist, S, x, y;
@@ -2081,6 +2096,12 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         getMenuInflater().inflate(R.menu.logic_menu, menu);
         menu.findItem(R.id.menu_logic_redo).setEnabled(M != null && bC.d(scId).g(s()));
         menu.findItem(R.id.menu_logic_undo).setEnabled(M != null && bC.d(scId).h(s()));
+        boolean directJavaEnabled = getSharedPreferences("P12", MODE_PRIVATE)
+                .getBoolean("PREF_DIRECT_JAVA_EDITING_ENABLED", false);
+        MenuItem editEventItem = menu.findItem(R.id.menu_logic_edit_event);
+        if (editEventItem != null) {
+            editEventItem.setVisible(directJavaEnabled);
+        }
         return true;
     }
 
@@ -2098,9 +2119,13 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         } else if (itemId == R.id.menu_logic_showsource) {
             showSourceCode();
         } else if (itemId == R.id.menu_logic_edit_event) {
-            openDirectEventCodeEditor();
-        } else if (itemId == R.id.menu_logic_edit_class) {
-            openDirectClassEditor();
+            boolean directJavaEnabled = getSharedPreferences("P12", MODE_PRIVATE)
+                    .getBoolean("PREF_DIRECT_JAVA_EDITING_ENABLED", false);
+            if (directJavaEnabled) {
+                openDirectJavaEditor();
+            } else {
+                SketchwareUtil.toast("Direct Java code editing is disabled in Settings");
+            }
         }
 
         return super.onOptionsItemSelected(menuItem);
@@ -2150,40 +2175,6 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
 
     private boolean needReloadBlocks = false;
 
-    public void reloadEventBlocksInPlace() {
-        if (M == null || scId == null || o == null) return;
-        String title;
-        if (eventName.equals("moreBlock")) {
-            title = getString(R.string.root_spec_common_define) + " " + ReturnMoreblockManager.getLogicEditorTitle(jC.a(scId).b(M.getJavaName(), id));
-        } else if (id.equals("_fab")) {
-            title = xB.b().a(getContext(), "fab", eventName);
-        } else {
-            title = xB.b().a(getContext(), id, eventName);
-        }
-        String e1 = title;
-
-        o.a(e1, eventName);
-
-        ArrayList<String> spec = FB.c(e1);
-        int blockId = 0;
-        for (int i = 0; i < spec.size(); i++) {
-            String specBit = spec.get(i);
-            if (specBit.charAt(0) == '%') {
-                Rs block = BlockUtil.getVariableBlock(getContext(), blockId + 1, specBit, "getArg");
-                if (block != null) {
-                    block.setBlockType(1);
-                    o.addView(block);
-                    o.getRoot().a((Ts) o.getRoot().V.get(blockId), block);
-                    block.setOnTouchListener(this);
-                    blockId++;
-                }
-            }
-        }
-
-        o.getRoot().k();
-        new LoadEventBlocksTask(this).execute();
-    }
-
     @Override
     public void onResume() {
         super.onResume();
@@ -2193,7 +2184,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         }
         if (needReloadBlocks) {
             needReloadBlocks = false;
-            reloadEventBlocksInPlace();
+            recreate();
         }
     }
 
@@ -2656,15 +2647,8 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         startActivity(intent);
     }
 
-    public void openDirectEventCodeEditor() {
+    public void openDirectJavaEditor() {
         if (M == null || scId == null) return;
-        synchronized (jC.a(scId)) {
-            eC a2 = jC.a(scId);
-            String javaName = M.getJavaName();
-            a2.a(javaName, id + "_" + eventName, o.getBlocks());
-            a2.a(javaName, s(), o.getBlocks());
-            jC.a(scId).f();
-        }
         yq yq = new yq(this, scId);
         synchronized (jC.a(scId)) {
             synchronized (jC.b(scId)) {
@@ -2673,25 +2657,116 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
                 }
             }
         }
-        String currentEventCode = new Fx(M.getActivityName(), yq.N, o.getBlocks(), isViewBindingEnabled).a();
-        if (currentEventCode == null) currentEventCode = "";
 
-        String eventKey = s();
-        String fallbackKey = id + "_" + eventName;
-        android.util.Log.d("SketchwarePlus_EventMerge", "openDirectEventCodeEditor: eventKey=" + eventKey + ", fallbackKey=" + fallbackKey + ", canvasBlocksCount=" + o.getBlocks().size() + ", codeLength=" + currentEventCode.length());
+        boolean isFragment = M.fileName != null && M.fileName.contains("_fragment");
+        ArrayList<BlockBean> currentBlocks = o.getBlocks();
+        pendingDirectEditSegments = EventBlockCodeMerger.extractSegments(
+                currentBlocks, M.getActivityName(), yq.N, isViewBindingEnabled != null && isViewBindingEnabled, isFragment
+        );
 
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < pendingDirectEditSegments.size(); i++) {
+            String segCode = pendingDirectEditSegments.get(i).rawCode;
+            if (!segCode.isEmpty()) {
+                if (sb.length() > 0) sb.append("\n");
+                sb.append(segCode);
+            }
+        }
+        String code = sb.toString();
+
+        String editorTitle = (eventName != null && !eventName.isEmpty() ? eventName : "Event") + ".java";
         Intent intent = new Intent(this, SrcCodeEditor.class);
-        intent.putExtra("title", eventName + " (" + M.getJavaName() + ")");
+        intent.putExtra("title", editorTitle);
+        intent.putExtra("java", "");
         intent.putExtra("sc_id", scId);
         intent.putExtra(SrcCodeEditor.FLAG_DIRECT_JAVA_EVENT, true);
-        intent.putExtra(SrcCodeEditor.EXTRA_INITIAL_CONTENT, currentEventCode);
-        intent.putExtra(SrcCodeEditor.EXTRA_EVENT_KEY, eventKey);
-        intent.putExtra(SrcCodeEditor.EXTRA_JAVA_NAME, M.getJavaName());
-        intent.putExtra("activity_name", M.getActivityName());
-        intent.putExtra("event_id", id);
-        intent.putExtra("event_name", eventName);
-        needReloadBlocks = true;
-        startActivity(intent);
+        intent.putExtra(SrcCodeEditor.EXTRA_INITIAL_CONTENT, code);
+        directJavaEditLauncher.launch(intent);
+    }
+
+    public void openDirectEventCodeEditor() {
+        openDirectJavaEditor();
+    }
+
+    private void applyDirectJavaAsSourceBlock(String editedJavaCode) {
+        if (o == null || o.getRoot() == null) return;
+
+        ArrayList<BlockBean> currentBlocks = o.getBlocks();
+        if (currentBlocks != null) {
+            for (int i = currentBlocks.size() - 1; i >= 0; i--) {
+                o.a(currentBlocks.get(i), false);
+            }
+        }
+
+        ArrayList<String> createdMoreBlocks = new ArrayList<>();
+        ArrayList<BlockBean> mergedBlocks = EventBlockCodeMerger.mergeEditedJavaWithBlocks(
+                pendingDirectEditSegments, editedJavaCode, Math.max(10, o.g),
+                scId, M != null ? M.getJavaName() : null, createdMoreBlocks
+        );
+        pendingDirectEditSegments = null;
+        if (!createdMoreBlocks.isEmpty()) {
+            a(8, 0xff8a55d7);
+            SketchwareUtil.toast("Created custom block(s): " + String.join(", ", createdMoreBlocks));
+        }
+
+        if (!mergedBlocks.isEmpty()) {
+            boolean needToFindRoot = true;
+            HashMap<Integer, Rs> blockIdsAndBlocks = new HashMap<>();
+            for (BlockBean next : mergedBlocks) {
+                Rs b2 = b(next);
+                blockIdsAndBlocks.put((Integer) b2.getTag(), b2);
+                o.g = Math.max(o.g, (Integer) b2.getTag() + 1);
+                o.a(b2, 0, 0);
+                b2.setOnTouchListener(this);
+                if (needToFindRoot) {
+                    o.getRoot().b(b2);
+                    needToFindRoot = false;
+                }
+            }
+            for (BlockBean next2 : mergedBlocks) {
+                Rs block = blockIdsAndBlocks.get(Integer.valueOf(next2.id));
+                if (block != null) {
+                    Rs subStack1RootBlock;
+                    if (next2.subStack1 >= 0 && (subStack1RootBlock = blockIdsAndBlocks.get(next2.subStack1)) != null) {
+                        if (subStack1RootBlock != block && !isAncestor(block, subStack1RootBlock)) {
+                            block.e(subStack1RootBlock);
+                        }
+                    }
+                    Rs subStack2RootBlock;
+                    if (next2.subStack2 >= 0 && (subStack2RootBlock = blockIdsAndBlocks.get(next2.subStack2)) != null) {
+                        if (subStack2RootBlock != block && !isAncestor(block, subStack2RootBlock)) {
+                            block.f(subStack2RootBlock);
+                        }
+                    }
+                    Rs nextBlock;
+                    if (next2.nextBlock >= 0 && (nextBlock = blockIdsAndBlocks.get(next2.nextBlock)) != null) {
+                        if (nextBlock != block && !isAncestor(block, nextBlock)) {
+                            block.b(nextBlock);
+                        }
+                    }
+                    for (int i = 0; i < next2.parameters.size(); i++) {
+                        if (i >= block.V.size()) break;
+                        String parameter = next2.parameters.get(i);
+                        if (parameter != null && !parameter.isEmpty()) {
+                            if (parameter.charAt(0) == '@') {
+                                Rs parameterBlock = blockIdsAndBlocks.get(Integer.valueOf(parameter.substring(1)));
+                                if (parameterBlock != null && parameterBlock != block && !isAncestor(block, parameterBlock) && block.V.get(i) instanceof Ts ts) {
+                                    block.a(ts, parameterBlock);
+                                }
+                            } else if (block.V.get(i) instanceof Ss ss) {
+                                ss.setArgValue(parameter);
+                                block.m();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        o.getRoot().k();
+        o.b();
+        E();
+        SketchwareUtil.toast("Applied direct Java edits to blocks");
     }
 
     public void openDirectClassEditor() {
