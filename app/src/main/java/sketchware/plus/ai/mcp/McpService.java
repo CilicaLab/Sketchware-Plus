@@ -145,13 +145,16 @@ public class McpService extends Service implements TunnelManager.Listener {
         PendingIntent stopPi = PendingIntent.getService(this, 1, stopIntent, piFlags);
 
         String publicUrl = TunnelManager.getInstance().getPublicMcpUrl();
-        boolean isOnline = publicUrl != null && !publicUrl.isEmpty();
+        boolean isOnline = !publicUrl.isEmpty();
+        boolean renewed = TunnelManager.getInstance().isDomainRenewed();
 
-        String title = isOnline ? "AI Remote Bridge (Online)" : "AI Remote Bridge (Connecting...)";
+        String title = isOnline
+                ? (renewed ? "AI Remote Bridge (New Endpoint URL)" : "AI Remote Bridge (Online)")
+                : "AI Remote Bridge (Connecting...)";
         String contentText = isOnline ? publicUrl : "Establishing Cloudflare Tunnel...";
 
         String bigText = isOnline
-                ? "Public Endpoint:\n" + publicUrl + "\n\nConnected & ready for Cursor, Windsurf, or Claude Desktop."
+                ? (renewed ? "NEW Endpoint URL Generated:\n" + publicUrl + "\n\nTap to open manager & copy new config." : "Public Endpoint:\n" + publicUrl + "\n\nConnected & ready for Cursor, Windsurf, or Claude Desktop.")
                 : "Connecting secure Cloudflare Tunnel for localhost:" + port + "...\nProject: " + (scId != null ? scId : "Global");
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)

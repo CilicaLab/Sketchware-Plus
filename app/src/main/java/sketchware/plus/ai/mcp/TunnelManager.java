@@ -1,6 +1,7 @@
 package sketchware.plus.ai.mcp;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.system.Os;
 
@@ -29,10 +30,9 @@ import java.util.concurrent.Executors;
 
 /**
  * Inbuilt Cloudflare Quick Tunnel for Android:
- *  1) Calls POST https://api.trycloudflare.com/tunnel directly from Java (using Android native DNS).
- *  2) Writes cf_creds.json + cf_config.yml pointing to http://127.0.0.1:<localPort>.
+ *  1) Persists Quick Tunnel credentials (tunnelId, hostname, accountTag, secret) in SharedPreferences.
+ *  2) Reuses the same subdomain URL across restarts so AI assistants never lose connection.
  *  3) Resolves Cloudflare edge IPs natively in Java and passes --edge <ip>:7844 --protocol http2.
- *  Result: cloudflared never touches missing /etc/resolv.conf ([::1]:53) and connects cleanly on Android!
  */
 public final class TunnelManager {
 
@@ -40,12 +40,19 @@ public final class TunnelManager {
         void onTunnelStateChanged(boolean running, String statusText, String publicBaseUrl);
     }
 
+    private static final String PREFS_TUNNEL = "sketchware_tunnel_creds";
+    private static final String KEY_TUNNEL_ID = "cf_tunnel_id";
+    private static final String KEY_HOSTNAME = "cf_hostname";
+    private static final String KEY_ACCOUNT_TAG = "cf_account_tag";
+    private static final String KEY_SECRET = "cf_secret";
+
     private static final TunnelManager INSTANCE = new TunnelManager();
 
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private volatile Process process;
     private volatile boolean running;
+    private volatile boolean domainRenewed;
     private volatile String statusText = "OFFLINE";
     private volatile String publicBaseUrl = "";
 
@@ -80,6 +87,22 @@ public final class TunnelManager {
         return (publicBaseUrl != null && !publicBaseUrl.isEmpty()) ? publicBaseUrl + "/mcp" : "";
     }
 
+    public boolean consumeDomainRenewedFlag() {
+        if (domainRenewed) {
+            domainRenewed = false;
+            return true;
+        }
+        return false;
+    }
+
+    public boolean isDomainRenewed() {
+        return domainRenewed;
+    }
+
+    public static void clearSavedCredentials(Context ctx) {
+        ctx.getApplicationContext().getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE).edit().clear().apply();
+    }
+
     private void emit(boolean isRunning, String status, String baseUrl) {
         this.running = isRunning;
         this.statusText = status;
@@ -92,6 +115,40 @@ public final class TunnelManager {
         }
     }
 
+    private JsonObject getOrRequestTunnelCredentials(Context ctx, boolean forceNew) throws IOException {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE);
+        if (!forceNew) {
+            String savedId = sp.getString(KEY_TUNNEL_ID, null);
+            String savedHost = sp.getString(KEY_HOSTNAME, null);
+            String savedAccount = sp.getString(KEY_ACCOUNT_TAG, null);
+            String savedSecret = sp.getString(KEY_SECRET, null);
+            if (savedId != null && savedHost != null && savedAccount != null && savedSecret != null) {
+                JsonObject res = new JsonObject();
+                res.addProperty("id", savedId);
+                res.addProperty("hostname", savedHost);
+                res.addProperty("account_tag", savedAccount);
+                res.addProperty("secret", savedSecret);
+                return res;
+            }
+        }
+
+        JsonObject result = requestQuickTunnelFromApi();
+        try {
+            String id = result.get("id").getAsString();
+            String host = result.get("hostname").getAsString();
+            String account = result.get("account_tag").getAsString();
+            String secret = result.get("secret").getAsString();
+            sp.edit()
+                    .putString(KEY_TUNNEL_ID, id)
+                    .putString(KEY_HOSTNAME, host)
+                    .putString(KEY_ACCOUNT_TAG, account)
+                    .putString(KEY_SECRET, secret)
+                    .apply();
+        } catch (Exception ignored) {
+        }
+        return result;
+    }
+
     public void start(Context context, int localPort) {
         if (running) return;
         final Context appCtx = context.getApplicationContext();
@@ -102,85 +159,99 @@ public final class TunnelManager {
                 File bin = ensureBinary(appCtx);
                 if (!running) return;
 
-                // Step 1: Request Quick Tunnel credentials directly in Java
-                emit(true, "Generating secure endpoint...", "");
-                JsonObject tunnelResult = requestQuickTunnelFromApi();
-                String tunnelId = tunnelResult.get("id").getAsString();
-                String hostname = tunnelResult.get("hostname").getAsString();
-                String accountTag = tunnelResult.get("account_tag").getAsString();
-                String secret = tunnelResult.get("secret").getAsString();
-                String publicUrl = "https://" + hostname;
+                boolean forceNew = false;
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    emit(true, forceNew ? "Generating new endpoint..." : "Preparing secure endpoint...", "");
+                    JsonObject tunnelResult = getOrRequestTunnelCredentials(appCtx, forceNew);
+                    String tunnelId = tunnelResult.get("id").getAsString();
+                    String hostname = tunnelResult.get("hostname").getAsString();
+                    String accountTag = tunnelResult.get("account_tag").getAsString();
+                    String secret = tunnelResult.get("secret").getAsString();
+                    String publicUrl = "https://" + hostname;
 
-                // Step 2: Write credentials JSON & config YAML in app private filesDir
-                File credsFile = new File(appCtx.getFilesDir(), "cf_quick_creds.json");
-                JsonObject creds = new JsonObject();
-                creds.addProperty("AccountTag", accountTag);
-                creds.addProperty("TunnelID", tunnelId);
-                creds.addProperty("TunnelSecret", secret);
-                writeUtf8(credsFile, creds.toString());
+                    // Write credentials JSON & config YAML in app private filesDir
+                    File credsFile = new File(appCtx.getFilesDir(), "cf_quick_creds.json");
+                    JsonObject creds = new JsonObject();
+                    creds.addProperty("AccountTag", accountTag);
+                    creds.addProperty("TunnelID", tunnelId);
+                    creds.addProperty("TunnelSecret", secret);
+                    writeUtf8(credsFile, creds.toString());
 
-                File configFile = new File(appCtx.getFilesDir(), "cf_quick_config.yml");
-                String yaml = "tunnel: " + tunnelId + "\n"
-                        + "credentials-file: " + credsFile.getAbsolutePath() + "\n"
-                        + "ingress:\n"
-                        + "  - service: http://127.0.0.1:" + localPort + "\n";
-                writeUtf8(configFile, yaml);
+                    File configFile = new File(appCtx.getFilesDir(), "cf_quick_config.yml");
+                    String yaml = "tunnel: " + tunnelId + "\n"
+                            + "credentials-file: " + credsFile.getAbsolutePath() + "\n"
+                            + "ingress:\n"
+                            + "  - service: http://127.0.0.1:" + localPort + "\n";
+                    writeUtf8(configFile, yaml);
 
-                // Step 3: Resolve Cloudflare Edge IPs in Java
-                emit(true, "Connecting to secure network...", "");
-                List<String> edgeAddrs = resolveCloudflareEdges();
+                    // Resolve Cloudflare Edge IPs
+                    emit(true, "Connecting to secure network...", "");
+                    List<String> edgeAddrs = resolveCloudflareEdges();
 
-                List<String> cmd = new ArrayList<>();
-                cmd.add(bin.getAbsolutePath());
-                cmd.add("tunnel");
-                cmd.add("--no-autoupdate");
-                cmd.add("--protocol");
-                cmd.add("http2");
-                cmd.add("--edge-ip-version");
-                cmd.add("4");
-                for (String edge : edgeAddrs) {
-                    cmd.add("--edge");
-                    cmd.add(edge);
-                }
-                cmd.add("--config");
-                cmd.add(configFile.getAbsolutePath());
-                cmd.add("run");
-                cmd.add(tunnelId);
+                    List<String> cmd = new ArrayList<>();
+                    cmd.add(bin.getAbsolutePath());
+                    cmd.add("tunnel");
+                    cmd.add("--no-autoupdate");
+                    cmd.add("--protocol");
+                    cmd.add("http2");
+                    cmd.add("--edge-ip-version");
+                    cmd.add("4");
+                    for (String edge : edgeAddrs) {
+                        cmd.add("--edge");
+                        cmd.add(edge);
+                    }
+                    cmd.add("--config");
+                    cmd.add(configFile.getAbsolutePath());
+                    cmd.add("run");
+                    cmd.add(tunnelId);
 
-                ProcessBuilder pb = new ProcessBuilder(cmd);
-                pb.redirectErrorStream(true);
-                pb.environment().put("HOME", appCtx.getFilesDir().getAbsolutePath());
-                pb.environment().put("TMPDIR", appCtx.getCacheDir().getAbsolutePath());
-                pb.environment().put("SSL_CERT_DIR", "/system/etc/security/cacerts");
+                    ProcessBuilder pb = new ProcessBuilder(cmd);
+                    pb.redirectErrorStream(true);
+                    pb.environment().put("HOME", appCtx.getFilesDir().getAbsolutePath());
+                    pb.environment().put("TMPDIR", appCtx.getCacheDir().getAbsolutePath());
+                    pb.environment().put("SSL_CERT_DIR", "/system/etc/security/cacerts");
 
-                Process proc = pb.start();
-                this.process = proc;
+                    Process proc = pb.start();
+                    this.process = proc;
 
-                boolean announcedOnline = false;
-                String lastErrorLine = "";
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        String trimmed = line.trim();
-                        if (!announcedOnline && (trimmed.contains("Registered tunnel connection")
-                                || trimmed.contains("Connection ") && trimmed.contains("registered"))) {
-                            announcedOnline = true;
-                            emit(true, "ONLINE • " + publicUrl + "/mcp", publicUrl);
-                        }
-                        if (!trimmed.isEmpty() && (trimmed.contains("ERR") || trimmed.contains("error") || trimmed.contains("failed"))) {
-                            lastErrorLine = trimmed;
+                    boolean announcedOnline = false;
+                    String lastErrorLine = "";
+                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            String trimmed = line.trim();
+                            if (!announcedOnline && (trimmed.contains("Registered tunnel connection")
+                                    || trimmed.contains("Connection ") && trimmed.contains("registered"))) {
+                                announcedOnline = true;
+                                emit(true, "ONLINE • " + publicUrl + "/mcp", publicUrl);
+                            }
+                            if (!trimmed.isEmpty() && (trimmed.contains("ERR") || trimmed.contains("error") || trimmed.contains("failed"))) {
+                                lastErrorLine = trimmed;
+                            }
                         }
                     }
-                }
 
-                int exitCode = proc.waitFor();
-                if (running) {
-                    String detail = lastErrorLine.isEmpty() ? ("exit " + exitCode) : ("exit " + exitCode + ": " + truncate(lastErrorLine, 120));
-                    emit(false, "Tunnel stopped (" + detail + ")", "");
+                    int exitCode = proc.waitFor();
+                    this.process = null;
+
+                    if (announcedOnline || !running) {
+                        if (running) {
+                            String detail = lastErrorLine.isEmpty() ? ("exit " + exitCode) : ("exit " + exitCode + ": " + truncate(lastErrorLine, 120));
+                            emit(false, "Bridge stopped (" + detail + ")", "");
+                        }
+                        break;
+                    }
+
+                    // If saved credentials failed to connect, clear them and retry with fresh ones
+                    if (attempt == 0) {
+                        clearSavedCredentials(appCtx);
+                        domainRenewed = true;
+                        forceNew = true;
+                    }
                 }
             } catch (Exception e) {
                 String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
-                emit(false, "Tunnel error: " + truncate(msg, 120), "");
+                emit(false, "Bridge error: " + truncate(msg, 120), "");
             } finally {
                 Process p = this.process;
                 this.process = null;

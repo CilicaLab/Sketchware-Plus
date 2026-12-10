@@ -212,6 +212,9 @@ public class McpManagerActivity extends BaseAppCompatActivity
         String pub = TunnelManager.getInstance().getPublicMcpUrl();
         if (!pub.isEmpty()) {
             binding.serverStatusText.setText("ONLINE • " + pub);
+            if (TunnelManager.getInstance().consumeDomainRenewedFlag()) {
+                showDomainRenewedDialog(pub);
+            }
         } else if (running) {
             String status = TunnelManager.getInstance().getStatusText();
             binding.serverStatusText.setText("CONNECTING • " + (status != null && !status.isEmpty() ? status : "Establishing Secure Tunnel..."));
@@ -221,6 +224,22 @@ public class McpManagerActivity extends BaseAppCompatActivity
         binding.btnToggleServer.setText(running ? R.string.mcp_manager_stop : R.string.mcp_manager_start);
         binding.apiKeyInput.setEnabled(!running);
         binding.btnRegenKey.setEnabled(!running);
+    }
+
+    private void showDomainRenewedDialog(String newUrl) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("New Endpoint URL Generated")
+                .setMessage("Your previous AI Bridge domain expired after a long period of inactivity. A new endpoint URL has been generated:\n\n"
+                        + newUrl + "\n\nPlease update the configuration in Cursor, Windsurf, or Claude Desktop.")
+                .setPositiveButton("Copy JSON Config", (d, w) -> {
+                    String key = currentApiKeyText();
+                    String json = "{\n  \"mcpServers\": {\n    \"sketchware-plus\": {\n      \"url\": \""
+                            + newUrl + "\",\n      \"headers\": {\n        \"X-API-Key\": \""
+                            + key + "\"\n      }\n    }\n  }\n}";
+                    copyText("MCP JSON Config", json);
+                })
+                .setNegativeButton("OK", null)
+                .show();
     }
 
     private void reloadLog() {
