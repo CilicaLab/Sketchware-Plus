@@ -527,6 +527,17 @@
             android:configChanges="orientation|screenSize"
             android:label="@string/mcp_manager_title" />
 
+        <activity
+            android:name="sketchware.plus.git.ui.GitHubAuthActivity"
+            android:configChanges="orientation|screenSize"
+            android:label="GitHub Account Settings" />
+
+        <activity
+            android:name="sketchware.plus.git.ui.GitControlActivity"
+            android:configChanges="orientation|screenSize"
+            android:label="Git Version Control"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name="sketchware.plus.ai.mcp.McpService"
             android:enabled="true"

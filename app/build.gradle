@@ -233,6 +233,10 @@ dependencies {
     implementation "org.eclipse.jdt:ecj:3.36.0"
     implementation 'javax.xml.stream:stax-api:1.0-2'
 
+    // Git and GitHub Integration
+    implementation "org.eclipse.jgit:org.eclipse.jgit:6.8.0.202311291450-r"
+    implementation "org.slf4j:slf4j-nop:2.0.12"
+
     implementation 'com.github.CilicaLab:kotlinc-for-sketchware:2.2.1'
     compileOnly "org.jetbrains.kotlin:kotlin-compiler:2.4.20"
     implementation 'io.github.itsaky:nb-javac-android:17.0.0.3'

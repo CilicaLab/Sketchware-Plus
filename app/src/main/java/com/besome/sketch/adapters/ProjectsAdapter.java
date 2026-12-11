@@ -262,6 +262,13 @@ public class ProjectsAdapter extends RecyclerView.Adapter<ProjectsAdapter.Projec
             projectOptionsBSD.dismiss();
         });
 
+        binding.projectGit.setOnClickListener(v -> {
+            projectOptionsBSD.dismiss();
+            String scId = yB.c(projectMap, "sc_id");
+            String appName = yB.c(projectMap, "my_ws_name");
+            sketchware.plus.git.ui.GitControlActivity.start(activity, scId, appName);
+        });
+
         binding.exportSign.setOnClickListener(v -> {
             toExportProjectActivity(projectMap);
             projectOptionsBSD.dismiss();
