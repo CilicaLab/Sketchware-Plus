@@ -1,6 +1,7 @@
 package sketchware.plus.filepicker;
 
 import android.app.Dialog;
+import android.content.Context;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
@@ -60,6 +61,18 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
         this.currentDirectory = initDirectory(this.options);
     }
 
+    private Context getSafeContext() {
+        Context context = getContext();
+        return (context != null && isAdded()) ? context : null;
+    }
+
+    private void showToast(String text) {
+        Context ctx = getSafeContext();
+        if (ctx != null) {
+            Toast.makeText(ctx, text, Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private static File initDirectory(FilePickerOptions options) {
         File dir = options != null ? options.getInitialDirectory() : null;
         if (dir == null || !dir.exists() || !dir.canRead()) {
@@ -102,6 +115,9 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.dialog_file_picker, container, false);
 
+        Context safeCtx = getSafeContext();
+        if (safeCtx == null) return view;
+
         tvCurrentPath = view.findViewById(R.id.tv_current_path);
         TextView tvTitle = view.findViewById(R.id.tv_title);
         if (tvTitle != null && getOptions().getTitle() != null) {
@@ -115,7 +131,7 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
         MaterialButton btnCancel = view.findViewById(R.id.btn_cancel);
         TextView tvSelection = view.findViewById(R.id.tv_selection);
 
-        recyclerView.setLayoutManager(new LinearLayoutManager(requireContext(), LinearLayoutManager.VERTICAL, false));
+        recyclerView.setLayoutManager(new LinearLayoutManager(safeCtx, LinearLayoutManager.VERTICAL, false));
         adapter = new FilePickerAdapter(getOptions().isMultipleSelection(), getOptions().getSelectionMode(), file -> {
             if (file.isDirectory()) {
                 loadDirectory(file);
@@ -137,11 +153,11 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
         });
 
         btnUp.setOnClickListener(v -> {
-            File parent = currentDirectory.getParentFile();
+            File parent = currentDirectory != null ? currentDirectory.getParentFile() : null;
             if (parent != null) {
                 String path = parent.getAbsolutePath();
                 if (path.equals("/") || path.equals("/system") || path.equals("/data")) {
-                    Toast.makeText(requireContext(), "Cannot navigate above storage root", Toast.LENGTH_SHORT).show();
+                    showToast("Cannot navigate above storage root");
                     return;
                 }
                 if (parent.canRead() || parent.listFiles() != null) {
@@ -150,11 +166,14 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
                     checkPermissionAndReload(parent);
                 }
             } else {
-                Toast.makeText(requireContext(), "Cannot read parent directory", Toast.LENGTH_SHORT).show();
+                showToast("Cannot read parent directory");
             }
         });
 
         btnSort.setOnClickListener(v -> {
+            Context ctx = getSafeContext();
+            if (ctx == null) return;
+
             String[] sortOptions = new String[]{
                     "A to Z",
                     "Z to A",
@@ -163,7 +182,7 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
                     "Size (Largest first)",
                     "Size (Smallest first)"
             };
-            new MaterialAlertDialogBuilder(requireContext())
+            new MaterialAlertDialogBuilder(ctx)
                     .setTitle("Sort by")
                     .setSingleChoiceItems(sortOptions, sortMode, (dialog, which) -> {
                         sortMode = which;
@@ -233,8 +252,11 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
     }
 
     private void loadDirectory(File dir) {
+        Context ctx = getSafeContext();
+        if (ctx == null) return;
+
         if (dir == null || !dir.exists() || !dir.isDirectory()) {
-            Toast.makeText(requireContext(), "Directory does not exist or is invalid", Toast.LENGTH_SHORT).show();
+            showToast("Directory does not exist or is invalid");
             return;
         }
 
@@ -250,7 +272,9 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
         isNavigatingBack = false;
 
         currentDirectory = dir;
-        tvCurrentPath.setText(currentDirectory.getAbsolutePath());
+        if (tvCurrentPath != null) {
+            tvCurrentPath.setText(currentDirectory.getAbsolutePath());
+        }
 
         List<File> fileList = new ArrayList<>();
         List<File> dirList = new ArrayList<>();
@@ -282,7 +306,7 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
                 break;
             case 4: // Size (Largest first)
                 Collections.sort(dirList, (a, b) -> Long.compare(b.length(), a.length()));
-                Collections.sort(fileList, (a, b) -> Long.compare(b.length(), a.length()));
+                Collections.sort(fileList, (a, b) -> Long.compare(a.length(), b.length()));
                 break;
             case 5: // Size (Smallest first)
                 Collections.sort(dirList, (a, b) -> Long.compare(a.length(), b.length()));
@@ -294,19 +318,26 @@ public class FilePickerDialogFragment extends BottomSheetDialogFragment {
         combined.addAll(dirList);
         combined.addAll(fileList);
 
-        adapter.setItems(combined);
+        if (adapter != null) {
+            adapter.setItems(combined);
+        }
     }
 
     private void checkPermissionAndReload(File dir) {
+        Context ctx = getSafeContext();
+        if (ctx == null) return;
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
-            new MaterialAlertDialogBuilder(requireContext())
+            new MaterialAlertDialogBuilder(ctx)
                     .setTitle("Permission Required")
                     .setMessage("Reading directory '" + dir.getName() + "' requires 'All Files Access' permission on Android 11+. Would you like to grant it?")
                     .setPositiveButton("Grant", (dialog, which) -> {
+                        Context currentCtx = getSafeContext();
+                        if (currentCtx == null) return;
                         try {
-                            FileUtil.requestAllFilesAccessPermission(requireContext());
+                            FileUtil.requestAllFilesAccessPermission(currentCtx);
                         } catch (Exception e) {
-                            Toast.makeText(requireContext(), "Failed to open permission settings", Toast.LENGTH_SHORT).show();
+                            showToast("Failed to open permission settings");
                         }
                     })
                     .setNegativeButton("Cancel", null)

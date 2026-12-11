@@ -160,8 +160,13 @@ public class IncludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
 
         if (savedInstanceState == null) {
             sc_id = getIntent().getStringExtra("sc_id");
+            isIncludingEnabled = isIncludingEnabled(sc_id);
+            includedLibraries = getIncludedLibraries(sc_id);
         } else {
             sc_id = savedInstanceState.getString("sc_id");
+            isIncludingEnabled = savedInstanceState.getBoolean("isIncludingEnabled");
+            ArrayList<BuiltInLibraries.BuiltInLibrary> savedList = savedInstanceState.getParcelableArrayList("includedLibraryNames");
+            includedLibraries = savedList != null ? savedList : getIncludedLibraries(sc_id);
         }
 
         setSupportActionBar(binding.toolbar);
@@ -258,18 +263,18 @@ public class IncludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
     @Override
     public void onPostCreate(Bundle savedInstanceState) {
         super.onPostCreate(savedInstanceState);
-        if (savedInstanceState == null) {
-            isIncludingEnabled = isIncludingEnabled(sc_id);
+        if (includedLibraries == null) {
             includedLibraries = getIncludedLibraries(sc_id);
-        } else {
-            isIncludingEnabled = savedInstanceState.getBoolean("isIncludingEnabled");
-            includedLibraries = savedInstanceState.getParcelableArrayList("includedLibraryNames");
         }
-
         refresh();
     }
 
     private void refresh() {
+        if (binding == null) return;
+        if (includedLibraries == null) {
+            includedLibraries = getIncludedLibraries(sc_id);
+        }
+
         binding.libSwitch.setChecked(isIncludingEnabled);
 
         if (isIncludingEnabled) {
