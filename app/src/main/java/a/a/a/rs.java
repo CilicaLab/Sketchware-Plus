@@ -37,6 +37,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.navigationrail.NavigationRailView;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
@@ -51,6 +52,8 @@ import mod.hey.studios.util.Helper;
 import mod.jbk.editor.manage.MoreblockImporter;
 import sketchware.plus.ai.DirectJavaClassManager;
 import sketchware.plus.R;
+import sketchware.plus.dialogs.ProgressDialog;
+import sketchware.plus.utility.FileUtil;
 
 public class rs extends qA implements View.OnClickListener, MoreblockImporterDialog.CallBack {
 
@@ -140,6 +143,12 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        updateEditClassButton();
+    }
+
+    @Override
     public void onSaveInstanceState(Bundle outState) {
         outState.putString("sc_id", sc_id);
         super.onSaveInstanceState(outState);
@@ -172,27 +181,46 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
     private void openDirectClassEditor() {
         if (currentActivity == null || sc_id == null) return;
         String javaName = currentActivity.getJavaName();
+        Context context = requireContext();
 
-        DirectJavaClassManager.setSkipCustomMerge(true);
-        String safeAuto = "";
-        try {
-            String rawAuto = new yq(requireContext().getApplicationContext(), sc_id)
-                    .getFileSrc(javaName, jC.b(sc_id), jC.a(sc_id), jC.c(sc_id));
-            safeAuto = rawAuto != null ? rawAuto : "";
-        } finally {
-            DirectJavaClassManager.setSkipCustomMerge(false);
-        }
+        ProgressDialog progressDialog = new ProgressDialog(context);
+        progressDialog.setMessage("Preparing source code...");
+        progressDialog.setCancelable(false);
+        progressDialog.show();
 
-        String initialContent = DirectJavaClassManager.applyDirectClassMerge(sc_id, javaName, safeAuto);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            DirectJavaClassManager.setSkipCustomMerge(true);
+            String rawAuto;
+            try {
+                rawAuto = new yq(context.getApplicationContext(), sc_id)
+                        .getFileSrc(javaName, jC.b(sc_id), jC.a(sc_id), jC.c(sc_id));
+            } finally {
+                DirectJavaClassManager.setSkipCustomMerge(false);
+            }
+            final String safeAuto = rawAuto != null ? rawAuto : "";
+            final String initialContent = DirectJavaClassManager.applyDirectClassMerge(sc_id, javaName, safeAuto);
 
-        Intent intent = new Intent(requireContext().getApplicationContext(), SrcCodeEditor.class);
-        intent.putExtra("title", javaName);
-        intent.putExtra("java", "");
-        intent.putExtra("sc_id", sc_id);
-        intent.putExtra(SrcCodeEditor.FLAG_DIRECT_JAVA_CLASS, true);
-        intent.putExtra(SrcCodeEditor.EXTRA_INITIAL_CONTENT, initialContent);
-        intent.putExtra(SrcCodeEditor.EXTRA_AUTO_BASE_CONTENT, safeAuto);
-        startActivity(intent);
+            if (getActivity() != null) {
+                getActivity().runOnUiThread(() -> {
+                    progressDialog.dismiss();
+                    File initFile = new File(context.getCacheDir(), "direct_java_init_" + javaName + ".tmp");
+                    File baseFile = new File(context.getCacheDir(), "direct_java_base_" + javaName + ".tmp");
+                    FileUtil.writeFile(initFile.getAbsolutePath(), initialContent);
+                    FileUtil.writeFile(baseFile.getAbsolutePath(), safeAuto);
+
+                    Intent intent = new Intent(context.getApplicationContext(), SrcCodeEditor.class);
+                    intent.putExtra("title", javaName);
+                    intent.putExtra("java", "");
+                    intent.putExtra("sc_id", sc_id);
+                    intent.putExtra(SrcCodeEditor.FLAG_DIRECT_JAVA_CLASS, true);
+                    intent.putExtra("initial_content_file", initFile.getAbsolutePath());
+                    intent.putExtra("auto_base_content_file", baseFile.getAbsolutePath());
+                    startActivity(intent);
+                });
+            } else {
+                progressDialog.dismiss();
+            }
+        });
     }
 
     private boolean isEventDataChanged(ArrayList<Pair<String, String>> newMoreBlocks, ArrayList<EventBean> newEvents) {
@@ -313,11 +341,6 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
                         } else {
                             importMoreBlockFromCollection.setVisibility(View.GONE);
                         }
-                        if (getPaletteIndex() == 0 && currentActivity != null) {
-                            btnEditClass.setVisibility(View.VISIBLE);
-                        } else {
-                            btnEditClass.setVisibility(View.GONE);
-                        }
                         updateEditClassButton();
                         if (eventAdapter != null) {
                             eventAdapter.a(events.get(getPaletteIndex()));
@@ -365,11 +388,7 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
                     } else {
                         importMoreBlockFromCollection.setVisibility(View.GONE);
                     }
-                    if (index == 0 && currentActivity != null) {
-                        btnEditClass.setVisibility(View.VISIBLE);
-                    } else {
-                        btnEditClass.setVisibility(View.GONE);
-                    }
+                    updateEditClassButton();
                     eventAdapter.a(events.get(index));
                     eventAdapter.notifyDataSetChanged();
                     return true;

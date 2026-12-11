@@ -57,6 +57,8 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import mod.hey.studios.code.SrcCodeEditor;
 import sketchware.plus.ai.DirectJavaClassManager;
+import sketchware.plus.dialogs.ProgressDialog;
+import sketchware.plus.utility.FileUtil;
 import sketchware.plus.ai.EventBlockCodeMerger;
 
 import com.besome.sketch.beans.BlockBean;
@@ -2773,27 +2775,41 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         if (M == null || scId == null) return;
         String javaName = M.getJavaName();
 
-        DirectJavaClassManager.setSkipCustomMerge(true);
-        String safeAuto = "";
-        try {
-            String rawAuto = new yq(getApplicationContext(), scId)
-                    .getFileSrc(javaName, jC.b(scId), jC.a(scId), jC.c(scId));
-            safeAuto = rawAuto != null ? rawAuto : "";
-        } finally {
-            DirectJavaClassManager.setSkipCustomMerge(false);
-        }
+        ProgressDialog progressDialog = new ProgressDialog(this);
+        progressDialog.setMessage("Preparing source code...");
+        progressDialog.setCancelable(false);
+        progressDialog.show();
 
-        String initialContent = DirectJavaClassManager.applyDirectClassMerge(scId, javaName, safeAuto);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            DirectJavaClassManager.setSkipCustomMerge(true);
+            String rawAuto;
+            try {
+                rawAuto = new yq(getApplicationContext(), scId)
+                        .getFileSrc(javaName, jC.b(scId), jC.a(scId), jC.c(scId));
+            } finally {
+                DirectJavaClassManager.setSkipCustomMerge(false);
+            }
+            final String safeAuto = rawAuto != null ? rawAuto : "";
+            final String initialContent = DirectJavaClassManager.applyDirectClassMerge(scId, javaName, safeAuto);
 
-        Intent intent = new Intent(this, SrcCodeEditor.class);
-        intent.putExtra("title", javaName);
-        intent.putExtra("java", "");
-        intent.putExtra("sc_id", scId);
-        intent.putExtra(SrcCodeEditor.FLAG_DIRECT_JAVA_CLASS, true);
-        intent.putExtra(SrcCodeEditor.EXTRA_INITIAL_CONTENT, initialContent);
-        intent.putExtra(SrcCodeEditor.EXTRA_AUTO_BASE_CONTENT, safeAuto);
-        needReloadBlocks = true;
-        startActivity(intent);
+            runOnUiThread(() -> {
+                progressDialog.dismiss();
+                File initFile = new File(getCacheDir(), "direct_java_init_" + javaName + ".tmp");
+                File baseFile = new File(getCacheDir(), "direct_java_base_" + javaName + ".tmp");
+                FileUtil.writeFile(initFile.getAbsolutePath(), initialContent);
+                FileUtil.writeFile(baseFile.getAbsolutePath(), safeAuto);
+
+                Intent intent = new Intent(this, SrcCodeEditor.class);
+                intent.putExtra("title", javaName);
+                intent.putExtra("java", "");
+                intent.putExtra("sc_id", scId);
+                intent.putExtra(SrcCodeEditor.FLAG_DIRECT_JAVA_CLASS, true);
+                intent.putExtra("initial_content_file", initFile.getAbsolutePath());
+                intent.putExtra("auto_base_content_file", baseFile.getAbsolutePath());
+                needReloadBlocks = true;
+                startActivity(intent);
+            });
+        });
     }
 
     public void t() {

@@ -398,7 +398,14 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
         binding.editor.setTextSize(16);
 
         if (directJavaClass || directJavaEvent) {
-            String initial = getIntent().getStringExtra(EXTRA_INITIAL_CONTENT);
+            String initFilePath = getIntent().getStringExtra("initial_content_file");
+            String initial;
+            if (initFilePath != null && FileUtil.isExistFile(initFilePath)) {
+                initial = FileUtil.readFile(initFilePath);
+                FileUtil.deleteFile(initFilePath);
+            } else {
+                initial = getIntent().getStringExtra(EXTRA_INITIAL_CONTENT);
+            }
             beforeContent = initial != null ? initial : "";
         } else if (fromAndroidManifest) {
             String filePath = FileUtil.getExternalStorageDir() + "/.sketchware/data/" + scId + "/Injection/androidmanifest/activities_components.json";
@@ -654,7 +661,14 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
             beforeContent = binding.editor.getText().toString();
             String className = getIntent().getStringExtra("title");
             if (scId != null && className != null) {
-                String autoBase = getIntent().getStringExtra(EXTRA_AUTO_BASE_CONTENT);
+                String baseFilePath = getIntent().getStringExtra("auto_base_content_file");
+                String autoBase;
+                if (baseFilePath != null && FileUtil.isExistFile(baseFilePath)) {
+                    autoBase = FileUtil.readFile(baseFilePath);
+                    FileUtil.deleteFile(baseFilePath);
+                } else {
+                    autoBase = getIntent().getStringExtra(EXTRA_AUTO_BASE_CONTENT);
+                }
                 DirectJavaClassManager.setCustomClass(scId, className, beforeContent, autoBase);
                 DirectJavaClassManager.syncInitializeLogicBlocks(this, scId, className, beforeContent);
             }
