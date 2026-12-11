@@ -46,7 +46,7 @@ public class CodeSpecialist extends BaseSpecialist {
     private List<String> stepHistory = new ArrayList<>();
 
     private int iterationCount = 0;
-    private static final int MAX_ITERATIONS = 30;
+    private static final int MAX_ITERATIONS = Integer.MAX_VALUE;
     private AlertDialog activePatchDialog = null;
     private static final List<String> VALID_COMMANDS = List.of(
             "insert", "add", "replace", "find-replace", "find-replace-first", "find-replace-all"

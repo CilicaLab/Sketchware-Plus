@@ -45,7 +45,7 @@ public class ToolOrchestrator {
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
     private ToolExecutor toolExecutor;
     
-    private static final int MAX_ITERATIONS = 30;
+    private static final int MAX_ITERATIONS = Integer.MAX_VALUE;
     private int iterationCount = 0;
     private boolean isCanceled = false;
     
