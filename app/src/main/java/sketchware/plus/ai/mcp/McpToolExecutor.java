@@ -44,31 +44,35 @@ public final class McpToolExecutor {
                     JsonObject mcpTool = new JsonObject();
                     if (rawObj.has("function")) {
                         JSONObject fn = rawObj.getJSONObject("function");
-                        mcpTool.addProperty("name", fn.optString("name", ""));
-                        mcpTool.addProperty("description", fn.optString("description", ""));
+                        String toolName = fn.optString("name", "");
+                        if (toolName.isEmpty()) continue;
+                        mcpTool.addProperty("name", toolName);
+                        mcpTool.addProperty("description", fn.optString("description", toolName));
 
+                        JsonObject schema;
                         if (fn.has("parameters")) {
                             JsonElement paramsElement = JsonParser.parseString(fn.getJSONObject("parameters").toString());
-                            mcpTool.add("inputSchema", paramsElement);
+                            schema = paramsElement.isJsonObject() ? paramsElement.getAsJsonObject() : createEmptyObjectSchema();
                         } else {
-                            JsonObject emptySchema = new JsonObject();
-                            emptySchema.addProperty("type", "object");
-                            emptySchema.add("properties", new JsonObject());
-                            mcpTool.add("inputSchema", emptySchema);
+                            schema = createEmptyObjectSchema();
                         }
+                        mcpTool.add("inputSchema", sanitizeToolSchema(toolName, schema));
                     } else {
-                        mcpTool.addProperty("name", rawObj.optString("name", ""));
-                        mcpTool.addProperty("description", rawObj.optString("description", ""));
+                        String toolName = rawObj.optString("name", "");
+                        if (toolName.isEmpty()) continue;
+                        mcpTool.addProperty("name", toolName);
+                        mcpTool.addProperty("description", rawObj.optString("description", toolName));
+                        JsonObject schema;
                         if (rawObj.has("inputSchema")) {
-                            mcpTool.add("inputSchema", JsonParser.parseString(rawObj.getJSONObject("inputSchema").toString()));
+                            JsonElement el = JsonParser.parseString(rawObj.getJSONObject("inputSchema").toString());
+                            schema = el.isJsonObject() ? el.getAsJsonObject() : createEmptyObjectSchema();
                         } else if (rawObj.has("parameters")) {
-                            mcpTool.add("inputSchema", JsonParser.parseString(rawObj.getJSONObject("parameters").toString()));
+                            JsonElement el = JsonParser.parseString(rawObj.getJSONObject("parameters").toString());
+                            schema = el.isJsonObject() ? el.getAsJsonObject() : createEmptyObjectSchema();
                         } else {
-                            JsonObject emptySchema = new JsonObject();
-                            emptySchema.addProperty("type", "object");
-                            emptySchema.add("properties", new JsonObject());
-                            mcpTool.add("inputSchema", emptySchema);
+                            schema = createEmptyObjectSchema();
                         }
+                        mcpTool.add("inputSchema", sanitizeToolSchema(toolName, schema));
                     }
                     result.add(mcpTool);
                 }
@@ -87,6 +91,92 @@ public final class McpToolExecutor {
         result.add(createMcpToolDef("undo_action", "Undo a previous MCP action by action_id (or omit action_id to undo the latest action).", undoProps));
 
         return result;
+    }
+
+    private static JsonObject createEmptyObjectSchema() {
+        JsonObject emptySchema = new JsonObject();
+        emptySchema.addProperty("type", "object");
+        emptySchema.add("properties", new JsonObject());
+        return emptySchema;
+    }
+
+    /**
+     * Normalizes JSON Schema definitions for strict MCP clients such as Google Gemini:
+     *  - Ensures root schema is {"type": "object", "properties": {...}}
+     *  - Ensures every "array" property defines an "items" schema
+     *  - Ensures nested "object" properties define concrete "properties" where known
+     *  - Omits empty "required": [] arrays
+     */
+    private static JsonObject sanitizeToolSchema(String toolName, JsonObject schema) {
+        if (schema == null) return createEmptyObjectSchema();
+        if (!schema.has("type")) {
+            schema.addProperty("type", "object");
+        }
+        if (!schema.has("properties") || !schema.get("properties").isJsonObject()) {
+            schema.add("properties", new JsonObject());
+        }
+        if (schema.has("required") && schema.get("required").isJsonArray()
+                && schema.getAsJsonArray("required").size() == 0) {
+            schema.remove("required");
+        }
+
+        JsonObject props = schema.getAsJsonObject("properties");
+        for (String key : props.keySet()) {
+            JsonElement el = props.get(key);
+            if (el == null || !el.isJsonObject()) continue;
+            JsonObject prop = el.getAsJsonObject();
+            String type = prop.has("type") && prop.get("type").isJsonPrimitive()
+                    ? prop.get("type").getAsString()
+                    : "";
+
+            if ("array".equals(type) && !prop.has("items")) {
+                if (("add_variables".equals(toolName) || "add_lists".equals(toolName)) && "items".equals(key)) {
+                    JsonObject itemSchema = new JsonObject();
+                    itemSchema.addProperty("type", "object");
+                    JsonObject itemProps = new JsonObject();
+                    JsonObject nameProp = new JsonObject();
+                    nameProp.addProperty("type", "string");
+                    nameProp.addProperty("description", "Optional variable/list name");
+                    itemProps.add("name", nameProp);
+                    JsonObject typeProp = new JsonObject();
+                    typeProp.addProperty("type", "string");
+                    typeProp.addProperty("description", "Type (e.g. string, number, boolean, map)");
+                    itemProps.add("type", typeProp);
+                    itemSchema.add("properties", itemProps);
+                    prop.add("items", itemSchema);
+                } else if ("add_more_block".equals(toolName) && "params".equals(key)) {
+                    JsonObject itemSchema = new JsonObject();
+                    itemSchema.addProperty("type", "object");
+                    JsonObject itemProps = new JsonObject();
+                    JsonObject nameProp = new JsonObject();
+                    nameProp.addProperty("type", "string");
+                    nameProp.addProperty("description", "Parameter name");
+                    itemProps.add("name", nameProp);
+                    JsonObject typeProp = new JsonObject();
+                    typeProp.addProperty("type", "string");
+                    typeProp.addProperty("description", "Parameter type (string, number, boolean, map, list string, list map, view)");
+                    itemProps.add("type", typeProp);
+                    itemSchema.add("properties", itemProps);
+                    prop.add("items", itemSchema);
+                } else {
+                    JsonObject fallbackItem = new JsonObject();
+                    fallbackItem.addProperty("type", "string");
+                    prop.add("items", fallbackItem);
+                }
+            } else if ("object".equals(type) && !prop.has("properties")) {
+                JsonObject nestedProps = new JsonObject();
+                if ("create_activity".equals(toolName) && "options".equals(key)) {
+                    String[] flags = {"toolbar", "fullscreen", "drawer", "fab"};
+                    for (String flag : flags) {
+                        JsonObject bProp = new JsonObject();
+                        bProp.addProperty("type", "boolean");
+                        nestedProps.add(flag, bProp);
+                    }
+                }
+                prop.add("properties", nestedProps);
+            }
+        }
+        return schema;
     }
 
     public static JsonObject execute(String scId, String toolName, JsonObject args) {

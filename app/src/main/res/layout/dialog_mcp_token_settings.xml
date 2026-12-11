@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="The Access Token authenticates requests from your AI assistant (Cursor, Windsurf, Claude). Sketchware Plus manages this automatically, but you can view or customize it here."
+        android:text="The Access Token authenticates your AI assistant (Gemini OAuth sign-in, Claude, Cursor, Windsurf). Changing or regenerating it will also revoke active OAuth sessions."
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant" />
 

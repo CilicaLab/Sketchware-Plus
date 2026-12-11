@@ -1,6 +1,9 @@
 package sketchware.plus.ai.mcp;
 
+import android.content.Context;
+
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -16,9 +19,12 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
@@ -27,10 +33,13 @@ import java.util.concurrent.Executors;
 /**
  * Embedded localhost MCP (Model Context Protocol) JSON-RPC 2.0 server.
  * Supports:
- *  - Streamable HTTP (POST/DELETE /mcp), POST /messages, GET /health, GET /mcp
- *  - Authentication via X-API-Key, Authorization: Bearer <key>, or ?api_key=<key>
- *  - Full Browser CORS (Access-Control-Allow-Origin: *, Access-Control-Allow-Headers: *,
- *    Access-Control-Allow-Private-Network: true)
+ *  - Streamable HTTP (POST/GET/HEAD/DELETE /mcp), POST /messages, GET /sse, GET /health
+ *  - MCP Protocol Version Negotiation (2025-11-25, 2025-06-18, 2025-03-26, 2024-11-05)
+ *  - Full OAuth 2.1 Authorization Server (RFC 9728, RFC 8414, RFC 7591 DCR, PKCE S256, RFC 7009)
+ *    for Google Gemini Web/Mobile App, Gemini Enterprise, Claude Web/Desktop, and ChatGPT
+ *  - Direct API Key authentication via X-API-Key, Authorization: Bearer <key>, or ?api_key=<key>
+ *    for Cursor, Windsurf, Gemini CLI, and custom agents
+ *  - Full Browser CORS (Access-Control-Allow-Origin: *, Access-Control-Expose-Headers: *, WWW-Authenticate, ...)
  */
 public final class McpServer {
 
@@ -39,10 +48,20 @@ public final class McpServer {
     }
 
     public static final int DEFAULT_PORT = 8765;
+    public static final String DEFAULT_PROTOCOL_VERSION = "2025-06-18";
+    public static final String LATEST_PROTOCOL_VERSION = "2025-11-25";
+    private static final Set<String> SUPPORTED_PROTOCOL_VERSIONS = new HashSet<>(Arrays.asList(
+            "2025-11-25",
+            "2025-06-18",
+            "2025-03-26",
+            "2024-11-05"
+    ));
+
     private static final Gson GSON = new Gson();
     private static final McpServer INSTANCE = new McpServer();
 
     private final CopyOnWriteArrayList<StatusListener> listeners = new CopyOnWriteArrayList<>();
+    private final McpOAuthManager oauthManager = new McpOAuthManager();
     private volatile ServerSocket serverSocket;
     private volatile ExecutorService workerPool;
     private volatile Thread acceptThread;
@@ -57,6 +76,24 @@ public final class McpServer {
 
     public static McpServer getInstance() {
         return INSTANCE;
+    }
+
+    public void init(Context context) {
+        if (context != null) {
+            oauthManager.init(context);
+        }
+    }
+
+    public void onApiKeyChanged(String newApiKey) {
+        String normalized = newApiKey != null ? newApiKey.trim() : "";
+        if (!normalized.equals(this.apiKey)) {
+            this.apiKey = normalized;
+            oauthManager.revokeAllTokens();
+        }
+    }
+
+    public McpOAuthManager getOAuthManager() {
+        return oauthManager;
     }
 
     public void addStatusListener(StatusListener listener) {
@@ -190,15 +227,17 @@ public final class McpServer {
             return true;
         }
         String xApiKey = headers.get("x-api-key");
-        if (expected.equals(xApiKey)) {
+        if (xApiKey != null && (expected.equals(xApiKey) || oauthManager.isValidAccessToken(xApiKey))) {
             return true;
         }
         String auth = headers.get("authorization");
         if (auth != null) {
-            if (auth.equals(expected)) return true;
-            if (auth.regionMatches(true, 0, "Bearer ", 0, 7)
-                    && expected.equals(auth.substring(7).trim())) {
-                return true;
+            if (expected.equals(auth) || oauthManager.isValidAccessToken(auth)) return true;
+            if (auth.regionMatches(true, 0, "Bearer ", 0, 7)) {
+                String token = auth.substring(7).trim();
+                if (expected.equals(token) || oauthManager.isValidAccessToken(token)) {
+                    return true;
+                }
             }
         }
         String qKey = queryParams.get("api_key");
@@ -206,7 +245,49 @@ public final class McpServer {
         if (qKey == null) qKey = queryParams.get("key");
         if (qKey == null) qKey = queryParams.get("token");
         if (qKey == null) qKey = queryParams.get("auth");
-        return expected.equals(qKey);
+        return qKey != null && (expected.equals(qKey) || oauthManager.isValidAccessToken(qKey));
+    }
+
+    private String resolvePublicOrigin(Map<String, String> headers) {
+        String host = headers.get("x-forwarded-host");
+        if (host == null || host.trim().isEmpty()) {
+            host = headers.get("host");
+        }
+        if (host != null) {
+            host = host.trim();
+            int comma = host.indexOf(',');
+            if (comma > 0) host = host.substring(0, comma).trim();
+            String lower = host.toLowerCase(Locale.US);
+            if (!lower.isEmpty() && !lower.startsWith("127.0.0.1") && !lower.startsWith("localhost")) {
+                String proto = headers.get("x-forwarded-proto");
+                if (proto != null && !proto.trim().isEmpty()) {
+                    int pComma = proto.indexOf(',');
+                    proto = (pComma > 0 ? proto.substring(0, pComma) : proto).trim().toLowerCase(Locale.US);
+                } else {
+                    proto = "https";
+                }
+                return proto + "://" + host;
+            }
+        }
+        String tunnelBase = TunnelManager.getInstance().getPublicBaseUrl();
+        if (tunnelBase != null && !tunnelBase.trim().isEmpty()) {
+            String trimmed = tunnelBase.trim();
+            while (trimmed.endsWith("/") && trimmed.length() > 1) {
+                trimmed = trimmed.substring(0, trimmed.length() - 1);
+            }
+            return trimmed;
+        }
+        return "http://127.0.0.1:" + currentPort;
+    }
+
+    private static String negotiateProtocolVersion(String requested) {
+        if (requested != null) {
+            String trimmed = requested.trim();
+            if (SUPPORTED_PROTOCOL_VERSIONS.contains(trimmed)) {
+                return trimmed;
+            }
+        }
+        return DEFAULT_PROTOCOL_VERSION;
     }
 
     private void handleClient(Socket socket) {
@@ -221,6 +302,7 @@ public final class McpServer {
             String[] parts = requestLine.split(" ");
             if (parts.length < 2) return;
             String method = parts[0].toUpperCase(Locale.US);
+            boolean isHead = "HEAD".equals(method);
             String rawPath = parts[1];
             String path = rawPath;
             Map<String, String> queryParams = new HashMap<>();
@@ -247,113 +329,258 @@ public final class McpServer {
             if (activeSession == null || activeSession.isEmpty()) {
                 activeSession = this.sessionId;
             }
+            String protocolVersion = negotiateProtocolVersion(headers.get("mcp-protocol-version"));
+            String publicOrigin = resolvePublicOrigin(headers);
 
-            // CORS preflight must always succeed without auth
+            // 1) CORS preflight must always succeed without auth
             if ("OPTIONS".equals(method)) {
-                writeHttpResponse(out, 204, "No Content", "text/plain", new byte[0], activeSession);
+                writeHttpResponse(out, 204, "No Content", "text/plain", new byte[0],
+                        activeSession, protocolVersion, null, false);
                 return;
             }
 
-            if ("GET".equals(method) && ("/health".equals(path) || "/".equals(path) || "/mcp".equals(path) || "/sse".equals(path) || "/messages".equals(path))) {
-                String accept = headers.get("accept");
-                if (accept != null && accept.contains("text/event-stream")) {
-                    writeSsePing(out, activeSession);
+            // 2) Public health check endpoint
+            if (("GET".equals(method) || isHead) && "/health".equals(path)) {
+                JsonObject health = buildHealthJson(publicOrigin);
+                writeHttpResponse(out, 200, "OK", "application/json",
+                        GSON.toJson(health).getBytes(StandardCharsets.UTF_8),
+                        activeSession, protocolVersion, null, isHead);
+                return;
+            }
+
+            // 3) OAuth 2.1 Discovery Endpoints (RFC 9728 & RFC 8414 / OIDC) — must be unauthenticated
+            if ("GET".equals(method) || isHead) {
+                if (path.equals("/.well-known/oauth-protected-resource")
+                        || path.startsWith("/.well-known/oauth-protected-resource/")) {
+                    String resourcePath = "/mcp";
+                    String prefix = "/.well-known/oauth-protected-resource";
+                    if (path.length() > prefix.length()) {
+                        resourcePath = path.substring(prefix.length());
+                    }
+                    String meta = oauthManager.buildProtectedResourceMetadata(publicOrigin, resourcePath);
+                    writeHttpResponse(out, 200, "OK", "application/json",
+                            meta.getBytes(StandardCharsets.UTF_8),
+                            activeSession, protocolVersion, null, isHead);
                     return;
                 }
-                JsonObject health = new JsonObject();
-                health.addProperty("status", "ok");
-                health.addProperty("server", "Sketchware-Plus-MCP");
-                health.addProperty("sc_id", activeScId);
-                health.addProperty("port", currentPort);
-                health.addProperty("endpoint", getEndpointUrl());
-                health.addProperty("auth_required", apiKey != null && !apiKey.isEmpty());
-                health.addProperty("auto_approve", true);
-                health.addProperty("tools_count", McpToolExecutor.listTools().size());
-                writeHttpResponse(out, 200, "OK", "application/json",
-                        GSON.toJson(health).getBytes(StandardCharsets.UTF_8), activeSession);
-                return;
-            }
-
-            // Verify X-API-Key / Bearer authentication for all MCP endpoints
-            if (!isAuthorized(headers, queryParams)) {
-                writeHttpResponse(out, 401, "Unauthorized", "application/json",
-                        "{\"error\":\"Unauthorized: provide valid X-API-Key or Authorization: Bearer token\"}"
-                                .getBytes(StandardCharsets.UTF_8), activeSession);
-                return;
-            }
-
-            if ("DELETE".equals(method) && "/mcp".equals(path)) {
-                writeHttpResponse(out, 200, "OK", "application/json",
-                        "{\"status\":\"session_closed\"}".getBytes(StandardCharsets.UTF_8), activeSession);
-                return;
-            }
-
-            byte[] bodyBytes;
-            String te = headers.get("transfer-encoding");
-            if (te != null && te.toLowerCase(Locale.US).contains("chunked")) {
-                bodyBytes = readChunkedBody(in);
-            } else {
-                int contentLength = 0;
-                String cl = headers.get("content-length");
-                if (cl != null) {
-                    try {
-                        contentLength = Integer.parseInt(cl);
-                    } catch (NumberFormatException ignored) {
-                    }
+                if (path.equals("/.well-known/oauth-authorization-server")
+                        || path.startsWith("/.well-known/oauth-authorization-server/")
+                        || path.equals("/.well-known/openid-configuration")
+                        || path.endsWith("/.well-known/openid-configuration")) {
+                    String meta = oauthManager.buildAuthorizationServerMetadata(publicOrigin);
+                    writeHttpResponse(out, 200, "OK", "application/json",
+                            meta.getBytes(StandardCharsets.UTF_8),
+                            activeSession, protocolVersion, null, isHead);
+                    return;
                 }
-                bodyBytes = readExactBytes(in, contentLength);
+            }
+
+            // Read request body for POST/PUT/DELETE before routing OAuth/MCP endpoints
+            byte[] bodyBytes = new byte[0];
+            if ("POST".equals(method) || "PUT".equals(method) || "PATCH".equals(method) || "DELETE".equals(method)) {
+                bodyBytes = readRequestBody(in, headers);
             }
             String body = new String(bodyBytes, StandardCharsets.UTF_8).trim();
 
+            // 4) OAuth 2.1 Endpoints (/oauth/register, /oauth/authorize, /oauth/token, /oauth/revoke)
+            if ("/oauth/register".equals(path) && "POST".equals(method)) {
+                writeOAuthResult(out, oauthManager.handleRegister(body), activeSession, protocolVersion, false);
+                return;
+            }
+            if ("/oauth/authorize".equals(path)) {
+                if ("GET".equals(method) || isHead) {
+                    writeOAuthResult(out, oauthManager.handleAuthorizeGet(queryParams, this.apiKey),
+                            activeSession, protocolVersion, isHead);
+                    return;
+                }
+                if ("POST".equals(method)) {
+                    writeOAuthResult(out, oauthManager.handleAuthorizePost(publicOrigin, body, this.apiKey),
+                            activeSession, protocolVersion, false);
+                    return;
+                }
+            }
+            if ("/oauth/token".equals(path) && "POST".equals(method)) {
+                writeOAuthResult(out, oauthManager.handleToken(headers, body, this.apiKey),
+                        activeSession, protocolVersion, false);
+                return;
+            }
+            if ("/oauth/revoke".equals(path) && "POST".equals(method)) {
+                writeOAuthResult(out, oauthManager.handleRevoke(headers, body),
+                        activeSession, protocolVersion, false);
+                return;
+            }
+
+            // 5) Verify Authentication (OAuth 2.1 Bearer token OR X-API-Key / Bearer API key / query param)
+            //    Return RFC 9728 WWW-Authenticate header on 401 so Gemini/Claude/ChatGPT discover OAuth automatically!
+            if (!isAuthorized(headers, queryParams)) {
+                Map<String, String> challengeHeaders = new HashMap<>();
+                String resourceMetaPath = ("/".equals(path) || path.isEmpty()) ? "/mcp" : path;
+                String wwwAuth = "Bearer resource_metadata=\"" + publicOrigin
+                        + "/.well-known/oauth-protected-resource" + resourceMetaPath
+                        + "\", scope=\"" + McpOAuthManager.SCOPE_MCP + "\"";
+                challengeHeaders.put("WWW-Authenticate", wwwAuth);
+                byte[] errBody = "{\"error\":\"unauthorized\",\"error_description\":\"Provide an OAuth 2.1 Bearer token or X-API-Key\"}"
+                        .getBytes(StandardCharsets.UTF_8);
+                writeHttpResponse(out, 401, "Unauthorized", "application/json",
+                        errBody, activeSession, protocolVersion, challengeHeaders, isHead);
+                return;
+            }
+
+            // 6) Authenticated HEAD on MCP endpoints (used by Gemini App & probes to verify endpoint)
+            if (isHead && ("/mcp".equals(path) || "/".equals(path) || "/messages".equals(path) || "/sse".equals(path))) {
+                writeHttpResponse(out, 200, "OK", "application/json", new byte[0],
+                        activeSession, protocolVersion, null, true);
+                return;
+            }
+
+            // 7) Authenticated GET on /sse (legacy SSE transport)
+            if ("GET".equals(method) && "/sse".equals(path)) {
+                writeSseStream(out, activeSession, protocolVersion);
+                return;
+            }
+
+            // 8) Authenticated GET on /mcp, /, /messages
+            if ("GET".equals(method) && ("/mcp".equals(path) || "/".equals(path) || "/messages".equals(path))) {
+                String accept = headers.get("accept");
+                if (accept != null && accept.toLowerCase(Locale.US).contains("text/event-stream")) {
+                    // Per MCP Streamable HTTP spec (2025-03-26+), servers that do not offer
+                    // server-initiated SSE streams on GET /mcp SHOULD return 405 Method Not Allowed.
+                    Map<String, String> extra = new HashMap<>();
+                    extra.put("Allow", "POST, DELETE, OPTIONS");
+                    writeHttpResponse(out, 405, "Method Not Allowed", "application/json",
+                            "{\"error\":\"Use POST /mcp for Streamable HTTP JSON-RPC requests\"}"
+                                    .getBytes(StandardCharsets.UTF_8),
+                            activeSession, protocolVersion, extra, false);
+                    return;
+                }
+                JsonObject health = buildHealthJson(publicOrigin);
+                writeHttpResponse(out, 200, "OK", "application/json",
+                        GSON.toJson(health).getBytes(StandardCharsets.UTF_8),
+                        activeSession, protocolVersion, null, false);
+                return;
+            }
+
+            // 9) Authenticated DELETE /mcp (session close)
+            if ("DELETE".equals(method) && ("/mcp".equals(path) || "/".equals(path))) {
+                writeHttpResponse(out, 200, "OK", "application/json",
+                        "{\"status\":\"session_closed\"}".getBytes(StandardCharsets.UTF_8),
+                        activeSession, protocolVersion, null, false);
+                return;
+            }
+
+            // 10) Authenticated POST /mcp, /messages, / (JSON-RPC 2.0 Streamable HTTP)
             if ("POST".equals(method) && ("/mcp".equals(path) || "/messages".equals(path) || "/".equals(path))) {
-                String jsonResponse = handleJsonRpc(body);
+                String[] negotiatedOut = {protocolVersion};
+                String jsonResponse = handleJsonRpcPayload(body, negotiatedOut);
                 if (jsonResponse == null) {
-                    writeHttpResponse(out, 202, "Accepted", "application/json", new byte[0], activeSession);
+                    writeHttpResponse(out, 202, "Accepted", null, new byte[0],
+                            activeSession, negotiatedOut[0], null, false);
                 } else {
                     writeHttpResponse(out, 200, "OK", "application/json",
-                            jsonResponse.getBytes(StandardCharsets.UTF_8), activeSession);
+                            jsonResponse.getBytes(StandardCharsets.UTF_8),
+                            activeSession, negotiatedOut[0], null, false);
                 }
                 return;
             }
 
             writeHttpResponse(out, 404, "Not Found", "application/json",
                     "{\"error\":\"Not found. Use POST /mcp or GET /health\"}".getBytes(StandardCharsets.UTF_8),
-                    activeSession);
+                    activeSession, protocolVersion, null, isHead);
         } catch (Throwable t) {
             try {
                 String err = jsonRpcError(null, -32603, t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName());
                 writeHttpResponse(socket.getOutputStream(), 500, "Internal Server Error",
-                        "application/json", err.getBytes(StandardCharsets.UTF_8), this.sessionId);
+                        "application/json", err.getBytes(StandardCharsets.UTF_8),
+                        this.sessionId, DEFAULT_PROTOCOL_VERSION, null, false);
             } catch (Throwable ignored) {
             }
         }
     }
 
-    private String handleJsonRpc(String body) {
+    private JsonObject buildHealthJson(String publicOrigin) {
+        JsonObject health = new JsonObject();
+        health.addProperty("status", "ok");
+        health.addProperty("server", "Sketchware-Plus-MCP");
+        health.addProperty("sc_id", activeScId);
+        health.addProperty("port", currentPort);
+        health.addProperty("endpoint", publicOrigin + "/mcp");
+        health.addProperty("auth_required", apiKey != null && !apiKey.isEmpty());
+        health.addProperty("oauth_enabled", true);
+        health.addProperty("auto_approve", true);
+        health.addProperty("tools_count", McpToolExecutor.listTools().size());
+        return health;
+    }
+
+    private String handleJsonRpcPayload(String body, String[] negotiatedOut) {
+        if (body == null || body.isEmpty()) {
+            return jsonRpcError(null, -32700, "Empty JSON-RPC body");
+        }
+        try {
+            JsonElement parsed = JsonParser.parseString(body);
+            if (parsed.isJsonArray()) {
+                JsonArray batch = parsed.getAsJsonArray();
+                JsonArray responses = new JsonArray();
+                for (JsonElement el : batch) {
+                    if (!el.isJsonObject()) continue;
+                    String single = handleSingleJsonRpc(el.getAsJsonObject(), negotiatedOut);
+                    if (single != null) {
+                        responses.add(JsonParser.parseString(single));
+                    }
+                }
+                if (responses.size() == 0) return null;
+                return GSON.toJson(responses);
+            } else if (parsed.isJsonObject()) {
+                return handleSingleJsonRpc(parsed.getAsJsonObject(), negotiatedOut);
+            } else {
+                return jsonRpcError(null, -32600, "Invalid JSON-RPC request");
+            }
+        } catch (Exception e) {
+            return jsonRpcError(null, -32700, "Parse error: " + (e.getMessage() != null ? e.getMessage() : e.toString()));
+        }
+    }
+
+    private String handleSingleJsonRpc(JsonObject req, String[] negotiatedOut) {
         JsonElement id = null;
         try {
-            JsonObject req = JsonParser.parseString(body).getAsJsonObject();
             id = req.has("id") ? req.get("id") : null;
-            String method = req.has("method") ? req.get("method").getAsString() : "";
+            String method = req.has("method") && !req.get("method").isJsonNull()
+                    ? req.get("method").getAsString()
+                    : "";
             JsonObject params = (req.has("params") && req.get("params").isJsonObject())
                     ? req.getAsJsonObject("params")
                     : new JsonObject();
 
-            if (method.startsWith("notifications/")) {
+            // Notifications (no response body; HTTP 202 Accepted)
+            if (method.startsWith("notifications/") || (id == null && !method.equals("initialize"))) {
                 return null;
             }
 
             JsonObject result;
             switch (method) {
                 case "initialize": {
+                    String requestedVersion = (params.has("protocolVersion") && params.get("protocolVersion").isJsonPrimitive())
+                            ? params.get("protocolVersion").getAsString()
+                            : null;
+                    String chosenVersion;
+                    if (requestedVersion != null && SUPPORTED_PROTOCOL_VERSIONS.contains(requestedVersion)) {
+                        chosenVersion = requestedVersion;
+                    } else if (requestedVersion != null && requestedVersion.compareTo(LATEST_PROTOCOL_VERSION) > 0) {
+                        chosenVersion = LATEST_PROTOCOL_VERSION;
+                    } else {
+                        chosenVersion = DEFAULT_PROTOCOL_VERSION;
+                    }
+                    negotiatedOut[0] = chosenVersion;
+
                     result = new JsonObject();
-                    result.addProperty("protocolVersion", "2024-11-05");
+                    result.addProperty("protocolVersion", chosenVersion);
                     JsonObject caps = new JsonObject();
-                    caps.add("tools", new JsonObject());
+                    JsonObject toolsCap = new JsonObject();
+                    toolsCap.addProperty("listChanged", false);
+                    caps.add("tools", toolsCap);
                     result.add("capabilities", caps);
                     JsonObject serverInfo = new JsonObject();
                     serverInfo.addProperty("name", "sketchware-plus-mcp");
-                    serverInfo.addProperty("version", "1.0.0");
+                    serverInfo.addProperty("version", "1.1.0");
                     result.add("serverInfo", serverInfo);
                     break;
                 }
@@ -372,6 +599,25 @@ public final class McpServer {
                             ? params.getAsJsonObject("arguments")
                             : new JsonObject();
                     result = McpToolExecutor.execute(activeScId, toolName, toolArgs);
+                    break;
+                }
+                case "resources/list": {
+                    result = new JsonObject();
+                    result.add("resources", new JsonArray());
+                    break;
+                }
+                case "resources/templates/list": {
+                    result = new JsonObject();
+                    result.add("resourceTemplates", new JsonArray());
+                    break;
+                }
+                case "prompts/list": {
+                    result = new JsonObject();
+                    result.add("prompts", new JsonArray());
+                    break;
+                }
+                case "logging/setLevel": {
+                    result = new JsonObject();
                     break;
                 }
                 default: {
@@ -415,20 +661,43 @@ public final class McpServer {
         }
     }
 
-    private static void writeSsePing(OutputStream out, String mcpSessionId) throws IOException {
+    private void writeSseStream(OutputStream out, String mcpSessionId, String protocolVersion) throws IOException {
         String header = "HTTP/1.1 200 OK\r\n"
                 + "Content-Type: text/event-stream; charset=utf-8\r\n"
                 + "Cache-Control: no-cache\r\n"
                 + "Connection: keep-alive\r\n"
                 + "Access-Control-Allow-Origin: *\r\n"
                 + "Access-Control-Allow-Headers: *\r\n"
-                + "Access-Control-Expose-Headers: *\r\n"
+                + "Access-Control-Expose-Headers: *, WWW-Authenticate, Mcp-Session-Id, MCP-Protocol-Version\r\n"
                 + "Access-Control-Allow-Private-Network: true\r\n"
                 + "Mcp-Session-Id: " + (mcpSessionId != null ? mcpSessionId : "") + "\r\n"
-                + "MCP-Protocol-Version: 2024-11-05\r\n\r\n"
-                + "event: endpoint\r\ndata: /mcp\r\n\r\n";
+                + "MCP-Protocol-Version: " + protocolVersion + "\r\n\r\n"
+                + "event: endpoint\r\ndata: /messages\r\n\r\n";
         out.write(header.getBytes(StandardCharsets.US_ASCII));
         out.flush();
+
+        // Keep legacy SSE connection alive with periodic comments until peer disconnects or server stops
+        byte[] ping = ": keepalive\n\n".getBytes(StandardCharsets.US_ASCII);
+        while (running) {
+            try {
+                Thread.sleep(20_000);
+                out.write(ping);
+                out.flush();
+            } catch (Exception e) {
+                break;
+            }
+        }
+    }
+
+    private static void writeOAuthResult(
+            OutputStream out,
+            McpOAuthManager.HttpResult res,
+            String mcpSessionId,
+            String protocolVersion,
+            boolean headOnly
+    ) throws IOException {
+        writeHttpResponse(out, res.statusCode, res.statusText, res.contentType,
+                res.body, mcpSessionId, protocolVersion, res.extraHeaders, headOnly);
     }
 
     private static void writeHttpResponse(
@@ -437,22 +706,53 @@ public final class McpServer {
             String status,
             String contentType,
             byte[] body,
-            String mcpSessionId
+            String mcpSessionId,
+            String protocolVersion,
+            Map<String, String> extraHeaders,
+            boolean headOnly
     ) throws IOException {
-        String header = "HTTP/1.1 " + code + " " + status + "\r\n"
-                + "Content-Type: " + contentType + "; charset=utf-8\r\n"
-                + "Content-Length: " + body.length + "\r\n"
-                + "Access-Control-Allow-Origin: *\r\n"
-                + "Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS\r\n"
-                + "Access-Control-Allow-Headers: *\r\n"
-                + "Access-Control-Expose-Headers: *\r\n"
-                + "Access-Control-Allow-Private-Network: true\r\n"
-                + "Mcp-Session-Id: " + (mcpSessionId != null ? mcpSessionId : "") + "\r\n"
-                + "MCP-Protocol-Version: 2024-11-05\r\n"
-                + "Connection: close\r\n\r\n";
-        out.write(header.getBytes(StandardCharsets.US_ASCII));
-        if (body.length > 0) out.write(body);
+        StringBuilder sb = new StringBuilder();
+        sb.append("HTTP/1.1 ").append(code).append(' ').append(status).append("\r\n");
+        if (contentType != null && !contentType.isEmpty()) {
+            sb.append("Content-Type: ").append(contentType).append("; charset=utf-8\r\n");
+        }
+        sb.append("Content-Length: ").append(body != null ? body.length : 0).append("\r\n");
+        sb.append("Access-Control-Allow-Origin: *\r\n");
+        sb.append("Access-Control-Allow-Methods: GET, POST, DELETE, HEAD, OPTIONS\r\n");
+        sb.append("Access-Control-Allow-Headers: *\r\n");
+        sb.append("Access-Control-Expose-Headers: *, WWW-Authenticate, Mcp-Session-Id, MCP-Protocol-Version\r\n");
+        sb.append("Access-Control-Allow-Private-Network: true\r\n");
+        sb.append("Mcp-Session-Id: ").append(mcpSessionId != null ? mcpSessionId : "").append("\r\n");
+        sb.append("MCP-Protocol-Version: ").append(protocolVersion != null ? protocolVersion : DEFAULT_PROTOCOL_VERSION).append("\r\n");
+        if (extraHeaders != null) {
+            for (Map.Entry<String, String> e : extraHeaders.entrySet()) {
+                if (e.getKey() != null && e.getValue() != null) {
+                    sb.append(e.getKey()).append(": ").append(e.getValue()).append("\r\n");
+                }
+            }
+        }
+        sb.append("Connection: close\r\n\r\n");
+        out.write(sb.toString().getBytes(StandardCharsets.US_ASCII));
+        if (!headOnly && body != null && body.length > 0) {
+            out.write(body);
+        }
         out.flush();
+    }
+
+    private static byte[] readRequestBody(InputStream in, Map<String, String> headers) throws IOException {
+        String te = headers.get("transfer-encoding");
+        if (te != null && te.toLowerCase(Locale.US).contains("chunked")) {
+            return readChunkedBody(in);
+        }
+        int contentLength = 0;
+        String cl = headers.get("content-length");
+        if (cl != null) {
+            try {
+                contentLength = Integer.parseInt(cl.trim());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return readExactBytes(in, contentLength);
     }
 
     private static String readLine(InputStream in) throws IOException {

@@ -71,6 +71,10 @@ public class McpManagerActivity extends BaseAppCompatActivity
         currentApiKeyText(); // Ensures key is initialized in prefs
 
         McpServer server = McpServer.getInstance();
+        server.init(this);
+        if (!isServerRunning()) {
+            TunnelManager.getInstance().prewarm(this);
+        }
 
         binding.btnToggleServer.setOnClickListener(v -> toggleServer());
         binding.btnTokenSettings.setOnClickListener(v -> showAccessTokenDialog());
@@ -80,7 +84,8 @@ public class McpManagerActivity extends BaseAppCompatActivity
                 return;
             }
             TunnelManager.clearSavedCredentials(this);
-            SketchwareUtil.toast("Saved tunnel URL cleared. Next start will generate a fresh endpoint.");
+            TunnelManager.getInstance().prewarm(this);
+            SketchwareUtil.toast("Generating fresh endpoint in background. Tap Start to connect.");
         });
         binding.btnCopyUrl.setOnClickListener(v -> {
             String pub = TunnelManager.getInstance().getPublicMcpUrl();
@@ -97,6 +102,7 @@ public class McpManagerActivity extends BaseAppCompatActivity
                     + key + "\"\n      }\n    }\n  }\n}";
             copyText("MCP JSON Config", json);
         });
+        binding.btnGeminiSetup.setOnClickListener(v -> showGeminiSetupDialog());
         binding.btnClearLog.setOnClickListener(v -> {
             if (scId != null && !scId.trim().isEmpty()) {
                 ioExecutor.execute(() -> McpLog.clear(scId));
@@ -116,6 +122,67 @@ public class McpManagerActivity extends BaseAppCompatActivity
         }
     }
 
+    private void showGeminiSetupDialog() {
+        String pub = TunnelManager.getInstance().getPublicMcpUrl();
+        String url = !pub.isEmpty() ? pub : McpServer.getInstance().getEndpointUrl();
+        String clientId = McpOAuthManager.STATIC_CLIENT_ID;
+        String key = currentApiKeyText();
+        boolean isPublic = !pub.isEmpty();
+        String cliCommand = "gemini mcp add --transport http --header \"X-API-Key: " + key + "\" sketchware-plus " + url;
+
+        com.google.android.material.bottomsheet.BottomSheetDialog sheet =
+                new com.google.android.material.bottomsheet.BottomSheetDialog(this);
+        View sheetView = getLayoutInflater().inflate(R.layout.dialog_mcp_gemini_setup, null);
+        sheet.setContentView(sheetView);
+
+        View offlineBanner = sheetView.findViewById(R.id.gemini_offline_banner);
+        TextView urlText = sheetView.findViewById(R.id.gemini_url_text);
+        TextView clientIdText = sheetView.findViewById(R.id.gemini_client_id_text);
+        TextView tokenText = sheetView.findViewById(R.id.gemini_token_text);
+        TextView cliText = sheetView.findViewById(R.id.gemini_cli_text);
+
+        MaterialButton btnCopyUrl = sheetView.findViewById(R.id.btn_copy_gemini_url);
+        MaterialButton btnCopyClientId = sheetView.findViewById(R.id.btn_copy_gemini_client_id);
+        MaterialButton btnCopyToken = sheetView.findViewById(R.id.btn_copy_gemini_token);
+        MaterialButton btnCopyCli = sheetView.findViewById(R.id.btn_copy_gemini_cli);
+        MaterialButton btnClose = sheetView.findViewById(R.id.btn_gemini_close);
+        MaterialButton btnDone = sheetView.findViewById(R.id.btn_gemini_done);
+
+        offlineBanner.setVisibility(isPublic ? View.GONE : View.VISIBLE);
+        urlText.setText(url);
+        clientIdText.setText(clientId);
+        tokenText.setText(key);
+        cliText.setText(cliCommand);
+
+        btnCopyUrl.setOnClickListener(v -> copyWithFeedback(btnCopyUrl, "Copy", "Gemini MCP URL", url));
+        btnCopyClientId.setOnClickListener(v -> copyWithFeedback(btnCopyClientId, "Copy ID", "OAuth Client ID", clientId));
+        btnCopyToken.setOnClickListener(v -> copyWithFeedback(btnCopyToken, "Copy", "Access Token", key));
+        btnCopyCli.setOnClickListener(v -> copyWithFeedback(btnCopyCli, "Copy", "Gemini CLI Command", cliCommand));
+        btnClose.setOnClickListener(v -> sheet.dismiss());
+        btnDone.setOnClickListener(v -> sheet.dismiss());
+
+        sheet.setOnShowListener(d -> {
+            View bottomSheet = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bottomSheet != null) {
+                com.google.android.material.bottomsheet.BottomSheetBehavior<View> behavior =
+                        com.google.android.material.bottomsheet.BottomSheetBehavior.from(bottomSheet);
+                behavior.setSkipCollapsed(true);
+                behavior.setState(com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED);
+            }
+        });
+        sheet.show();
+    }
+
+    private void copyWithFeedback(MaterialButton button, String defaultLabel, String clipLabel, String text) {
+        copyText(clipLabel, text);
+        button.setText("Copied");
+        button.postDelayed(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                button.setText(defaultLabel);
+            }
+        }, 1500);
+    }
+
     private void showAccessTokenDialog() {
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_mcp_token_settings, null);
         com.google.android.material.textfield.TextInputEditText tokenInput = dialogView.findViewById(R.id.token_input);
@@ -132,6 +199,7 @@ public class McpManagerActivity extends BaseAppCompatActivity
             String fresh = generateApiKey();
             tokenInput.setText(fresh);
             prefs.edit().putString(KEY_API_KEY, fresh).apply();
+            McpServer.getInstance().onApiKeyChanged(fresh);
             SketchwareUtil.toast("New Access Token generated");
         });
 
@@ -142,6 +210,7 @@ public class McpManagerActivity extends BaseAppCompatActivity
                     String val = tokenInput.getText() != null ? tokenInput.getText().toString().trim() : "";
                     if (!val.isEmpty()) {
                         prefs.edit().putString(KEY_API_KEY, val).apply();
+                        McpServer.getInstance().onApiKeyChanged(val);
                         SketchwareUtil.toast("Access Token saved");
                     }
                 })
@@ -278,8 +347,9 @@ public class McpManagerActivity extends BaseAppCompatActivity
         new MaterialAlertDialogBuilder(this)
                 .setTitle("New Endpoint URL Generated")
                 .setMessage("Your previous AI Bridge domain expired after a long period of inactivity. A new endpoint URL has been generated:\n\n"
-                        + newUrl + "\n\nPlease update the configuration in Cursor, Windsurf, or Claude Desktop.")
-                .setPositiveButton("Copy JSON Config", (d, w) -> {
+                        + newUrl + "\n\nPlease update the URL/configuration in Gemini, Claude, Cursor, or Windsurf.")
+                .setPositiveButton("Copy URL", (d, w) -> copyText("Bridge Endpoint URL", newUrl))
+                .setNeutralButton("Copy JSON Config", (d, w) -> {
                     String key = currentApiKeyText();
                     String json = "{\n  \"mcpServers\": {\n    \"sketchware-plus\": {\n      \"url\": \""
                             + newUrl + "\",\n      \"headers\": {\n        \"X-API-Key\": \""

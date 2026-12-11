@@ -71,7 +71,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="The Model Context Protocol (MCP) connects external AI assistants (Cursor, Windsurf, Claude Desktop, AI agents) directly to your active Sketchware project over secure HTTPS. Your AI assistant can inspect source code, modify UI layouts, run builds, and manage project files in real time."
+                        android:text="The Model Context Protocol (MCP) connects external AI assistants (Gemini, Claude, Cursor, Windsurf, AI agents) directly to your active Sketchware project over secure HTTPS with built-in OAuth 2.1 &amp; token auth. Your AI assistant can inspect source code, modify UI layouts, run builds, and manage project files in real time."
                         android:textAppearance="?attr/textAppearanceBodySmall"
                         android:textColor="?attr/colorOnSecondaryContainer" />
 
@@ -92,7 +92,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="1. Tap 'Start AI Bridge' below to generate your secure Cloudflare HTTPS URL.\n2. Tap 'Copy JSON Config' to copy your settings.\n3. Paste the config into Cursor (~/.cursor/mcp.json) or Claude Desktop and start prompt-editing your project!"
+                        android:text="1. Tap 'Start AI Bridge' below to generate your secure HTTPS MCP URL.\n2. For Gemini App: tap 'Connect Gemini', paste the URL in gemini.google.com → Connected Apps → Custom apps (or Developer Mode), and approve with your Access Token.\n3. For Claude, Cursor, Windsurf, or Gemini CLI: tap 'Copy JSON' or 'Connect Gemini' to copy your ready-to-use config."
                         android:textAppearance="?attr/textAppearanceBodySmall"
                         android:textColor="?attr/colorOnSecondaryContainer" />
                 </LinearLayout>
@@ -204,7 +204,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="One-tap setup for Cursor, Windsurf, Claude Desktop, &amp; custom AI agents"
+                        android:text="One-tap setup for Gemini App, Gemini CLI, Claude, Cursor, &amp; Windsurf"
                         android:textAppearance="?attr/textAppearanceBodySmall"
                         android:textColor="?attr/colorOnSurfaceVariant" />
 
@@ -247,6 +247,15 @@
                             android:text="Copy JSON"
                             app:icon="@drawable/ic_mtrl_copy" />
                     </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_gemini_setup"
+                        style="?attr/materialButtonTonalStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Connect Gemini (App / CLI)"
+                        app:icon="@drawable/ic_mcp_server" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

@@ -78,6 +78,7 @@ public class McpService extends Service implements TunnelManager.Listener {
 
         executor.execute(() -> {
             try {
+                McpServer.getInstance().init(getApplicationContext());
                 McpServer.getInstance().start(scId, port, apiKey);
                 TunnelManager.getInstance().start(this, port);
             } catch (Exception e) {
@@ -131,7 +132,7 @@ public class McpService extends Service implements TunnelManager.Listener {
                     "AI Remote Bridge (MCP)",
                     NotificationManager.IMPORTANCE_LOW
             );
-            channel.setDescription("Keeps the AI Remote Bridge server running in background for Cursor, Windsurf, & Claude.");
+            channel.setDescription("Keeps the AI Remote Bridge server running in background for Gemini, Claude, Cursor, & Windsurf.");
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (nm != null) {
                 nm.createNotificationChannel(channel);
@@ -160,7 +161,7 @@ public class McpService extends Service implements TunnelManager.Listener {
         String contentText = isOnline ? publicUrl : "Establishing Secure Tunnel...";
 
         String bigText = isOnline
-                ? (renewed ? "NEW Endpoint URL Generated:\n" + publicUrl + "\n\nTap to open manager & copy new config." : "Public Endpoint:\n" + publicUrl + "\n\nConnected & ready for Cursor, Windsurf, or Claude Desktop.")
+                ? (renewed ? "NEW Endpoint URL Generated:\n" + publicUrl + "\n\nTap to open manager & copy new config." : "Public Endpoint:\n" + publicUrl + "\n\nConnected & ready for Gemini, Claude, Cursor, or Windsurf.")
                 : "Connecting secure tunnel for AI Remote Bridge...\nProject: " + (scId != null ? scId : "Global");
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)

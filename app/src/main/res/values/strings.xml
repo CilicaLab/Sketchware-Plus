@@ -2365,7 +2365,7 @@ Please try again later"</string>
     <string name="mcp_manager_title">AI Remote Bridge (MCP)</string>
     <string name="mcp_manager_start">Start AI Bridge</string>
     <string name="mcp_manager_stop">Stop AI Bridge</string>
-    <string name="mcp_manager_auto_approve_note">Connect Cursor, Windsurf, &amp; Claude Desktop to your project over MCP</string>
+    <string name="mcp_manager_auto_approve_note">Connect Gemini, Claude, Cursor, &amp; Windsurf to your project over MCP</string>
     <string name="mcp_manager_action_log_title">AI Action History &amp; Undo</string>
     <string name="mcp_manager_no_actions">No AI actions recorded for this project yet.</string>
 
