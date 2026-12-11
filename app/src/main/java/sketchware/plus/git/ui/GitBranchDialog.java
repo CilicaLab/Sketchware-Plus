@@ -159,7 +159,7 @@ public class GitBranchDialog {
                         mainHandler.post(() -> {
                             progressBar.setVisibility(View.GONE);
                             listView.setVisibility(View.VISIBLE);
-                            tvCurrentValue.setText("🌿 " + currentBranch + "  (Active)");
+                            tvCurrentValue.setText(currentBranch + "  (Active)");
 
                             BranchAdapter adapter = new BranchAdapter(context, items);
                             listView.setAdapter(adapter);

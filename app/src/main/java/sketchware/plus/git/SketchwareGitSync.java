@@ -1,7 +1,6 @@
 package sketchware.plus.git;
 
 import android.content.Context;
-import android.os.Environment;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -23,15 +22,15 @@ public class SketchwareGitSync {
     private static final String TAG = "SketchwareGitSync";
 
     public static File getGitRepoDir(String scId) {
-        return new File(Environment.getExternalStorageDirectory(), ".sketchware/git/" + scId);
+        return new File(FileUtil.getExternalStorageDir(), ".sketchware/git/" + scId);
     }
 
     public static File getSketchwareDataDir(String scId) {
-        return new File(Environment.getExternalStorageDirectory(), ".sketchware/data/" + scId);
+        return new File(FileUtil.getExternalStorageDir(), ".sketchware/data/" + scId);
     }
 
     public static File getSketchwareMyscDir(String scId) {
-        return new File(Environment.getExternalStorageDirectory(), ".sketchware/mysc/list/" + scId);
+        return new File(FileUtil.getExternalStorageDir(), ".sketchware/mysc/list/" + scId);
     }
 
     /**
@@ -142,6 +141,22 @@ public class SketchwareGitSync {
     }
 
     /**
+     * Encrypts a plain-text JSON string into Sketchware's native AES-encrypted binary metadata format.
+     */
+    public static byte[] encryptMetadata(String jsonContent) {
+        if (jsonContent == null || jsonContent.trim().isEmpty()) return null;
+        try {
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding");
+            byte[] key = "sketchwaresecure".getBytes(StandardCharsets.UTF_8);
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, new javax.crypto.spec.SecretKeySpec(key, "AES"), new javax.crypto.spec.IvParameterSpec(key));
+            return cipher.doFinal(jsonContent.trim().getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to encrypt metadata: " + e.getMessage(), e);
+            return null;
+        }
+    }
+
+    /**
      * Imports files from Git working directory back into Sketchware Plus project data structure.
      */
     public static boolean syncGitWorkingDirToProject(Context context, String scId) {
@@ -158,21 +173,22 @@ public class SketchwareGitSync {
             File dataDir = getSketchwareDataDir(scId);
             if (!dataDir.exists()) dataDir.mkdirs();
 
-            // 1. Import Metadata JSON files back
-            oB ob = new oB();
+            // 1. Import Metadata JSON files back by encrypting plain-text JSON into binary AES ciphertext
             String[] metadataFiles = {"project", "logic", "view", "library", "resource", "file"};
 
             for (String metaName : metadataFiles) {
                 File jsonFile = new File(metadataDir, metaName + ".json");
+                File targetFile = new File(dataDir, metaName);
                 if (jsonFile.exists()) {
                     String jsonContent = FileUtil.readFile(jsonFile.getAbsolutePath());
                     if (jsonContent != null && !jsonContent.isEmpty()) {
-                        byte[] encrypted = ob.b(jsonContent.getBytes(StandardCharsets.UTF_8));
+                        byte[] encrypted = encryptMetadata(jsonContent);
                         if (encrypted != null) {
-                            File targetFile = new File(dataDir, metaName);
                             FileUtil.writeBytes(targetFile, encrypted);
                         }
                     }
+                } else if (targetFile.exists()) {
+                    targetFile.delete();
                 }
             }
 

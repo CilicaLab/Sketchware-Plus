@@ -765,10 +765,6 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             toViewCodeEditor();
             return true;
         });
-        bottomMenu.add(Menu.NONE, 8, Menu.NONE, "Git Version Control").setOnMenuItemClickListener(item -> {
-            sketchware.plus.git.ui.GitControlActivity.start(this, sc_id, sc_id);
-            return true;
-        });
         bottomPopupMenu.setOnDismissListener(menu -> btnOptions.setChecked(false));
 
         xmlLayoutOrientation = findViewById(R.id.img_orientation);
