@@ -179,19 +179,32 @@ public class SketchwareGitSync {
             // 2. Import Java files back into files/java
             if (appJavaDir.exists() && appJavaDir.isDirectory()) {
                 File filesJavaDir = new File(dataDir, "files/java");
-                if (!filesJavaDir.exists()) filesJavaDir.mkdirs();
+                if (filesJavaDir.exists()) FileUtil.deleteFile(filesJavaDir.getAbsolutePath());
+                filesJavaDir.mkdirs();
                 FileUtil.copyDirectory(appJavaDir, filesJavaDir);
+            }
+            File directJavaDir = new File(dataDir, "direct_java");
+            if (directJavaDir.exists()) {
+                FileUtil.deleteFile(directJavaDir.getAbsolutePath());
             }
 
             // 3. Import Resources back
             if (appResDir.exists() && appResDir.isDirectory()) {
                 File filesResDir = new File(dataDir, "files/resource");
-                if (!filesResDir.exists()) filesResDir.mkdirs();
+                if (filesResDir.exists()) FileUtil.deleteFile(filesResDir.getAbsolutePath());
+                filesResDir.mkdirs();
                 FileUtil.copyDirectory(appResDir, filesResDir);
             }
 
-            // 4. Refresh internal Sketchware cache
-            jC.b(scId);
+            // 4. Import ProGuard rules back
+            File gitProguard = new File(gitRepoDir, "app/proguard-rules.pro");
+            if (gitProguard.exists()) {
+                FileUtil.copyFile(gitProguard.getAbsolutePath(), new File(dataDir, "proguard-rules.pro").getAbsolutePath());
+            }
+
+            // 5. Reset internal Sketchware in-memory cache and refresh active canvas
+            jC.a();
+            com.besome.sketch.design.DesignActivity.refreshCurrentCanvas(scId);
 
             Log.d(TAG, "Successfully restored project " + scId + " from Git directory.");
             return true;

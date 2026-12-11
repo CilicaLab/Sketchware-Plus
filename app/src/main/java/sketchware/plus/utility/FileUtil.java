@@ -841,23 +841,24 @@ public class FileUtil {
     }
 
     public static void extractZipTo(ZipInputStream input, String outPath) throws IOException {
-        File outDir = new File(outPath);
-        if (!outDir.exists()) {
-            outDir.mkdirs();
-        }
-
-        ZipEntry entry = input.getNextEntry();
-        while (entry != null) {
-            String entryPathExtracted = new File(outPath, entry.getName()).getAbsolutePath();
-
-            if (!entry.isDirectory()) {
-                new File(entryPathExtracted).getParentFile().mkdirs();
-                writeBytes(new File(entryPathExtracted), readFromInputStream(input));
+        try (input) {
+            File outDir = new File(outPath);
+            if (!outDir.exists()) {
+                outDir.mkdirs();
             }
-            input.closeEntry();
-            entry = input.getNextEntry();
+
+            ZipEntry entry = input.getNextEntry();
+            while (entry != null) {
+                String entryPathExtracted = new File(outPath, entry.getName()).getAbsolutePath();
+
+                if (!entry.isDirectory()) {
+                    new File(entryPathExtracted).getParentFile().mkdirs();
+                    writeBytes(new File(entryPathExtracted), readFromInputStream(input));
+                }
+                input.closeEntry();
+                entry = input.getNextEntry();
+            }
         }
-        input.close();
     }
 
     /**

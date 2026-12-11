@@ -665,8 +665,8 @@ public class ZipSigner
         progressHelper.initProgress();        
         progressHelper.progress( ProgressEvent.PRORITY_IMPORTANT, resourceAdapter.getString(ResourceAdapter.Item.PARSING_CENTRAL_DIRECTORY));
         
-        ZipInput input = ZipInput.read( inputZipFilename);
-        try (FileOutputStream out = new FileOutputStream(outputZipFilename)) {
+        try (ZipInput input = ZipInput.read( inputZipFilename);
+             FileOutputStream out = new FileOutputStream(outputZipFilename)) {
             signZip( input.getEntries(), out, outputZipFilename);
         }
     }

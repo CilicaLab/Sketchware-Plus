@@ -241,52 +241,49 @@ public class ClassPathOpener {
      * @throws IOException on i/o problem
      */
     private boolean processArchive(File file) throws IOException {
-        ZipFile zip = new ZipFile(file);
+        try (ZipFile zip = new ZipFile(file)) {
+            ArrayList<? extends java.util.zip.ZipEntry> entriesList
+                    = Collections.list(zip.entries());
 
-        ArrayList<? extends java.util.zip.ZipEntry> entriesList
-                = Collections.list(zip.entries());
+            if (sort) {
+                Collections.sort(entriesList, new Comparator<ZipEntry>() {
+                   @Override
+                   public int compare (ZipEntry a, ZipEntry b) {
+                       return compareClassNames(a.getName(), b.getName());
+                   }
+                });
+            }
 
-        if (sort) {
-            Collections.sort(entriesList, new Comparator<ZipEntry>() {
-               @Override
-               public int compare (ZipEntry a, ZipEntry b) {
-                   return compareClassNames(a.getName(), b.getName());
-               }
-            });
-        }
+            consumer.onProcessArchiveStart(file);
 
-        consumer.onProcessArchiveStart(file);
+            ByteArrayOutputStream baos = new ByteArrayOutputStream(40000);
+            byte[] buf = new byte[20000];
+            boolean any = false;
 
-        ByteArrayOutputStream baos = new ByteArrayOutputStream(40000);
-        byte[] buf = new byte[20000];
-        boolean any = false;
+            for (ZipEntry one : entriesList) {
+                final boolean isDirectory = one.isDirectory();
 
-        for (ZipEntry one : entriesList) {
-            final boolean isDirectory = one.isDirectory();
-
-            String path = one.getName();
-            if (filter.accept(path)) {
-                final byte[] bytes;
-                if (!isDirectory) {
-                    InputStream in = zip.getInputStream(one);
-
-                    baos.reset();
-                    int read;
-                    while ((read = in.read(buf)) != -1) {
-                        baos.write(buf, 0, read);
+                String path = one.getName();
+                if (filter.accept(path)) {
+                    final byte[] bytes;
+                    if (!isDirectory) {
+                        try (InputStream in = zip.getInputStream(one)) {
+                            baos.reset();
+                            int read;
+                            while ((read = in.read(buf)) != -1) {
+                                baos.write(buf, 0, read);
+                            }
+                            bytes = baos.toByteArray();
+                        }
+                    } else {
+                        bytes = new byte[0];
                     }
 
-                    in.close();
-                    bytes = baos.toByteArray();
-                } else {
-                    bytes = new byte[0];
+                    any |= consumer.processFileBytes(path, one.getTime(), bytes);
                 }
-
-                any |= consumer.processFileBytes(path, one.getTime(), bytes);
             }
-        }
 
-        zip.close();
-        return any;
+            return any;
+        }
     }
 }

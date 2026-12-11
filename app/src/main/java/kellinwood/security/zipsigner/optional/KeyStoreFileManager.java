@@ -74,9 +74,9 @@ public class KeyStoreFileManager {
         KeyStore ks = null;
         try {
             ks = new JksKeyStore();
-            FileInputStream fis = new FileInputStream( keystorePath);
-            ks.load( fis, password);
-            fis.close();
+            try (FileInputStream fis = new FileInputStream( keystorePath)) {
+                ks.load( fis, password);
+            }
             return ks;
         } catch (LoadKeystoreException x) {
             // This type of exception is thrown when the keystore is a JKS keystore, but the file is malformed
@@ -86,9 +86,9 @@ public class KeyStoreFileManager {
             // logger.warning( x.getMessage(), x);
             try {
                 ks = KeyStore.getInstance("bks", getProvider());
-                FileInputStream fis = new FileInputStream( keystorePath);
-                ks.load( fis, password);
-                fis.close();
+                try (FileInputStream fis = new FileInputStream( keystorePath)) {
+                    ks.load( fis, password);
+                }
                 return ks;
             } catch (Exception e) {
                 throw new RuntimeException("Failed to load keystore: " + e.getMessage(), e);

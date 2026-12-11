@@ -15,6 +15,7 @@
  */
 package kellinwood.zipio;
 
+import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
@@ -32,7 +33,7 @@ import kellinwood.logging.Logger;
 /**
  *
  */
-public class ZipInput 
+public class ZipInput implements Closeable
 {
 
     static Logger log = Logger.getLogger(ZipInput.class);
@@ -64,7 +65,12 @@ public class ZipInput
     
     public static ZipInput read( String filename) throws IOException {
         ZipInput zipInput = new ZipInput( filename);
-        zipInput.doRead();
+        try {
+            zipInput.doRead();
+        } catch (Throwable t) {
+            zipInput.close();
+            throw t;
+        }
         return zipInput;
     }
     
@@ -165,8 +171,12 @@ public class ZipInput
         }    	
     }
 
+    @Override
     public void close() {
-        if (in != null) try { in.close(); } catch( Throwable t) {}
+        if (in != null) {
+            try { in.close(); } catch( Throwable t) {}
+            in = null;
+        }
     }
 
     public long getFilePointer() throws IOException {

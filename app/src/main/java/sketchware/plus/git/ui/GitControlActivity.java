@@ -72,6 +72,7 @@ public class GitControlActivity extends AppCompatActivity {
     private MaterialButton btnDeselectAll;
     private MaterialButton btnRollbackSelected;
     private MaterialButton btnReset;
+    private MaterialButton btnRefresh;
 
     private MaterialButton btnBranches;
     private MaterialButton btnLog;
@@ -338,8 +339,16 @@ public class GitControlActivity extends AppCompatActivity {
         btnReset = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
         btnReset.setText("Discard All (Reset)");
         LinearLayout.LayoutParams pr2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        pr2.setMarginEnd(8);
         btnReset.setLayoutParams(pr2);
         rowRollback.addView(btnReset);
+
+        btnRefresh = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnRefresh.setText("Refresh");
+        btnRefresh.setIconResource(R.drawable.ic_mtrl_refresh);
+        LinearLayout.LayoutParams pr3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnRefresh.setLayoutParams(pr3);
+        rowRollback.addView(btnRefresh);
 
         innerChanges.addView(rowRollback);
         cardChanges.addView(innerChanges);
@@ -403,12 +412,34 @@ public class GitControlActivity extends AppCompatActivity {
         btnDeselectAll.setOnClickListener(v -> selectAllFiles(false));
         btnRollbackSelected.setOnClickListener(v -> doRollbackSelected());
         btnReset.setOnClickListener(v -> doResetHard());
+        btnRefresh.setOnClickListener(v -> {
+            Toast.makeText(GitControlActivity.this, "Refreshing Git workspace...", Toast.LENGTH_SHORT).show();
+            triggerPreCommitSyncAndLoadStatus();
+        });
         btnBranches.setOnClickListener(v -> GitBranchDialog.show(GitControlActivity.this, scId, branch -> loadGitRepoState()));
         btnLog.setOnClickListener(v -> GitLogDialog.show(GitControlActivity.this, scId));
         btnPushUnpushed.setOnClickListener(v -> pushUnpushedCommits());
         btnAccount.setOnClickListener(v -> startActivity(new Intent(GitControlActivity.this, GitHubAuthActivity.class)));
 
         triggerPreCommitSyncAndLoadStatus();
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(android.view.Menu menu) {
+        android.view.MenuItem refreshItem = menu.add(android.view.Menu.NONE, 1001, android.view.Menu.NONE, "Refresh");
+        refreshItem.setIcon(R.drawable.ic_mtrl_refresh);
+        refreshItem.setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(@NonNull android.view.MenuItem item) {
+        if (item.getItemId() == 1001) {
+            Toast.makeText(this, "Refreshing Git workspace...", Toast.LENGTH_SHORT).show();
+            triggerPreCommitSyncAndLoadStatus();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
     }
 
     private String getSavedRemoteUrl() {
@@ -751,6 +782,16 @@ public class GitControlActivity extends AppCompatActivity {
         });
     }
 
+    private void showExecutionErrorDialog(String title, String message) {
+        mainHandler.post(() -> {
+            new MaterialAlertDialogBuilder(GitControlActivity.this)
+                    .setTitle(title)
+                    .setMessage(message != null ? message : "An unknown error occurred.")
+                    .setPositiveButton("OK", null)
+                    .show();
+        });
+    }
+
     private void doRollbackSelected() {
         List<String> selectedPaths = new ArrayList<>();
         for (JGitEngine.GitFileStatus s : changedFiles) {
@@ -766,21 +807,52 @@ public class GitControlActivity extends AppCompatActivity {
 
         new MaterialAlertDialogBuilder(GitControlActivity.this)
                 .setTitle("Rollback Selected Files?")
-                .setMessage("This will discard all uncommitted modifications for the " + selectedPaths.size() + " selected file(s). Are you sure?")
+                .setMessage("This will discard all uncommitted modifications for the " + selectedPaths.size() + " selected file(s) and restore them from the last commit. Are you sure?")
                 .setPositiveButton("Rollback Selected", (d, w) -> {
-                    setLoading(true, "Rolling back selected files...");
+                    LinearLayout layout = new LinearLayout(GitControlActivity.this);
+                    layout.setOrientation(LinearLayout.VERTICAL);
+                    layout.setPadding(48, 36, 48, 36);
+
+                    TextView tvStatus = new TextView(GitControlActivity.this);
+                    tvStatus.setText("Stage 1/3: Checking out clean files from Git commit history...");
+                    tvStatus.setTextSize(14);
+                    tvStatus.setPadding(0, 0, 0, 24);
+                    layout.addView(tvStatus);
+
+                    ProgressBar pb = new ProgressBar(GitControlActivity.this, null, android.R.attr.progressBarStyleHorizontal);
+                    pb.setIndeterminate(true);
+                    layout.addView(pb);
+
+                    androidx.appcompat.app.AlertDialog progressDialog = new MaterialAlertDialogBuilder(GitControlActivity.this)
+                            .setTitle("Rolling Back Commit Changes")
+                            .setView(layout)
+                            .setCancelable(false)
+                            .create();
+
+                    progressDialog.show();
+
                     executor.execute(() -> {
                         try {
+                            // Stage 1: JGit rollback
                             JGitEngine.rollbackFiles(repoDir, selectedPaths);
+
+                            // Stage 2: Re-encrypt and sync back to Sketchware project data
+                            mainHandler.post(() -> tvStatus.setText("Stage 2/3: Re-encrypting metadata & restoring project files..."));
+                            SketchwareGitSync.syncGitWorkingDirToProject(GitControlActivity.this, scId);
+
+                            // Stage 3: Reload canvas and UI state
+                            mainHandler.post(() -> tvStatus.setText("Stage 3/3: Refreshing project data & canvas..."));
+                            Thread.sleep(300);
+
                             mainHandler.post(() -> {
-                                setLoading(false, null);
-                                Toast.makeText(GitControlActivity.this, "Selected files rolled back!", Toast.LENGTH_SHORT).show();
-                                triggerPreCommitSyncAndLoadStatus();
+                                if (progressDialog.isShowing()) progressDialog.dismiss();
+                                Toast.makeText(GitControlActivity.this, "Selected files rolled back successfully!", Toast.LENGTH_SHORT).show();
+                                loadGitRepoState();
                             });
                         } catch (Exception e) {
                             mainHandler.post(() -> {
-                                setLoading(false, null);
-                                Toast.makeText(GitControlActivity.this, "Rollback error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                                if (progressDialog.isShowing()) progressDialog.dismiss();
+                                showExecutionErrorDialog("Rollback Failed", "Failed to rollback selected files:\n\n" + (e.getMessage() != null ? e.getMessage() : e.toString()));
                             });
                         }
                     });
@@ -791,22 +863,53 @@ public class GitControlActivity extends AppCompatActivity {
 
     private void doResetHard() {
         new MaterialAlertDialogBuilder(GitControlActivity.this)
-                .setTitle("Discard Uncommitted Changes?")
-                .setMessage("This will reset all modified files back to the last commit. Uncommitted work will be permanently lost.")
+                .setTitle("Discard All Uncommitted Changes?")
+                .setMessage("This will reset all modified project files back to the last commit. All uncommitted work will be permanently discarded.")
                 .setPositiveButton("Discard Changes", (d, w) -> {
-                    setLoading(true, "Resetting working directory...");
+                    LinearLayout layout = new LinearLayout(GitControlActivity.this);
+                    layout.setOrientation(LinearLayout.VERTICAL);
+                    layout.setPadding(48, 36, 48, 36);
+
+                    TextView tvStatus = new TextView(GitControlActivity.this);
+                    tvStatus.setText("Stage 1/3: Resetting Git working tree to HEAD...");
+                    tvStatus.setTextSize(14);
+                    tvStatus.setPadding(0, 0, 0, 24);
+                    layout.addView(tvStatus);
+
+                    ProgressBar pb = new ProgressBar(GitControlActivity.this, null, android.R.attr.progressBarStyleHorizontal);
+                    pb.setIndeterminate(true);
+                    layout.addView(pb);
+
+                    androidx.appcompat.app.AlertDialog progressDialog = new MaterialAlertDialogBuilder(GitControlActivity.this)
+                            .setTitle("Resetting Working Directory")
+                            .setView(layout)
+                            .setCancelable(false)
+                            .create();
+
+                    progressDialog.show();
+
                     executor.execute(() -> {
                         try {
+                            // Stage 1: Reset Git repository
                             JGitEngine.resetHard(repoDir);
+
+                            // Stage 2: Re-encrypt and sync back to Sketchware project data
+                            mainHandler.post(() -> tvStatus.setText("Stage 2/3: Re-encrypting metadata & restoring project files..."));
+                            SketchwareGitSync.syncGitWorkingDirToProject(GitControlActivity.this, scId);
+
+                            // Stage 3: Reload canvas and UI state
+                            mainHandler.post(() -> tvStatus.setText("Stage 3/3: Refreshing project data & canvas..."));
+                            Thread.sleep(300);
+
                             mainHandler.post(() -> {
-                                setLoading(false, null);
-                                Toast.makeText(GitControlActivity.this, "Reset successful!", Toast.LENGTH_SHORT).show();
-                                triggerPreCommitSyncAndLoadStatus();
+                                if (progressDialog.isShowing()) progressDialog.dismiss();
+                                Toast.makeText(GitControlActivity.this, "Working directory reset successfully!", Toast.LENGTH_SHORT).show();
+                                loadGitRepoState();
                             });
                         } catch (Exception e) {
                             mainHandler.post(() -> {
-                                setLoading(false, null);
-                                Toast.makeText(GitControlActivity.this, "Reset error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                                if (progressDialog.isShowing()) progressDialog.dismiss();
+                                showExecutionErrorDialog("Reset Failed", "Failed to reset working directory:\n\n" + (e.getMessage() != null ? e.getMessage() : e.toString()));
                             });
                         }
                     });
@@ -821,6 +924,15 @@ public class GitControlActivity extends AppCompatActivity {
             tvRepoStatus.setText(message);
         }
         btnCommitPush.setEnabled(!loading);
+        btnUpdateProject.setEnabled(!loading);
+        btnPull.setEnabled(!loading);
+        btnFetch.setEnabled(!loading);
+        btnPullRequests.setEnabled(!loading);
+        btnSelectAll.setEnabled(!loading);
+        btnDeselectAll.setEnabled(!loading);
+        btnRollbackSelected.setEnabled(!loading);
+        btnReset.setEnabled(!loading);
+        if (btnRefresh != null) btnRefresh.setEnabled(!loading);
         btnUpdateProject.setEnabled(!loading);
         btnPull.setEnabled(!loading);
         btnFetch.setEnabled(!loading);

@@ -20,6 +20,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
+import sketchware.plus.utility.FileUtil;
+
 /**
  * Handles all local and remote Git operations via Eclipse JGit with strict null safety.
  */
@@ -316,14 +318,17 @@ public class JGitEngine {
         try (Git git = Git.open(repoDir)) {
             Status status = git.status().call();
             for (String file : selectedFiles) {
-                if (status.getUntracked().contains(file) || status.getAdded().contains(file)) {
-                    File target = new File(repoDir, file);
-                    if (target.exists()) {
-                        target.delete();
-                    }
+                File target = new File(repoDir, file);
+                try {
                     git.reset().addPath(file).call();
+                } catch (Exception ignored) {}
+
+                if (status.getUntracked().contains(file) || status.getAdded().contains(file)) {
+                    if (target.exists()) {
+                        FileUtil.deleteFile(target.getAbsolutePath());
+                    }
                 } else {
-                    git.checkout().addPath(file).call();
+                    git.checkout().setStartPoint("HEAD").addPath(file).call();
                 }
             }
             return true;
@@ -334,6 +339,9 @@ public class JGitEngine {
         if (!isGitRepository(repoDir)) return false;
         try (Git git = Git.open(repoDir)) {
             git.reset().setMode(ResetCommand.ResetType.HARD).call();
+            try {
+                git.clean().setCleanDirectories(true).call();
+            } catch (Exception ignored) {}
             return true;
         }
     }

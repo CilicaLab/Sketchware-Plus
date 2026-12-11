@@ -120,19 +120,15 @@ public class MainDexListBuilder {
                 keepAnnotated(path);
             }
         } finally {
-            try {
-                jarOfRoots.close();
-            } catch (IOException e) {
-                // ignore
+            if (jarOfRoots != null) {
+                try {
+                    jarOfRoots.close();
+                } catch (IOException e) {
+                    // ignore
+                }
             }
             if (path != null) {
-                for (ClassPathElement element : path.elements) {
-                    try {
-                        element.close();
-                    } catch (IOException e) {
-                        // keep going, lets do our best.
-                    }
-                }
+                path.close();
             }
         }
     }

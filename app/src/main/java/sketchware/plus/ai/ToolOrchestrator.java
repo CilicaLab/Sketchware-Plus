@@ -46,6 +46,7 @@ public class ToolOrchestrator {
     private ToolExecutor toolExecutor;
     
     private static final int MAX_ITERATIONS = Integer.MAX_VALUE;
+    private static final int MAX_DUPLICATE_TOOL_CALLS = 7;
     private int iterationCount = 0;
     private boolean isCanceled = false;
     
@@ -55,7 +56,6 @@ public class ToolOrchestrator {
     private String lastToolName = null;
     private String lastToolArgs = null;
     private int duplicateToolCallCount = 0;
-    private int consecutiveReadSearchCount = 0;
 
     public ToolOrchestrator(SkAssistantFragment fragment) {
         this.fragment = fragment;
@@ -88,7 +88,6 @@ public class ToolOrchestrator {
         lastToolName = null;
         lastToolArgs = null;
         duplicateToolCallCount = 0;
-        consecutiveReadSearchCount = 0;
 
         // Start a fresh history for this specific request only to prevent context distraction
         JSONArray freshSessionHistory = new JSONArray();
@@ -285,7 +284,7 @@ public class ToolOrchestrator {
                 " (" + fragment.projectFile.getJavaName() + ").\n\n" +
                 "If the user is just chatting or asking advice, reply normally. " +
                 "For project work, inspect first (get_layout_xml, view_file_outline, list_methods, find_manifest_entries, list_files, find_files, grep_code, search_components), " +
-                "reuse what you found, and stop searching after ~6 calls. " +
+                "reuse what you found. " +
                 "search_chat_history only if you need earlier context. Only use given tools.\n\n" +
                 "Rules:\n" +
                 "- Layout: read with get_layout_xml (optionally use viewId, query, or line range to read specific layout sections). Small edits: update_layout_xml with an exact, unique find + replacement. Structural rewrites: full xml. Keep existing IDs.\n" +
@@ -483,12 +482,12 @@ public class ToolOrchestrator {
                             String tArgs = fn.optString("arguments", "");
                             if (tName.equals(lastToolName) && tArgs.equals(lastToolArgs)) {
                                 duplicateToolCallCount++;
-                                if (duplicateToolCallCount >= 2) {
+                                if (duplicateToolCallCount >= MAX_DUPLICATE_TOOL_CALLS) {
                                     JSONObject toolResultMsg = new JSONObject();
                                     toolResultMsg.put("role", "tool");
                                     toolResultMsg.put("tool_call_id", call.optString("id", "call_loop_prevented"));
                                     toolResultMsg.put("name", tName);
-                                    toolResultMsg.put("content", "Error: Duplicate tool call loop detected. You have already executed this exact action successfully. Stop calling tools and reply to the user now.");
+                                    toolResultMsg.put("content", "Error: Duplicate tool call loop detected. You have executed this exact action " + duplicateToolCallCount + " times consecutively. Stop calling tools and reply to the user now.");
                                     chatHistory.put(toolResultMsg);
 
                                     mainHandler.post(() -> {
@@ -504,40 +503,6 @@ public class ToolOrchestrator {
                             }
                         }
                     } catch (Exception ignored) {}
-                }
-
-                // Check for excessive consecutive read/search operations (anti-searching loop)
-                boolean allReadOrSearch = true;
-                for (int i = 0; i < toolCalls.length(); i++) {
-                    JSONObject call = toolCalls.optJSONObject(i);
-                    JSONObject fn = call != null ? call.optJSONObject("function") : null;
-                    String tName = fn != null ? fn.optString("name", "") : "";
-                    if (!tName.matches("(list_.*|get_.*|read_.*|search_.*|web_.*)")) {
-                        allReadOrSearch = false;
-                        break;
-                    }
-                }
-
-                if (allReadOrSearch) {
-                    consecutiveReadSearchCount += toolCalls.length();
-                    if (consecutiveReadSearchCount >= 10) {
-                        try {
-                            JSONObject toolResultMsg = new JSONObject();
-                            toolResultMsg.put("role", "tool");
-                            toolResultMsg.put("tool_call_id", toolCalls.getJSONObject(0).optString("id", "call_search_limit"));
-                            toolResultMsg.put("name", toolCalls.getJSONObject(0).optJSONObject("function").optString("name", "search"));
-                            toolResultMsg.put("content", "Error: You have performed too many search/read operations in a row. Stop searching history or files, synthesize what you have found, and provide your final response to the user now.");
-                            chatHistory.put(toolResultMsg);
-
-                            mainHandler.post(() -> {
-                                fragment.setStatus("Thinking...");
-                                executeLoop(chatHistory);
-                            });
-                            return;
-                        } catch (Exception ignored) {}
-                    }
-                } else {
-                    consecutiveReadSearchCount = 0;
                 }
 
                 // Use ToolExecutor for optimized parallel/sequential execution

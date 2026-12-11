@@ -20,6 +20,7 @@ import mod.agus.jcoderz.dx.cf.direct.DirectClassFile;
 import mod.agus.jcoderz.dx.cf.direct.StdAttributeFactory;
 
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -30,7 +31,7 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
-class Path {
+class Path implements Closeable {
 
     static ClassPathElement getClassPathElement(File file)
             throws ZipException, IOException {
@@ -57,9 +58,20 @@ class Path {
             try {
                 addElement(getClassPathElement(new File(filePath)));
             } catch (IOException e) {
+                close();
                 throw new IOException("Wrong classpath: " + e.getMessage(), e);
             }
         }
+    }
+
+    @Override
+    public void close() {
+        for (ClassPathElement element : elements) {
+            try {
+                element.close();
+            } catch (IOException ignored) {}
+        }
+        elements.clear();
     }
 
     private static byte[] readStream(InputStream in, ByteArrayOutputStream baos, byte[] readBuffer)

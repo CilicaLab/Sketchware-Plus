@@ -330,23 +330,16 @@ public class BackupFactory {
     }
 
     public static boolean zipContainsFile(String zipPath, String fileName) {
-
-        try {
-            ZipInputStream zp = new ZipInputStream(new FileInputStream(zipPath));
-
+        try (ZipInputStream zp = new ZipInputStream(new FileInputStream(zipPath))) {
             ZipEntry en;
 
             while ((en = zp.getNextEntry()) != null) {
                 String name = en.getName();
 
                 if (name.equals(fileName) || name.startsWith(fileName + File.separator)) {
-                    zp.close();
                     return true;
                 }
             }
-
-            zp.close();
-
         } catch (Exception ignored) {
         }
 
