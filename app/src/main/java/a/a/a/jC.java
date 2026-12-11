@@ -3,7 +3,6 @@ package a.a.a;
 import com.besome.sketch.beans.ProjectLibraryBean;
 import sketchware.plus.utility.FileUtil;
 import java.io.File;
-import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -24,28 +23,36 @@ public class jC {
 
     public static void b() {
         if (a != null) {
-            a.i();
+            try {
+                a.i();
+            } catch (Exception ignored) {}
             a = null;
         }
     }
 
     public static void c() {
         if (b != null) {
-            b.k();
+            try {
+                b.k();
+            } catch (Exception ignored) {}
             b = null;
         }
     }
 
     public static void d() {
         if (d != null) {
-            d.j();
+            try {
+                d.j();
+            } catch (Exception ignored) {}
             d = null;
         }
     }
 
     public static void e() {
         if (c != null) {
-            c.t();
+            try {
+                c.t();
+            } catch (Exception ignored) {}
             c = null;
         }
     }
@@ -63,43 +70,61 @@ public class jC {
     }
 
     public static synchronized hC b(String str, boolean z) {
-        if (str == null) {
+        if (str == null || str.trim().isEmpty()) {
             return null;
         }
-        if (b != null && !Objects.equals(str, b.e)) {
-            c();
-        }
-        if (b == null) {
-            b = new hC(str);
-            if (!z) {
-                b.i();
-            } else if (b.g()) {
-                b.h();
-            } else {
-                b.i();
+        try {
+            if (b != null && (b.e == null || !str.equals(b.e))) {
+                c();
+            }
+            if (b == null) {
+                b = new hC(str);
+                if (!z) {
+                    b.i();
+                } else if (b.g()) {
+                    b.h();
+                } else {
+                    b.i();
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            if (b == null) {
+                try {
+                    b = new hC(str);
+                } catch (Exception ignored) {}
             }
         }
         return b;
     }
 
     public static synchronized iC c(String str, boolean z) {
-        if (str == null) {
+        if (str == null || str.trim().isEmpty()) {
             return null;
         }
-        if (d != null && !Objects.equals(str, d.a)) {
-            d();
-        }
-        if (d == null) {
-            d = new iC(str);
-            if (!z) {
-                d.i();
-            } else if (d.g()) {
-                d.h();
-            } else {
-                d.i();
+        try {
+            if (d != null && (d.a == null || !str.equals(d.a))) {
+                d();
+            }
+            if (d == null) {
+                d = new iC(str);
+                if (!z) {
+                    d.i();
+                } else if (d.g()) {
+                    d.h();
+                } else {
+                    d.i();
+                }
+            }
+            loadFirebaseLibraryFromDisk(str, d);
+        } catch (Exception e) {
+            e.printStackTrace();
+            if (d == null) {
+                try {
+                    d = new iC(str);
+                } catch (Exception ignored) {}
             }
         }
-        loadFirebaseLibraryFromDisk(str, d);
         return d;
     }
 
@@ -133,14 +158,20 @@ public class jC {
     }
 
     public static void loadFirebaseLibraryFromDisk(String sc_id, iC libraryManager) {
-        if (libraryManager != null) {
+        if (sc_id == null || libraryManager == null) return;
+        try {
             ProjectLibraryBean diskBean = loadFirebaseLibraryFromDisk(sc_id);
             if (diskBean != null) {
-                boolean diskHasData = diskBean.useYn != null && (diskBean.useYn.equals("Y") || !cleanStringValue(diskBean.reserved1).isEmpty() || !cleanStringValue(diskBean.reserved2).isEmpty());
+                String useYn = diskBean.useYn != null ? diskBean.useYn.trim() : "";
+                String r1 = diskBean.reserved1 != null ? diskBean.reserved1.trim() : "";
+                String r2 = diskBean.reserved2 != null ? diskBean.reserved2.trim() : "";
+                boolean diskHasData = "Y".equalsIgnoreCase(useYn) || !r1.isEmpty() || !r2.isEmpty();
                 if (diskHasData) {
                     libraryManager.c = diskBean;
                 }
             }
+        } catch (Exception e) {
+            e.printStackTrace();
         }
     }
 
@@ -149,20 +180,29 @@ public class jC {
     }
 
     public static synchronized kC d(String str, boolean z) {
-        if (str == null) {
+        if (str == null || str.trim().isEmpty()) {
             return null;
         }
-        if (c != null && !Objects.equals(str, c.i)) {
-            e();
-        }
-        if (c == null) {
-            c = new kC(str);
-            if (!z) {
-                c.s();
-            } else if (c.q()) {
-                c.r();
-            } else {
-                c.s();
+        try {
+            if (c != null && (c.i == null || !str.equals(c.i))) {
+                e();
+            }
+            if (c == null) {
+                c = new kC(str);
+                if (!z) {
+                    c.s();
+                } else if (c.q()) {
+                    c.r();
+                } else {
+                    c.s();
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            if (c == null) {
+                try {
+                    c = new kC(str);
+                } catch (Exception ignored) {}
             }
         }
         return c;
@@ -173,28 +213,37 @@ public class jC {
     }
 
     public static synchronized eC a(String str, boolean z) {
-        if (str == null) {
+        if (str == null || str.trim().isEmpty()) {
             return null;
         }
-        if (a != null && !Objects.equals(str, a.a)) {
-            b();
-        }
-        if (a == null) {
-            a = new eC(str);
-            if (!z) {
-                a.g();
-                a.e();
-            } else {
-                if (a.d()) {
-                    a.h();
-                } else {
+        try {
+            if (a != null && (a.a == null || !str.equals(a.a))) {
+                b();
+            }
+            if (a == null) {
+                a = new eC(str);
+                if (!z) {
                     a.g();
-                }
-                if (a.c()) {
-                    a.f();
-                } else {
                     a.e();
+                } else {
+                    if (a.d()) {
+                        a.h();
+                    } else {
+                        a.g();
+                    }
+                    if (a.c()) {
+                        a.f();
+                    } else {
+                        a.e();
+                    }
                 }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            if (a == null) {
+                try {
+                    a = new eC(str);
+                } catch (Exception ignored) {}
             }
         }
         return a;

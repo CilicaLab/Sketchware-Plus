@@ -14,9 +14,21 @@ public class SmartEditorAutoCompletion extends EditorAutoCompletion {
 
     @Override
     public void updateCompletionWindowPosition(boolean scrollEditor) {
+        if (!isShowing()) {
+            return;
+        }
+
         CodeEditor ed = getEditor();
+        if (ed == null || ed.getLayout() == null) {
+            return;
+        }
+
         var dp = ed.getDpUnit();
         var cursor = ed.getCursor();
+        if (cursor == null) {
+            return;
+        }
+
         float panelX = ed.updateCursorAnchor() + dp * 20;
         var rowHeight = ed.getRowHeight();
         float[] rightLayoutOffset = ed.getLayout().getCharLayoutOffset(cursor.getRightLine(), cursor.getRightColumn());
@@ -57,7 +69,9 @@ public class SmartEditorAutoCompletion extends EditorAutoCompletion {
                     panelY -= rowHeight;
                     offset += rowHeight;
                 }
-                ed.getScroller().startScroll(ed.getOffsetX(), ed.getOffsetY(), 0, (int) offset, 0);
+                if (offset > 0) {
+                    ed.getScroller().startScroll(ed.getOffsetX(), ed.getOffsetY(), 0, (int) offset, 0);
+                }
             }
             setMaxHeight((int) restY);
         }

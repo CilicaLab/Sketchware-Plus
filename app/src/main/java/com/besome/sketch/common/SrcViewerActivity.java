@@ -35,7 +35,7 @@ public class SrcViewerActivity extends BaseAppCompatActivity {
     private String sc_id;
     private ArrayList<SrcCodeBean> sourceCodeBeans;
 
-    private String currentFileName;
+    private String currentFileName = "";
     private int editorFontSize = 12;
 
     @Override
@@ -68,13 +68,22 @@ public class SrcViewerActivity extends BaseAppCompatActivity {
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
                 if (sourceCodeBeans != null && position >= 0 && position < sourceCodeBeans.size()) {
                     SrcCodeBean bean = sourceCodeBeans.get(position);
-                    binding.editor.setText(bean.source);
-                    currentFileName = bean.srcFileName != null ? bean.srcFileName : "";
-                    if (currentFileName.endsWith(".xml")) {
-                        EditorUtils.loadXmlConfig(binding.editor);
-                    } else {
-                        EditorUtils.loadJavaConfig(binding.editor);
+                    String newFileName = bean.srcFileName != null ? bean.srcFileName : "";
+                    boolean wasXml = currentFileName.endsWith(".xml");
+                    boolean isXml = newFileName.endsWith(".xml");
+
+                    if (bean.source != null && !binding.editor.getText().toString().equals(bean.source)) {
+                        binding.editor.setText(bean.source);
                     }
+
+                    if (currentFileName.isEmpty() || wasXml != isXml) {
+                        if (isXml) {
+                            EditorUtils.loadXmlConfig(binding.editor);
+                        } else {
+                            EditorUtils.loadJavaConfig(binding.editor);
+                        }
+                    }
+                    currentFileName = newFileName;
                 }
             }
 
@@ -86,38 +95,39 @@ public class SrcViewerActivity extends BaseAppCompatActivity {
         k(); // show loading
 
         new Thread(() -> {
-            var yq = new yq(getBaseContext(), sc_id);
-            var fileManager = jC.b(sc_id);
-            var dataManager = jC.a(sc_id);
-            var libraryManager = jC.c(sc_id);
-
-            if (fileManager == null || dataManager == null || libraryManager == null) {
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    h();
-                    bB.b(getApplicationContext(), Helper.getResString(R.string.common_error_unknown), bB.TOAST_NORMAL).show();
-                    finish();
-                });
-                return;
-            }
-
-            yq.a(libraryManager, fileManager, dataManager, a.a.a.yq.ExportType.SOURCE_CODE_VIEWING);
-            ProjectBuilder builder = new ProjectBuilder(this, yq);
-            builder.buildBuiltInLibraryInformation();
             try {
-                sourceCodeBeans = yq.a(fileManager, dataManager, builder.getBuiltInLibraryManager());
-            } catch (IllegalStateException error) {
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    h();
-                    new MaterialAlertDialogBuilder(this).setTitle("Could not generate source")
-                            .setMessage(error.getMessage()).setPositiveButton(android.R.string.ok, null)
-                            .setOnDismissListener(d -> finish()).show();
-                });
-                return;
-            }
+                var yq = new yq(getBaseContext(), sc_id);
+                var fileManager = jC.b(sc_id);
+                var dataManager = jC.a(sc_id);
+                var libraryManager = jC.c(sc_id);
 
-            try {
+                if (fileManager == null || dataManager == null || libraryManager == null) {
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        h();
+                        bB.b(getApplicationContext(), Helper.getResString(R.string.common_error_unknown), bB.TOAST_NORMAL).show();
+                        finish();
+                    });
+                    return;
+                }
+
+                yq.a(libraryManager, fileManager, dataManager, a.a.a.yq.ExportType.SOURCE_CODE_VIEWING);
+                ProjectBuilder builder = new ProjectBuilder(this, yq);
+                builder.buildBuiltInLibraryInformation();
+                try {
+                    sourceCodeBeans = yq.a(fileManager, dataManager, builder.getBuiltInLibraryManager());
+                } catch (Exception error) {
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        h();
+                        new MaterialAlertDialogBuilder(this).setTitle("Could not generate source")
+                                .setMessage(error.getMessage() != null ? error.getMessage() : "Failed to generate source code")
+                                .setPositiveButton(android.R.string.ok, null)
+                                .setOnDismissListener(d -> finish()).show();
+                    });
+                    return;
+                }
+
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     if (sourceCodeBeans == null || sourceCodeBeans.isEmpty()) {
@@ -133,13 +143,22 @@ public class SrcViewerActivity extends BaseAppCompatActivity {
                         }
                         int selectedPosition = binding.filesListSpinner.getSelectedItemPosition();
                         if (selectedPosition >= 0 && selectedPosition < sourceCodeBeans.size()) {
-                            binding.editor.setText(sourceCodeBeans.get(selectedPosition).source);
+                            SrcCodeBean initialBean = sourceCodeBeans.get(selectedPosition);
+                            if (initialBean.source != null && !binding.editor.getText().toString().equals(initialBean.source)) {
+                                binding.editor.setText(initialBean.source);
+                            }
                         }
                         h(); // hide loading
                     }
                 });
-            } catch (Exception ignored) {
-                // May occur if the activity is killed
+            } catch (Exception e) {
+                e.printStackTrace();
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    h();
+                    bB.b(getApplicationContext(), Helper.getResString(R.string.common_error_unknown), bB.TOAST_NORMAL).show();
+                    finish();
+                });
             }
         }).start();
     }

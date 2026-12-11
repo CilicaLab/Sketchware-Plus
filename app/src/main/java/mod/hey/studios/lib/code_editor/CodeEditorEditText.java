@@ -7,7 +7,6 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.util.AttributeSet;
-import android.widget.EditText;
 
 /**
  * A lightweight Code Editor with syntax highlighting, auto indentation, word wrap and lines.
@@ -15,7 +14,7 @@ import android.widget.EditText;
  * @author Hey! Studios DEV - 28.07.2020
  */
 
-public class CodeEditorEditText extends EditText {
+public class CodeEditorEditText extends androidx.appcompat.widget.AppCompatEditText {
 
     private static final int HIGHLIGHTER_COLOR = 0xffefefef;
     private static final boolean LINES = true;
@@ -45,12 +44,9 @@ public class CodeEditorEditText extends EditText {
     }
 
     private void initialize() {
-        //  setTypeface(Typeface.createFromAsset(context.getAssets(), "fonts/droid_sans_mono.ttf"), 0);
-
         lineBounds = new Rect();
         highlightPaint = new Paint();
         highlightPaint.setColor(HIGHLIGHTER_COLOR);
-
 
         rect = new Rect();
         paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -91,15 +87,14 @@ public class CodeEditorEditText extends EditText {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (lineHighlightEnabled) {
+        if (lineHighlightEnabled && getLayout() != null) {
             int lineNumber = getLayout().getLineForOffset(getSelectionStart());
             getLineBounds(lineNumber, lineBounds);
 
             canvas.drawRect(lineBounds, highlightPaint);
         }
 
-        if (LINES) {
-
+        if (LINES && getLayout() != null) {
             int baseline;
             int lineCount = getLineCount();
             int lineNumber = 1;
@@ -109,26 +104,29 @@ public class CodeEditorEditText extends EditText {
                 if (i == 0) {
                     canvas.drawText("" + lineNumber, rect.left + 10, baseline, paint);
                     ++lineNumber;
-                } else if (getText().charAt(getLayout().getLineStart(i) - 1) == '\n') {
+                } else if (getLayout().getLineStart(i) > 0 && getText().charAt(getLayout().getLineStart(i) - 1) == '\n') {
                     canvas.drawText("" + lineNumber, rect.left + 10, baseline, paint);
                     ++lineNumber;
                 }
             }
 
-            if (lineCount < 100) {
-                setPadding(80, getPaddingTop(), getPaddingRight(), getPaddingBottom());
-            } else if (lineCount < 1000) {
-                setPadding(90, getPaddingTop(), getPaddingRight(), getPaddingBottom());
-            } else if (lineCount < 10000) {
-                setPadding(100, getPaddingTop(), getPaddingRight(), getPaddingBottom());
-            } else if (lineCount < 100000) {
-                setPadding(110, getPaddingTop(), getPaddingRight(), getPaddingBottom());
+            int targetPadding = 80;
+            if (lineCount >= 100000) {
+                targetPadding = 110;
+            } else if (lineCount >= 10000) {
+                targetPadding = 100;
+            } else if (lineCount >= 1000) {
+                targetPadding = 90;
+            }
+
+            if (getPaddingLeft() != targetPadding) {
+                final int pLeft = targetPadding;
+                post(() -> setPadding(pLeft, getPaddingTop(), getPaddingRight(), getPaddingBottom()));
             }
         }
 
         super.onDraw(canvas);
     }
-
 
     public void setLineHighlightColor(int color) {
         highlightPaint.setColor(color);

@@ -24,16 +24,15 @@ public class EditorUtils {
     EditorUtils() {
     }
 
-    @NonNull
-    public static EditorColorScheme getMaterialStyledScheme(CodeEditor editor) {
-        var scheme = editor.getColorScheme();
-        var primary = MaterialColors.getColor(editor, R.attr.colorPrimary);
-        var surface = MaterialColors.getColor(editor, R.attr.colorSurface);
-        var surfaceContainer = MaterialColors.getColor(editor, R.attr.colorSurfaceContainer);
-        var surfaceContainerLow = MaterialColors.getColor(editor, R.attr.colorSurfaceContainerLow);
-        var surfaceContainerHighest = MaterialColors.getColor(editor, R.attr.colorSurfaceContainerHighest);
-        var onSurface = MaterialColors.getColor(editor, R.attr.colorOnSurface);
-        var onSurfaceVariant = MaterialColors.getColor(editor, R.attr.colorOnSurfaceVariant);
+    public static void applyMaterialStyleToScheme(@NonNull View contextView, @NonNull EditorColorScheme scheme) {
+        var primary = MaterialColors.getColor(contextView, R.attr.colorPrimary);
+        var surface = MaterialColors.getColor(contextView, R.attr.colorSurface);
+        var surfaceContainer = MaterialColors.getColor(contextView, R.attr.colorSurfaceContainer);
+        var surfaceContainerLow = MaterialColors.getColor(contextView, R.attr.colorSurfaceContainerLow);
+        var surfaceContainerHighest = MaterialColors.getColor(contextView, R.attr.colorSurfaceContainerHighest);
+        var onSurface = MaterialColors.getColor(contextView, R.attr.colorOnSurface);
+        var onSurfaceVariant = MaterialColors.getColor(contextView, R.attr.colorOnSurfaceVariant);
+
         scheme.setColor(EditorColorScheme.KEYWORD, primary);
         scheme.setColor(EditorColorScheme.FUNCTION_NAME, primary);
         scheme.setColor(EditorColorScheme.WHOLE_BACKGROUND, surface);
@@ -43,6 +42,12 @@ public class EditorUtils {
         scheme.setColor(EditorColorScheme.LINE_DIVIDER, surfaceContainerHighest);
         scheme.setColor(EditorColorScheme.TEXT_NORMAL, onSurface);
         scheme.setColor(EditorColorScheme.SELECTION_INSERT, onSurfaceVariant);
+    }
+
+    @NonNull
+    public static EditorColorScheme getMaterialStyledScheme(CodeEditor editor) {
+        var scheme = editor.getColorScheme();
+        applyMaterialStyleToScheme(editor, scheme);
         return scheme;
     }
 
@@ -79,17 +84,19 @@ public class EditorUtils {
         }, 100);
     }
 
-    // todo: use dynamic color scheme for textmate language too
     private static void loadConfigByLanguage(CodeEditor editor, Language language, boolean isTextMate) {
+        if (editor == null) return;
         editor.setEditorLanguage(language);
+        EditorColorScheme scheme;
         if (isDarkThemeEnabled(editor.getContext())) {
-            editor.setColorScheme(isTextMate ?
-                    CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA) : new SchemeDarcula());
+            scheme = isTextMate ?
+                    CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_DRACULA) : new SchemeDarcula();
         } else {
-            editor.setColorScheme(isTextMate ?
-                    CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_GITHUB) : new EditorColorScheme());
+            scheme = isTextMate ?
+                    CodeEditorColorSchemes.loadTextMateColorScheme(CodeEditorColorSchemes.THEME_GITHUB) : new EditorColorScheme();
         }
-        editor.setColorScheme(getMaterialStyledScheme(editor));
+        applyMaterialStyleToScheme(editor, scheme);
+        editor.setColorScheme(scheme);
         editor.setPinLineNumber(true);
         if (!(editor.getComponent(EditorAutoCompletion.class) instanceof SmartEditorAutoCompletion)) {
             editor.replaceComponent(EditorAutoCompletion.class, new SmartEditorAutoCompletion(editor));
