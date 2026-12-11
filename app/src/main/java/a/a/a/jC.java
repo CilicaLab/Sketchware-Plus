@@ -3,6 +3,7 @@ package a.a.a;
 import com.besome.sketch.beans.ProjectLibraryBean;
 import sketchware.plus.utility.FileUtil;
 import java.io.File;
+import java.util.Objects;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -22,23 +23,31 @@ public class jC {
     }
 
     public static void b() {
-        a.i();
-        a = null;
+        if (a != null) {
+            a.i();
+            a = null;
+        }
     }
 
     public static void c() {
-        b.k();
-        b = null;
+        if (b != null) {
+            b.k();
+            b = null;
+        }
     }
 
     public static void d() {
-        d.j();
-        d = null;
+        if (d != null) {
+            d.j();
+            d = null;
+        }
     }
 
     public static void e() {
-        c.t();
-        c = null;
+        if (c != null) {
+            c.t();
+            c = null;
+        }
     }
 
     public static synchronized hC b(String str) {
@@ -54,7 +63,10 @@ public class jC {
     }
 
     public static synchronized hC b(String str, boolean z) {
-        if (b != null && !str.equals(b.e)) {
+        if (str == null) {
+            return null;
+        }
+        if (b != null && !Objects.equals(str, b.e)) {
             c();
         }
         if (b == null) {
@@ -71,7 +83,10 @@ public class jC {
     }
 
     public static synchronized iC c(String str, boolean z) {
-        if (d != null && !str.equals(d.a)) {
+        if (str == null) {
+            return null;
+        }
+        if (d != null && !Objects.equals(str, d.a)) {
             d();
         }
         if (d == null) {
@@ -134,7 +149,10 @@ public class jC {
     }
 
     public static synchronized kC d(String str, boolean z) {
-        if (c != null && !str.equals(c.i)) {
+        if (str == null) {
+            return null;
+        }
+        if (c != null && !Objects.equals(str, c.i)) {
             e();
         }
         if (c == null) {
@@ -155,7 +173,10 @@ public class jC {
     }
 
     public static synchronized eC a(String str, boolean z) {
-        if (a != null && !str.equals(a.a)) {
+        if (str == null) {
+            return null;
+        }
+        if (a != null && !Objects.equals(str, a.a)) {
             b();
         }
         if (a == null) {

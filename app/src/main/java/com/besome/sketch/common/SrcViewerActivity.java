@@ -44,7 +44,14 @@ public class SrcViewerActivity extends BaseAppCompatActivity {
         binding = SrcViewerBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         currentFileName = getIntent().hasExtra("current") ? getIntent().getStringExtra("current") : "";
+        if (currentFileName == null) currentFileName = "";
         sc_id = savedInstanceState != null ? savedInstanceState.getString("sc_id") : getIntent().getStringExtra("sc_id");
+
+        if (sc_id == null || sc_id.isEmpty()) {
+            bB.b(getApplicationContext(), Helper.getResString(R.string.common_error_unknown), bB.TOAST_NORMAL).show();
+            finish();
+            return;
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -59,13 +66,15 @@ public class SrcViewerActivity extends BaseAppCompatActivity {
         binding.filesListSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                SrcCodeBean bean = sourceCodeBeans.get(position);
-                binding.editor.setText(bean.source);
-                currentFileName = bean.srcFileName;
-                if (currentFileName.endsWith(".xml")) {
-                    EditorUtils.loadXmlConfig(binding.editor);
-                } else {
-                    EditorUtils.loadJavaConfig(binding.editor);
+                if (sourceCodeBeans != null && position >= 0 && position < sourceCodeBeans.size()) {
+                    SrcCodeBean bean = sourceCodeBeans.get(position);
+                    binding.editor.setText(bean.source);
+                    currentFileName = bean.srcFileName != null ? bean.srcFileName : "";
+                    if (currentFileName.endsWith(".xml")) {
+                        EditorUtils.loadXmlConfig(binding.editor);
+                    } else {
+                        EditorUtils.loadJavaConfig(binding.editor);
+                    }
                 }
             }
 
@@ -81,6 +90,17 @@ public class SrcViewerActivity extends BaseAppCompatActivity {
             var fileManager = jC.b(sc_id);
             var dataManager = jC.a(sc_id);
             var libraryManager = jC.c(sc_id);
+
+            if (fileManager == null || dataManager == null || libraryManager == null) {
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    h();
+                    bB.b(getApplicationContext(), Helper.getResString(R.string.common_error_unknown), bB.TOAST_NORMAL).show();
+                    finish();
+                });
+                return;
+            }
+
             yq.a(libraryManager, fileManager, dataManager, a.a.a.yq.ExportType.SOURCE_CODE_VIEWING);
             ProjectBuilder builder = new ProjectBuilder(this, yq);
             builder.buildBuiltInLibraryInformation();
@@ -99,17 +119,22 @@ public class SrcViewerActivity extends BaseAppCompatActivity {
 
             try {
                 runOnUiThread(() -> {
-                    if (sourceCodeBeans == null) {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (sourceCodeBeans == null || sourceCodeBeans.isEmpty()) {
+                        h();
                         bB.b(getApplicationContext(), Helper.getResString(R.string.common_error_unknown), bB.TOAST_NORMAL).show();
                     } else {
                         binding.filesListSpinner.setAdapter(new FilesListSpinnerAdapter());
                         for (SrcCodeBean src : sourceCodeBeans) {
-                            if (src.srcFileName.equals(currentFileName)) {
+                            if (src.srcFileName != null && src.srcFileName.equals(currentFileName)) {
                                 binding.filesListSpinner.setSelection(sourceCodeBeans.indexOf(src));
                                 break;
                             }
                         }
-                        binding.editor.setText(sourceCodeBeans.get(binding.filesListSpinner.getSelectedItemPosition()).source);
+                        int selectedPosition = binding.filesListSpinner.getSelectedItemPosition();
+                        if (selectedPosition >= 0 && selectedPosition < sourceCodeBeans.size()) {
+                            binding.editor.setText(sourceCodeBeans.get(selectedPosition).source);
+                        }
                         h(); // hide loading
                     }
                 });
@@ -168,13 +193,15 @@ public class SrcViewerActivity extends BaseAppCompatActivity {
         private View getCustomSpinnerView(int position, View view, boolean isCurrentlyViewingFile) {
             CommonSpinnerItem spinnerItem = view != null ? (CommonSpinnerItem) view :
                     new CommonSpinnerItem(SrcViewerActivity.this);
-            spinnerItem.a(sourceCodeBeans.get(position).srcFileName, isCurrentlyViewingFile);
+            if (sourceCodeBeans != null && position >= 0 && position < sourceCodeBeans.size()) {
+                spinnerItem.a(sourceCodeBeans.get(position).srcFileName, isCurrentlyViewingFile);
+            }
             return spinnerItem;
         }
 
         @Override
         public int getCount() {
-            return sourceCodeBeans.size();
+            return sourceCodeBeans != null ? sourceCodeBeans.size() : 0;
         }
 
         @Override
@@ -185,7 +212,7 @@ public class SrcViewerActivity extends BaseAppCompatActivity {
 
         @Override
         public Object getItem(int position) {
-            return sourceCodeBeans.get(position);
+            return (sourceCodeBeans != null && position >= 0 && position < sourceCodeBeans.size()) ? sourceCodeBeans.get(position) : null;
         }
 
         @Override
