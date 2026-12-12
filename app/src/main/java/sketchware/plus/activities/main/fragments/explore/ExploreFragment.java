@@ -72,7 +72,9 @@ public class ExploreFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_explore_store, container, false);
 
-        repository = RepositoryProvider.getRepository(requireContext());
+        if (getContext() != null) {
+            repository = RepositoryProvider.getRepository(requireContext());
+        }
 
         initViews(view);
         setupToolbar();
@@ -118,6 +120,7 @@ public class ExploreFragment extends Fragment {
 
             @Override
             public boolean onMenuItemSelected(@NonNull MenuItem menuItem) {
+                if (getContext() == null) return false;
                 int id = menuItem.getItemId();
                 if (id == R.id.action_profile) {
                     ProfileActivity.start(requireContext());
@@ -164,13 +167,15 @@ public class ExploreFragment extends Fragment {
         } else {
             addMenuProviderSafely();
             setupMainFab();
-            requireActivity().invalidateOptionsMenu();
+            getActivity().invalidateOptionsMenu();
         }
     }
 
     private void initViews(View view) {
-        toolbar = requireActivity().findViewById(R.id.explore_toolbar);
-        tabLayout = requireActivity().findViewById(R.id.explore_tab_layout);
+        if (getActivity() != null) {
+            toolbar = getActivity().findViewById(R.id.explore_toolbar);
+            tabLayout = getActivity().findViewById(R.id.explore_tab_layout);
+        }
         viewPager = view.findViewById(R.id.view_pager);
     }
 
@@ -180,7 +185,7 @@ public class ExploreFragment extends Fragment {
     }
 
     private void updateMenuVisibility(Menu menu) {
-        if (menu == null) return;
+        if (menu == null || getContext() == null) return;
         boolean loggedIn = SessionManager.getInstance(requireContext()).isLoggedIn() || (currentUser != null);
         MenuItem loginItem = menu.findItem(R.id.action_login);
         MenuItem profileItem = menu.findItem(R.id.action_profile);
@@ -212,7 +217,7 @@ public class ExploreFragment extends Fragment {
     private void dispatchSearch(String query) {
         if (pagerAdapter != null) {
             for (StorePageFragment fragment : pagerAdapter.getFragments().values()) {
-                if (fragment != null) {
+                if (fragment != null && fragment.isAdded() && fragment.getContext() != null) {
                     fragment.search(query);
                 }
             }
@@ -220,6 +225,7 @@ public class ExploreFragment extends Fragment {
     }
 
     private void handleUploadPackClick() {
+        if (getContext() == null) return;
         if (!isLoggedIn()) {
             Toast.makeText(requireContext(), "Please log in to upload packs", Toast.LENGTH_SHORT).show();
             LoginActivity.start(requireContext());
@@ -233,6 +239,7 @@ public class ExploreFragment extends Fragment {
         repository.getCurrentUser(new RepositoryCallback<StoreUser>() {
             @Override
             public void onSuccess(StoreUser user) {
+                if (!isAdded() || getContext() == null) return;
                 if (user == null) {
                     Toast.makeText(requireContext(), "Please log in to upload packs", Toast.LENGTH_SHORT).show();
                     LoginActivity.start(requireContext());
@@ -245,12 +252,14 @@ public class ExploreFragment extends Fragment {
 
             @Override
             public void onError(String error) {
+                if (!isAdded() || getContext() == null) return;
                 Toast.makeText(requireContext(), "Something went wrong, please try again", Toast.LENGTH_SHORT).show();
             }
         });
     }
 
     private boolean isLoggedIn() {
+        if (getContext() == null) return false;
         if (SessionManager.getInstance(requireContext()).isLoggedIn()) {
             return true;
         }
@@ -258,6 +267,7 @@ public class ExploreFragment extends Fragment {
     }
 
     private void loadCurrentUser() {
+        if (getContext() == null) return;
         if (repository == null) {
             repository = RepositoryProvider.getRepository(requireContext());
         }
@@ -266,6 +276,7 @@ public class ExploreFragment extends Fragment {
         repository.getCurrentUser(new RepositoryCallback<StoreUser>() {
             @Override
             public void onSuccess(StoreUser user) {
+                if (!isAdded() || getContext() == null) return;
                 currentUser = user;
                 if (getActivity() != null) {
                     getActivity().invalidateOptionsMenu();
@@ -274,6 +285,7 @@ public class ExploreFragment extends Fragment {
 
             @Override
             public void onError(String error) {
+                if (!isAdded() || getContext() == null) return;
                 currentUser = null;
                 if (getActivity() != null) {
                     getActivity().invalidateOptionsMenu();
@@ -284,11 +296,11 @@ public class ExploreFragment extends Fragment {
 
     public void refresh() {
         setupMainFab();
-        if (getView() != null) {
+        if (getView() != null && isAdded() && getContext() != null) {
             loadCurrentUser();
             if (pagerAdapter != null) {
                 for (StorePageFragment fragment : pagerAdapter.getFragments().values()) {
-                    if (fragment != null) {
+                    if (fragment != null && fragment.isAdded() && fragment.getContext() != null) {
                         fragment.refresh();
                     }
                 }

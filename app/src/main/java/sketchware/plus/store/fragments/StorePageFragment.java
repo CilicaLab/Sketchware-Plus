@@ -51,7 +51,9 @@ public class StorePageFragment extends Fragment {
         if (getArguments() != null) {
             itemType = getArguments().getString(ARG_TYPE, "ALL");
         }
-        repository = RepositoryProvider.getRepository(requireContext());
+        if (getContext() != null) {
+            repository = RepositoryProvider.getRepository(requireContext());
+        }
     }
 
     @Nullable
@@ -72,12 +74,15 @@ public class StorePageFragment extends Fragment {
     }
 
     private void setupRecyclerView() {
+        if (getContext() == null) return;
         adapter = new StoreItemAdapter(requireContext());
         recyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
         recyclerView.setAdapter(adapter);
 
         adapter.setOnItemClickListener(item -> {
-            ItemDetailActivity.start(requireContext(), item);
+            if (getContext() != null) {
+                ItemDetailActivity.start(requireContext(), item);
+            }
         });
 
         adapter.setOnInstallClickListener((item, position) -> {
@@ -94,14 +99,17 @@ public class StorePageFragment extends Fragment {
 
     public void search(String query) {
         currentQuery = query != null ? query : "";
+        if (!isAdded() || getContext() == null) return;
         loadItems(false);
     }
 
     public void refresh() {
+        if (!isAdded() || getContext() == null) return;
         loadItems(true);
     }
 
     private void loadItems(boolean showStateLoading) {
+        if (!isAdded() || getContext() == null) return;
         if (repository == null) {
             repository = RepositoryProvider.getRepository(requireContext());
         }
@@ -116,6 +124,7 @@ public class StorePageFragment extends Fragment {
         repository.getItems(itemType, currentQuery, "newest", new RepositoryCallback<List<StoreItem>>() {
             @Override
             public void onSuccess(List<StoreItem> items) {
+                if (!isAdded() || getContext() == null) return;
                 swipeRefresh.setRefreshing(false);
                 List<StoreItem> safeItems = items != null ? items : new ArrayList<>();
                 adapter.setItems(safeItems);
@@ -134,6 +143,7 @@ public class StorePageFragment extends Fragment {
 
             @Override
             public void onError(String error) {
+                if (!isAdded() || getContext() == null) return;
                 swipeRefresh.setRefreshing(false);
                 stateView.showError(error, v -> loadItems(true));
             }

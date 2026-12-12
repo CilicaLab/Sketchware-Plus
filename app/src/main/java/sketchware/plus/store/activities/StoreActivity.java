@@ -190,7 +190,7 @@ public class StoreActivity extends AppCompatActivity {
     private void dispatchSearch(String query) {
         if (pagerAdapter != null) {
             for (StorePageFragment fragment : pagerAdapter.getFragments().values()) {
-                if (fragment != null) {
+                if (fragment != null && fragment.isAdded() && fragment.getContext() != null) {
                     fragment.search(query);
                 }
             }
