@@ -241,17 +241,41 @@ public final class McpToolExecutor {
             }
 
             if (targetName != null && !targetName.trim().isEmpty()) {
+                String resolvedJava = sketchware.plus.ai.ProjectStructureAide.findActivityJavaName(scId, targetName, null);
+                if (resolvedJava != null && activities != null) {
+                    for (ProjectFileBean pfb : activities) {
+                        if (pfb != null && resolvedJava.equalsIgnoreCase(pfb.getJavaName())) {
+                            return pfb;
+                        }
+                    }
+                }
+                if (resolvedJava != null && customViews != null) {
+                    for (ProjectFileBean pfb : customViews) {
+                        if (pfb != null && resolvedJava.equalsIgnoreCase(pfb.getJavaName())) {
+                            return pfb;
+                        }
+                    }
+                }
+
                 String lower = targetName.trim().toLowerCase();
                 if (activities != null) {
                     for (ProjectFileBean pfb : activities) {
-                        if (pfb.getXmlName().toLowerCase().contains(lower) || pfb.getJavaName().toLowerCase().contains(lower)) {
+                        if (pfb == null) continue;
+                        String jName = pfb.getJavaName() != null ? pfb.getJavaName().toLowerCase() : "";
+                        String xName = pfb.getXmlName() != null ? pfb.getXmlName().toLowerCase() : "";
+                        String fName = pfb.fileName != null ? pfb.fileName.toLowerCase() : "";
+                        if (jName.contains(lower) || xName.contains(lower) || fName.contains(lower)) {
                             return pfb;
                         }
                     }
                 }
                 if (customViews != null) {
                     for (ProjectFileBean pfb : customViews) {
-                        if (pfb.getXmlName().toLowerCase().contains(lower) || pfb.getJavaName().toLowerCase().contains(lower)) {
+                        if (pfb == null) continue;
+                        String jName = pfb.getJavaName() != null ? pfb.getJavaName().toLowerCase() : "";
+                        String xName = pfb.getXmlName() != null ? pfb.getXmlName().toLowerCase() : "";
+                        String fName = pfb.fileName != null ? pfb.fileName.toLowerCase() : "";
+                        if (jName.contains(lower) || xName.contains(lower) || fName.contains(lower)) {
                             return pfb;
                         }
                     }

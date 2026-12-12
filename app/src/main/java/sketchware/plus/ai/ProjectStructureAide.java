@@ -88,15 +88,62 @@ public class ProjectStructureAide {
                 }
 
                 String trimmed = input.trim();
+                String lower = trimmed.toLowerCase(java.util.Locale.ROOT);
+                String normalized = lower;
+                if (normalized.endsWith(".java")) {
+                    normalized = normalized.substring(0, normalized.length() - 5).trim();
+                } else if (normalized.endsWith(".xml")) {
+                    normalized = normalized.substring(0, normalized.length() - 4).trim();
+                }
+                String normalizedNoAct = normalized;
+                if (normalizedNoAct.endsWith("activity")) {
+                    normalizedNoAct = normalizedNoAct.substring(0, normalizedNoAct.length() - 8).trim();
+                }
+
+                // 1. Exact or normalized equality match against activities
                 for (ProjectFileBean pfb : fileManager.c) {
                     if (pfb == null) continue;
-                    if (trimmed.equalsIgnoreCase(pfb.fileName)
-                            || trimmed.equalsIgnoreCase(pfb.getJavaName())
-                            || trimmed.equalsIgnoreCase(pfb.getXmlName())
-                            || trimmed.equalsIgnoreCase(pfb.getActivityName())) {
+                    String pfbFileName = pfb.fileName != null ? pfb.fileName.trim().toLowerCase(java.util.Locale.ROOT) : "";
+                    String pfbJavaName = pfb.getJavaName() != null ? pfb.getJavaName().trim().toLowerCase(java.util.Locale.ROOT) : "";
+                    String pfbXmlName = pfb.getXmlName() != null ? pfb.getXmlName().trim().toLowerCase(java.util.Locale.ROOT) : "";
+                    String pfbActName = pfb.getActivityName() != null ? pfb.getActivityName().trim().toLowerCase(java.util.Locale.ROOT) : "";
+                    String pfbActNameNoAct = pfbActName.endsWith("activity") ? pfbActName.substring(0, pfbActName.length() - 8) : pfbActName;
+
+                    if (lower.equals(pfbFileName) || lower.equals(pfbJavaName) || lower.equals(pfbXmlName) || lower.equals(pfbActName)
+                            || normalized.equals(pfbFileName) || normalized.equals(pfbJavaName) || normalized.equals(pfbXmlName) || normalized.equals(pfbActName)
+                            || normalizedNoAct.equals(pfbFileName) || normalizedNoAct.equals(pfbActNameNoAct)) {
                         return pfb.getJavaName();
                     }
                 }
+
+                // 2. Contains match fallback
+                for (ProjectFileBean pfb : fileManager.c) {
+                    if (pfb == null) continue;
+                    String pfbFileName = pfb.fileName != null ? pfb.fileName.trim().toLowerCase(java.util.Locale.ROOT) : "";
+                    String pfbJavaName = pfb.getJavaName() != null ? pfb.getJavaName().trim().toLowerCase(java.util.Locale.ROOT) : "";
+                    String pfbXmlName = pfb.getXmlName() != null ? pfb.getXmlName().trim().toLowerCase(java.util.Locale.ROOT) : "";
+                    String pfbActName = pfb.getActivityName() != null ? pfb.getActivityName().trim().toLowerCase(java.util.Locale.ROOT) : "";
+
+                    if (pfbFileName.contains(normalized) || pfbJavaName.contains(normalized) || pfbXmlName.contains(normalized) || pfbActName.contains(normalized)
+                            || normalized.contains(pfbFileName) || normalized.contains(pfbActName)) {
+                        return pfb.getJavaName();
+                    }
+                }
+
+                // 3. Check custom views as well
+                if (fileManager.d != null) {
+                    for (ProjectFileBean pfb : fileManager.d) {
+                        if (pfb == null) continue;
+                        String pfbFileName = pfb.fileName != null ? pfb.fileName.trim().toLowerCase(java.util.Locale.ROOT) : "";
+                        String pfbJavaName = pfb.getJavaName() != null ? pfb.getJavaName().trim().toLowerCase(java.util.Locale.ROOT) : "";
+                        String pfbXmlName = pfb.getXmlName() != null ? pfb.getXmlName().trim().toLowerCase(java.util.Locale.ROOT) : "";
+                        if (lower.equals(pfbFileName) || lower.equals(pfbJavaName) || lower.equals(pfbXmlName)
+                                || pfbFileName.contains(normalized) || pfbJavaName.contains(normalized)) {
+                            return pfb.getJavaName();
+                        }
+                    }
+                }
+
                 return null;
             }
         }
