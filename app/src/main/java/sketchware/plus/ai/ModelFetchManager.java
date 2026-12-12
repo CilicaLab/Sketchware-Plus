@@ -63,7 +63,7 @@ public class ModelFetchManager {
         }
 
         boolean isGoogle = "google".equalsIgnoreCase(provider) || finalApiKey.startsWith("AIzaSy");
-        boolean isGroq = "groq".equalsIgnoreCase(provider) || "grog".equalsIgnoreCase(provider) || aiPref.getString("P12I4", "").contains("groq.com");
+        boolean isGroq = "groq".equalsIgnoreCase(provider) || "grog".equalsIgnoreCase(provider) || aiPref.getString("P12I4", "").toLowerCase().indexOf("groq.com") != -1;
         String title = isGoogle ? "Google AI Model" : (isGroq ? "Groq AI Model" : "AI Model Selection");
 
         new MaterialAlertDialogBuilder(fragment.requireContext())
@@ -118,6 +118,10 @@ public class ModelFetchManager {
         progressDialog.setOnDismissListener(dialog -> HapticManager.stopTicking());
         progressDialog.show();
 
+        executeGoogleModelsRequest(apiKey, progressDialog);
+    }
+
+    private void executeGoogleModelsRequest(String apiKey, ProgressDialog progressDialog) {
         OkHttpClient client = new OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
@@ -152,7 +156,7 @@ public class ModelFetchManager {
                         for (int i = 0; i < data.length(); i++) {
                             JSONObject modelObj = data.getJSONObject(i);
                             String id = modelObj.optString("id");
-                            if (id.contains("gemini")) {
+                            if (id != null && id.toLowerCase().indexOf("gemini") != -1) {
                                 models.add(id);
                             }
                         }
@@ -296,6 +300,10 @@ public class ModelFetchManager {
         progressDialog.setOnDismissListener(dialog -> HapticManager.stopTicking());
         progressDialog.show();
 
+        executeCustomModelsRequest(apiKey, endpoint, progressDialog);
+    }
+
+    private void executeCustomModelsRequest(String apiKey, String endpoint, ProgressDialog progressDialog) {
         String url = endpoint;
         if (!url.endsWith("/")) {
             url += "/";
@@ -390,7 +398,7 @@ public class ModelFetchManager {
         SharedPreferences aiPref = fragment.requireContext().getSharedPreferences("P12", Context.MODE_PRIVATE);
         String provider = aiPref.getString("P12_PROVIDER", "custom");
         String endpoint = aiPref.getString("P12I4", "");
-        boolean isGroq = "groq".equalsIgnoreCase(provider) || "grog".equalsIgnoreCase(provider) || endpoint.contains("groq.com");
+        boolean isGroq = "groq".equalsIgnoreCase(provider) || "grog".equalsIgnoreCase(provider) || (endpoint != null && endpoint.toLowerCase().indexOf("groq.com") != -1);
 
         String currentModel = aiPref.getString("P12I5", "");
 
@@ -460,8 +468,9 @@ public class ModelFetchManager {
     }
 
     private static boolean supportsToolCalling(String modelId) {
+        if (modelId == null) return false;
         String lower = modelId.toLowerCase();
-        return lower.contains("gpt-oss-20b") || lower.contains("gpt-oss-120b") || lower.contains("qwen");
+        return lower.indexOf("gpt-oss-20b") != -1 || lower.indexOf("gpt-oss-120b") != -1 || lower.indexOf("qwen") != -1;
     }
 
     private static String getGroqModelDescription(String modelId) {

@@ -390,6 +390,10 @@ public class SystemSettingFragment extends qA {
         progressDialog.setOnDismissListener(dialog -> HapticManager.stopTicking());
         progressDialog.show();
 
+        executeGoogleAiModelsRequest(apiKey, progressDialog);
+    }
+
+    private void executeGoogleAiModelsRequest(String apiKey, ProgressDialog progressDialog) {
         OkHttpClient client = new OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
@@ -424,7 +428,7 @@ public class SystemSettingFragment extends qA {
                         for (int i = 0; i < data.length(); i++) {
                             JSONObject modelObj = data.getJSONObject(i);
                             String id = modelObj.optString("id");
-                            if (id.contains("gemini")) {
+                            if (id != null && id.toLowerCase().indexOf("gemini") != -1) {
                                 models.add(id);
                             }
                         }
@@ -569,6 +573,10 @@ public class SystemSettingFragment extends qA {
         progressDialog.setOnDismissListener(dialog -> HapticManager.stopTicking());
         progressDialog.show();
 
+        executeCustomOpenAiModelsRequest(apiKey, endpoint, progressDialog);
+    }
+
+    private void executeCustomOpenAiModelsRequest(String apiKey, String endpoint, ProgressDialog progressDialog) {
         String url = endpoint;
         if (!url.endsWith("/")) {
             url += "/";

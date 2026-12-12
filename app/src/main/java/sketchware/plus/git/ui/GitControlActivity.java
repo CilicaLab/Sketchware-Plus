@@ -508,15 +508,38 @@ public class GitControlActivity extends AppCompatActivity {
 
         String username = GitHubApiClient.getStoredUsername(GitControlActivity.this);
         String email = GitHubApiClient.getStoredEmail(GitControlActivity.this);
-        setLoading(true, "Creating Git commit...");
+        String remoteUrl = getSavedRemoteUrl();
+        String token = GitHubApiClient.getStoredToken(GitControlActivity.this);
+        setLoading(true, "Creating Git commit & pushing to remote...");
 
         executor.execute(() -> {
             try {
                 String commitHash = JGitEngine.commitSelectedFiles(repoDir, selectedPaths, msg, username, email);
+                String shortHash = commitHash != null && commitHash.length() >= 7 ? commitHash.substring(0, 7) : commitHash;
+
+                boolean pushed = false;
+                String pushError = null;
+                if (!TextUtils.isEmpty(remoteUrl)) {
+                    try {
+                        JGitEngine.push(repoDir, remoteUrl, token, "main");
+                        pushed = true;
+                    } catch (Exception pushEx) {
+                        pushError = pushEx.getMessage();
+                    }
+                }
+
+                boolean finalPushed = pushed;
+                String finalPushError = pushError;
                 mainHandler.post(() -> {
                     setLoading(false, null);
                     etCommitMessage.setText("");
-                    Toast.makeText(GitControlActivity.this, "Committed locally! (" + (commitHash != null && commitHash.length() >= 7 ? commitHash.substring(0, 7) : commitHash) + ")", Toast.LENGTH_LONG).show();
+                    if (finalPushed) {
+                        Toast.makeText(GitControlActivity.this, "Committed & pushed successfully! (" + shortHash + ")", Toast.LENGTH_LONG).show();
+                    } else if (!TextUtils.isEmpty(remoteUrl)) {
+                        Toast.makeText(GitControlActivity.this, "Committed locally, but push failed: " + finalPushError, Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(GitControlActivity.this, "Committed locally! (" + shortHash + ") [No remote URL configured]", Toast.LENGTH_LONG).show();
+                    }
                     loadGitRepoState();
                 });
             } catch (Exception e) {
