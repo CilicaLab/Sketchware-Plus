@@ -5,34 +5,46 @@ import android.util.Log;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 public class lC {
     public static DB a;
 
     public static ArrayList<HashMap<String, Object>> a() {
         String str = "project";
-        ArrayList<HashMap<String, Object>> arrayList = new ArrayList<>();
-        oB oBVar = new oB();
-        File[] listFiles = new File(wq.n()).listFiles();
-        if (listFiles == null) {
-            return arrayList;
+        File myscDir = new File(wq.n());
+        File[] listFiles = myscDir.listFiles();
+        if (listFiles == null || listFiles.length == 0) {
+            return new ArrayList<>();
         }
-        for (File file : listFiles) {
-            try {
-                if (new File(file, str).exists()) {
-                    String path = file.getAbsolutePath() + File.separator + str;
-                    HashMap<String, Object> a = vB.a(oBVar.a(oBVar.h(path)));
-                    if (yB.c(a, "sc_id").equals(file.getName())) {
-                        arrayList.add(a);
+
+        List<File> validProjectFiles = Arrays.stream(listFiles)
+                .filter(file -> new File(file, str).exists())
+                .collect(Collectors.toList());
+
+        List<HashMap<String, Object>> results = validProjectFiles.parallelStream()
+                .map(file -> {
+                    try {
+                        oB oBVar = new oB();
+                        String path = file.getAbsolutePath() + File.separator + str;
+                        HashMap<String, Object> a = vB.a(oBVar.a(oBVar.h(path)));
+                        if (yB.c(a, "sc_id").equals(file.getName())) {
+                            return a;
+                        }
+                    } catch (Throwable e) {
+                        Log.e("ERROR", e.getMessage(), e);
                     }
-                }
-            } catch (Throwable e) {
-                Log.e("ERROR", e.getMessage(), e);
-            }
-        }
-        return arrayList;
+                    return null;
+                })
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
+
+        return new ArrayList<>(results);
     }
 
     public static HashMap<String, Object> a(String str) {

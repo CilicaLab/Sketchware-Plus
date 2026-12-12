@@ -140,12 +140,7 @@ public class ViewEditorFragment extends qA {
         viewProperty.a(sc_id, this.projectFileBean);
         i();
         invalidateOptionsMenu();
-
-        if (viewEditor.isAttachedToWindow()) {
-            e();
-        } else {
-            viewEditor.post(this::e);
-        }
+        e();
     }
 
     private void a(ViewBean viewBean) {
@@ -527,13 +522,13 @@ public class ViewEditorFragment extends qA {
     @Override
     public View onCreateView(LayoutInflater layoutInflater, ViewGroup parent, Bundle bundle) {
         ViewGroup viewGroup = (ViewGroup) layoutInflater.inflate(R.layout.fr_graphic_editor, parent, false);
-        initialize(viewGroup);
         if (bundle != null) {
             sc_id = bundle.getString("sc_id");
-        } else {
-            sc_id = requireActivity().getIntent().getStringExtra("sc_id");
+        } else if (getActivity() != null && getActivity().getIntent() != null) {
+            sc_id = getActivity().getIntent().getStringExtra("sc_id");
         }
-
+        initialize(viewGroup);
+        e();
         return viewGroup;
     }
 

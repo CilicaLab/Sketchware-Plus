@@ -19,6 +19,8 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
+
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
@@ -190,6 +192,18 @@ public class FloatingBuildProgressManager {
 
                 windowManager.addView(view, layoutParams);
                 overlayView = view; // only set after addView succeeded
+                
+                view.setAlpha(0f);
+                view.setScaleX(0.85f);
+                view.setScaleY(0.85f);
+                view.animate()
+                        .alpha(1f)
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(250)
+                        .setInterpolator(new FastOutSlowInInterpolator())
+                        .start();
+
                 Log.d(TAG, "Floating progress overlay shown successfully");
 
                 errorApplied = false;
@@ -325,8 +339,24 @@ public class FloatingBuildProgressManager {
             if (isShowing) return;
             try {
                 if (overlayView != null && windowManager != null) {
-                    windowManager.removeView(overlayView);
-                    Log.d(TAG, "Floating progress overlay dismissed");
+                    final View v = overlayView;
+                    v.animate()
+                            .alpha(0f)
+                            .scaleX(0.85f)
+                            .scaleY(0.85f)
+                            .setDuration(200)
+                            .setInterpolator(new FastOutSlowInInterpolator())
+                            .withEndAction(() -> {
+                                try {
+                                    if (windowManager != null) {
+                                        windowManager.removeView(v);
+                                        Log.d(TAG, "Floating progress overlay dismissed");
+                                    }
+                                } catch (Exception e) {
+                                    Log.e(TAG, "Error removing floating progress overlay view", e);
+                                }
+                            })
+                            .start();
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Error dismissing floating progress overlay", e);

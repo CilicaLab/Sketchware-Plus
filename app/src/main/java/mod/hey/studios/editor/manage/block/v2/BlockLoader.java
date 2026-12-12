@@ -79,11 +79,21 @@ public class BlockLoader {
         return in;
     }
 
-    private static void loadCustomBlocks() {
+    private static synchronized void loadCustomBlocks() {
         ArrayList<HashMap<String, Object>> palettes = new PaletteSelector().getPaletteSelector();
 
         blocks = new ArrayList<>();
         blockMap = new HashMap<>();
+
+        HashMap<Integer, Integer> paletteColorMap = new HashMap<>();
+        for (int j = 0, palettesSize = palettes.size(); j < palettesSize; j++) {
+            HashMap<String, Object> palette = palettes.get(j);
+            Object paletteIndex = palette.get("index");
+            Object paletteColor = palette.get("color");
+            if (paletteIndex instanceof Integer && paletteColor instanceof Integer) {
+                paletteColorMap.put((Integer) paletteIndex, (Integer) paletteColor);
+            }
+        }
 
         ArrayList<HashMap<String, Object>> arrList = ExtraBlockFile.getExtraBlockData();
 
@@ -102,7 +112,6 @@ public class BlockLoader {
                 info.setName((String) name);
             } else {
                 info.setName("");
-                SketchwareUtil.toastError("Invalid name entry in Custom Block #" + (i + 1));
                 continue;
             }
 
@@ -147,50 +156,19 @@ public class BlockLoader {
                         }
                         info.setColor(harmonizedColor);
                     } catch (IllegalArgumentException e) {
-                        SketchwareUtil.toastError("Invalid color in Custom Block #" + (i + 1));
                         continue;
                     }
                 }
-            } else {
-                if (!map.containsKey("palette")) {
-                    continue;
-                } else {
-                    Object mapPalette = map.get("palette");
-                    if (mapPalette instanceof String) {
-                        try {
-                            int mapPaletteNumber = Integer.parseInt((String) mapPalette);
-
-                            for (int j = 0, palettesSize = palettes.size(); j < palettesSize; j++) {
-                                HashMap<String, Object> palette = palettes.get(j);
-                                Object paletteIndex = palette.get("index");
-
-                                if (paletteIndex instanceof Integer) {
-                                    int indexInt = (Integer) paletteIndex;
-
-                                    if (mapPaletteNumber == indexInt) {
-                                        Object paletteColor = palette.get("color");
-
-                                        if (paletteColor instanceof Integer) {
-                                            try {
-                                                info.setPaletteColor((Integer) paletteColor);
-                                            } catch (IllegalArgumentException e) {
-                                                SketchwareUtil.toastError("Invalid color in Custom Block palette #" + (j + 1));
-                                            }
-                                        } else {
-                                            SketchwareUtil.toastError("Invalid color value type in Custom Block palette #" + (j + 1));
-                                        }
-                                    }
-                                } else {
-                                    SketchwareUtil.toastError("Invalid palette index value type in Custom Block palette #" + (j + 1));
-                                }
-                            }
-                        } catch (NumberFormatException e) {
-                            SketchwareUtil.toastError("Invalid palette number in Custom Block #" + (i + 1));
-                            continue;
+            } else if (map.containsKey("palette")) {
+                Object mapPalette = map.get("palette");
+                if (mapPalette instanceof String) {
+                    try {
+                        int mapPaletteNumber = Integer.parseInt((String) mapPalette);
+                        Integer paletteColor = paletteColorMap.get(mapPaletteNumber);
+                        if (paletteColor != null) {
+                            info.setPaletteColor(paletteColor);
                         }
-                    } else {
-                        SketchwareUtil.toastError("Invalid palette number value type in Custom Block #" + (i + 1));
-                        continue;
+                    } catch (NumberFormatException ignored) {
                     }
                 }
             }

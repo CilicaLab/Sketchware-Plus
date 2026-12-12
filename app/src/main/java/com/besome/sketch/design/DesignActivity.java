@@ -1,6 +1,9 @@
 package com.besome.sketch.design;
 
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
+import android.graphics.drawable.Drawable;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -49,8 +52,11 @@ import androidx.compose.ui.platform.ComposeView;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentPagerAdapter;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.transition.AutoTransition;
+import androidx.transition.TransitionManager;
 import androidx.viewpager.widget.ViewPager;
 
 import com.besome.sketch.adapters.JavaFileAdapter;
@@ -93,6 +99,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -368,30 +375,29 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         final String xmlName = projectFile.getXmlName();
         final String javaName = projectFile.getJavaName();
 
-        Executors.newSingleThreadExecutor().execute(() -> {
-            ProjectFileBean latest = jC.b(sc_id).b(xmlName);
+        hC hc = jC.b(sc_id);
+        if (hc != null) {
+            ProjectFileBean latest = hc.b(xmlName);
             if (latest == null) {
-                latest = jC.b(sc_id).a(javaName);
+                latest = hc.a(javaName);
             }
-            final ProjectFileBean targetFile = (latest != null) ? latest : projectFile;
+            if (latest != null) {
+                projectFile = latest;
+            }
+        }
 
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                projectFile = targetFile;
-                if (viewTabAdapter != null && projectFile != null) {
-                    int orientation = projectFile.orientation;
-                    if (orientation == ProjectFileBean.ORIENTATION_PORTRAIT) {
-                        xmlLayoutOrientation.setImageResource(R.drawable.ic_screen_portrait_grey600_24dp);
-                    } else if (orientation == ProjectFileBean.ORIENTATION_LANDSCAPE) {
-                        xmlLayoutOrientation.setImageResource(R.drawable.ic_screen_landscape_grey600_24dp);
-                    } else {
-                        xmlLayoutOrientation.setImageResource(R.drawable.ic_screen_rotation_grey600_24dp);
-                    }
-                    lastRefreshedViewProjectFile = projectFile;
-                    viewTabAdapter.initialize(projectFile);
-                }
-            });
-        });
+        if (viewTabAdapter != null && projectFile != null) {
+            int orientation = projectFile.orientation;
+            if (orientation == ProjectFileBean.ORIENTATION_PORTRAIT) {
+                xmlLayoutOrientation.setImageResource(R.drawable.ic_screen_portrait_grey600_24dp);
+            } else if (orientation == ProjectFileBean.ORIENTATION_LANDSCAPE) {
+                xmlLayoutOrientation.setImageResource(R.drawable.ic_screen_landscape_grey600_24dp);
+            } else {
+                xmlLayoutOrientation.setImageResource(R.drawable.ic_screen_rotation_grey600_24dp);
+            }
+            lastRefreshedViewProjectFile = projectFile;
+            viewTabAdapter.initialize(projectFile);
+        }
     }
 
     private void refreshEventTabAdapter() {
@@ -806,7 +812,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 if (position == 0) {
                     findViewById(R.id.bottom_bar).setVisibility(View.VISIBLE);
                     if (progressContainer != null && isBuildingActive()) {
-                        progressContainer.setVisibility(View.VISIBLE);
+                        setProgressContainerVisible(true, true);
                     }
                     bottomMenu.findItem(7).setVisible(true);
                     if (viewTabAdapter != null) {
@@ -816,7 +822,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 } else if (position == 1) {
                     findViewById(R.id.bottom_bar).setVisibility(View.VISIBLE);
                     if (progressContainer != null && isBuildingActive()) {
-                        progressContainer.setVisibility(View.VISIBLE);
+                        setProgressContainerVisible(true, true);
                     }
                     bottomMenu.findItem(7).setVisible(false);
                     if (viewTabAdapter != null) {
@@ -826,7 +832,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 } else if (position == 2) {
                     findViewById(R.id.bottom_bar).setVisibility(View.VISIBLE);
                     if (progressContainer != null && isBuildingActive()) {
-                        progressContainer.setVisibility(View.VISIBLE);
+                        setProgressContainerVisible(true, true);
                     }
                     bottomMenu.findItem(7).setVisible(false);
                     if (viewTabAdapter != null) {
@@ -836,7 +842,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 } else {
                     findViewById(R.id.bottom_bar).setVisibility(View.GONE);
                     if (progressContainer != null) {
-                        progressContainer.setVisibility(View.GONE);
+                        setProgressContainerVisible(false, true);
                     }
                     bottomMenu.findItem(7).setVisible(false);
                     if (viewTabAdapter != null) {
@@ -865,6 +871,25 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             return true;
         }
         return currentBuildTask != null && !currentBuildTask.isBuildFinished;
+    }
+
+    public void setProgressContainerVisible(boolean visible, boolean animate) {
+        if (progressContainer == null) return;
+        int targetVisibility = visible ? View.VISIBLE : View.GONE;
+        if (progressContainer.getVisibility() == targetVisibility) return;
+
+        if (animate && progressContainer.getParent() instanceof ViewGroup) {
+            AutoTransition transition = new AutoTransition();
+            transition.setDuration(300);
+            transition.setInterpolator(new FastOutSlowInInterpolator());
+            TransitionManager.beginDelayedTransition((ViewGroup) progressContainer.getParent(), transition);
+        }
+
+        progressContainer.setVisibility(targetVisibility);
+    }
+
+    public void setProgressContainerVisible(boolean visible) {
+        setProgressContainerVisible(visible, true);
     }
 
     private boolean isDebugApkExists() {
@@ -1582,8 +1607,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             if (activity != null) {
                 if (service.isStopping()) {
                     activity.runOnUiThread(() -> {
-                        btnRun.setText("Stopping...");
-                        btnRun.setEnabled(false);
+                        updateRunButton(true);
                         progressText.setText("Previous build is still stopping...");
                         progressBar.setIndeterminate(true);
                     });
@@ -1712,8 +1736,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             DesignActivity activity = getActivity();
             if (activity != null) {
                 activity.runOnUiThread(() -> {
-                    btnRun.setText("Stopping...");
-                    btnRun.setEnabled(false);
+                    updateRunButton(true);
                     progressText.setText("Canceling build...");
                     progressBar.setIndeterminate(true);
                 });
@@ -1728,31 +1751,57 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             DesignActivity activity = getActivity();
             if (activity == null) return;
             
-            boolean stopping = isRunning && isCanceled;
+            boolean stopping = isRunning && (isCanceled || (activity.buildService != null && activity.buildService.isStopping()));
             
-            btnRun.setBackgroundTintList(ColorStateList.valueOf(ThemeUtils.getColor(activity, 
-                isRunning ? (stopping ? R.attr.colorSurfaceContainerHigh : R.attr.colorErrorContainer) : R.attr.colorPrimary)));
+            int targetBgColorAttr = isRunning ? (stopping ? R.attr.colorSurfaceContainerHigh : R.attr.colorErrorContainer) : R.attr.colorPrimary;
+            int targetBgColor = ThemeUtils.getColor(activity, targetBgColorAttr);
             
-            btnRun.setIcon(ContextCompat.getDrawable(activity, 
-                isRunning ? (stopping ? R.drawable.ic_mtrl_sync : R.drawable.ic_mtrl_stop) : R.drawable.ic_mtrl_run));
+            int targetColorAttr = isRunning ? R.attr.colorOnErrorContainer : R.attr.colorSurfaceContainerLowest;
+            if (stopping) targetColorAttr = R.attr.colorOnSurfaceVariant;
+            int targetTextColor = ThemeUtils.getColor(activity, targetColorAttr);
             
-            int colorAttr = isRunning ? R.attr.colorOnErrorContainer : R.attr.colorSurfaceContainerLowest;
-            if (stopping) colorAttr = R.attr.colorOnSurfaceVariant;
+            Drawable targetIcon = ContextCompat.getDrawable(activity, 
+                isRunning ? (stopping ? R.drawable.ic_mtrl_sync : R.drawable.ic_mtrl_stop) : R.drawable.ic_mtrl_run);
             
+            String targetText = isRunning ? (stopping ? "Stopping..." : "Stop") : "Run";
+            boolean targetEnabled = !isRunning || !stopping;
+
             btnOptions.setEnabled(!isRunning);
-            ColorStateList csl = ColorStateList.valueOf(ThemeUtils.getColor(activity, colorAttr));
-            btnRun.setIconTint(csl);
-            btnRun.setTextColor(csl);
-            
-            if (isRunning) {
-                btnRun.setText(stopping ? "Stopping..." : "Stop");
-                btnRun.setEnabled(!stopping);
+
+            // Ensure scale is reset and never stuck
+            btnRun.animate().cancel();
+            btnRun.setScaleX(1.0f);
+            btnRun.setScaleY(1.0f);
+
+            // Smooth color transition for background tint and icon/text color
+            int startBgColor = btnRun.getBackgroundTintList() != null ? btnRun.getBackgroundTintList().getDefaultColor() : targetBgColor;
+            int startTextColor = btnRun.getTextColors().getDefaultColor();
+
+            if (startBgColor != targetBgColor || startTextColor != targetTextColor) {
+                ValueAnimator colorAnim = ValueAnimator.ofFloat(0f, 1f);
+                colorAnim.setDuration(250);
+                colorAnim.setInterpolator(new FastOutSlowInInterpolator());
+                colorAnim.addUpdateListener(animator -> {
+                    float fraction = animator.getAnimatedFraction();
+                    int currentBg = (int) new ArgbEvaluator().evaluate(fraction, startBgColor, targetBgColor);
+                    int currentText = (int) new ArgbEvaluator().evaluate(fraction, startTextColor, targetTextColor);
+
+                    btnRun.setBackgroundTintList(ColorStateList.valueOf(currentBg));
+                    btnRun.setTextColor(currentText);
+                    btnRun.setIconTint(ColorStateList.valueOf(currentText));
+                });
+                colorAnim.start();
             } else {
-                btnRun.setText("Run");
-                btnRun.setEnabled(true);
+                btnRun.setBackgroundTintList(ColorStateList.valueOf(targetBgColor));
+                btnRun.setTextColor(targetTextColor);
+                btnRun.setIconTint(ColorStateList.valueOf(targetTextColor));
             }
+
+            btnRun.setIcon(targetIcon);
+            btnRun.setText(targetText);
+            btnRun.setEnabled(targetEnabled);
             
-            progressContainer.setVisibility(isRunning ? View.VISIBLE : View.GONE);
+            activity.setProgressContainerVisible(isRunning, true);
         }
     }
 
@@ -1768,10 +1817,9 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         public void execute() {
             DesignActivity activity = getActivity();
             if (activity != null) {
-                activity.showLoadingDialog();
                 activity.btnRun.setEnabled(false);
                 activity.btnOptions.setEnabled(false);
-                activity.progressContainer.setVisibility(View.VISIBLE);
+                activity.setProgressContainerVisible(true, false);
                 activity.progressBar.setIndeterminate(true);
                 activity.progressText.setText("Initializing project...");
             }
@@ -1798,36 +1846,73 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             if (activity == null) return;
 
             boolean haveSavedState = savedInstanceState != null;
+            final String scId = DesignActivity.sc_id;
 
             onProgressUpdate("Loading project files...", 10);
             activity.projectFile = activity.getDefaultProjectFile();
 
-            onProgressUpdate("Loading views and components...", 30);
-            eC var1 = jC.a(DesignActivity.sc_id, haveSavedState);
-            synchronized (var1) {
-                // Instance loaded
-            }
-            hC var3 = jC.b(DesignActivity.sc_id, haveSavedState);
-            synchronized (var3) {
-                // Instance loaded
+            onProgressUpdate("Loading project data...", 30);
+            CountDownLatch latch = new CountDownLatch(6);
+
+            jC.projectOperationsExecutor.execute(() -> {
+                try {
+                    jC.a(scId, haveSavedState);
+                } finally {
+                    latch.countDown();
+                }
+            });
+
+            jC.projectOperationsExecutor.execute(() -> {
+                try {
+                    jC.b(scId, haveSavedState);
+                } finally {
+                    latch.countDown();
+                }
+            });
+
+            jC.projectOperationsExecutor.execute(() -> {
+                try {
+                    jC.d(scId, haveSavedState);
+                } finally {
+                    latch.countDown();
+                }
+            });
+
+            jC.projectOperationsExecutor.execute(() -> {
+                try {
+                    jC.c(scId, haveSavedState);
+                } finally {
+                    latch.countDown();
+                }
+            });
+
+            jC.projectOperationsExecutor.execute(() -> {
+                try {
+                    cC.c(scId);
+                    bC.d(scId);
+                } finally {
+                    latch.countDown();
+                }
+            });
+
+            jC.projectOperationsExecutor.execute(() -> {
+                try {
+                    mod.hey.studios.editor.manage.block.v2.BlockLoader.getBlockInfo("");
+                } catch (Throwable ignored) {
+                } finally {
+                    latch.countDown();
+                }
+            });
+
+            try {
+                latch.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
             }
 
-            onProgressUpdate("Loading resources...", 50);
-            kC var2 = jC.d(DesignActivity.sc_id, haveSavedState);
-            synchronized (var2) {
-                // Instance loaded
-            }
-            iC var4 = jC.c(DesignActivity.sc_id, haveSavedState);
-            synchronized (var4) {
-                // Instance loaded
-            }
-
-            onProgressUpdate("Loading libraries...", 70);
-            cC.c(DesignActivity.sc_id);
-            bC.d(DesignActivity.sc_id);
-
-            if (!haveSavedState) {
-                onProgressUpdate("Initializing data structures...", 80);
+            onProgressUpdate("Initializing data structures...", 80);
+            kC var2 = jC.d(scId, haveSavedState);
+            if (!haveSavedState && var2 != null) {
                 synchronized (var2) {
                     var2.f();
                     var2.g();
@@ -1842,7 +1927,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 activity.refresh();
                 activity.btnRun.setEnabled(true);
                 activity.btnOptions.setEnabled(true);
-                activity.progressContainer.setVisibility(View.GONE);
+                activity.setProgressContainerVisible(false, false);
                 if (savedInstanceState == null) {
                     activity.checkForUnsavedProjectData();
                 }
