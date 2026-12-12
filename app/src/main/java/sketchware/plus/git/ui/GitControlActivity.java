@@ -44,6 +44,10 @@ import sketchware.plus.git.GitHubApiClient;
 import sketchware.plus.git.JGitEngine;
 import sketchware.plus.git.SketchwareGitSync;
 
+/**
+ * Clean Material 3 Workspace Activity focused on file changes, staging, committing, and rollbacks.
+ * Remote sync, branch management, and history logs are offloaded to {@link GitToolsActivity}.
+ */
 public class GitControlActivity extends AppCompatActivity {
 
     public static final String EXTRA_SC_ID = "sc_id";
@@ -58,30 +62,20 @@ public class GitControlActivity extends AppCompatActivity {
 
     private TextView tvRepoStatus;
     private TextView tvCurrentBranch;
+    private TextView tvFilesBadge;
     private TextView tvFilesHeader;
     private ListView lvChangedFiles;
     private EditText etCommitMessage;
 
-    private MaterialButton btnCommitPush;
-    private MaterialButton btnUpdateProject;
-    private MaterialButton btnPull;
-    private MaterialButton btnFetch;
-    private MaterialButton btnPullRequests;
+    private MaterialButton btnCommit;
+    private MaterialButton btnOpenTools;
 
     private MaterialButton btnSelectAll;
     private MaterialButton btnDeselectAll;
     private MaterialButton btnRollbackSelected;
     private MaterialButton btnReset;
     private MaterialButton btnRefresh;
-
-    private MaterialButton btnBranches;
-    private MaterialButton btnLog;
     private MaterialButton btnInitGit;
-    private MaterialButton btnAccount;
-
-    private MaterialCardView cardUnpushedBanner;
-    private TextView tvUnpushedText;
-    private MaterialButton btnPushUnpushed;
 
     private ProgressBar progressBar;
     private LinearLayout layoutWorkspace;
@@ -126,7 +120,7 @@ public class GitControlActivity extends AppCompatActivity {
         // M3 Top App Bar
         AppBarLayout appBarLayout = new AppBarLayout(this);
         MaterialToolbar toolbar = new MaterialToolbar(this);
-        toolbar.setTitle("Git Version Control - " + (projectName != null ? projectName : scId));
+        toolbar.setTitle("Git Workspace - " + (projectName != null ? projectName : scId));
         setSupportActionBar(toolbar);
         if (getSupportActionBar() != null) {
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
@@ -145,7 +139,7 @@ public class GitControlActivity extends AppCompatActivity {
         progressBar.setVisibility(View.GONE);
         content.addView(progressBar);
 
-        // 1. Overview Card
+        // 1. Overview Header Card (Material 3)
         MaterialCardView cardOverview = new MaterialCardView(this);
         cardOverview.setCardElevation(0);
         cardOverview.setStrokeWidth(2);
@@ -155,44 +149,32 @@ public class GitControlActivity extends AppCompatActivity {
         innerOverview.setOrientation(LinearLayout.VERTICAL);
         innerOverview.setPadding(32, 24, 32, 24);
 
-        tvRepoStatus = new TextView(this);
-        tvRepoStatus.setTextSize(14);
-        innerOverview.addView(tvRepoStatus);
+        LinearLayout rowBranchInfo = new LinearLayout(this);
+        rowBranchInfo.setOrientation(LinearLayout.HORIZONTAL);
+        rowBranchInfo.setGravity(Gravity.CENTER_VERTICAL);
 
         tvCurrentBranch = new TextView(this);
-        tvCurrentBranch.setTextSize(14);
-        tvCurrentBranch.setPadding(0, 8, 0, 0);
-        innerOverview.addView(tvCurrentBranch);
+        tvCurrentBranch.setTextSize(16);
+        tvCurrentBranch.setTypeface(null, Typeface.BOLD);
+        LinearLayout.LayoutParams pBranch = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tvCurrentBranch.setLayoutParams(pBranch);
+        rowBranchInfo.addView(tvCurrentBranch);
+
+        tvFilesBadge = new TextView(this);
+        tvFilesBadge.setTextSize(12);
+        tvFilesBadge.setTypeface(null, Typeface.BOLD);
+        tvFilesBadge.setPadding(16, 6, 16, 6);
+        rowBranchInfo.addView(tvFilesBadge);
+
+        innerOverview.addView(rowBranchInfo);
+
+        tvRepoStatus = new TextView(this);
+        tvRepoStatus.setTextSize(13);
+        tvRepoStatus.setPadding(0, 12, 0, 0);
+        innerOverview.addView(tvRepoStatus);
 
         cardOverview.addView(innerOverview);
         content.addView(cardOverview);
-
-        // Unpushed Commit Banner Card
-        cardUnpushedBanner = new MaterialCardView(this);
-        cardUnpushedBanner.setCardElevation(0);
-        cardUnpushedBanner.setStrokeWidth(2);
-        cardUnpushedBanner.setUseCompatPadding(true);
-        cardUnpushedBanner.setVisibility(View.GONE);
-
-        LinearLayout innerUnpushed = new LinearLayout(this);
-        innerUnpushed.setOrientation(LinearLayout.VERTICAL);
-        innerUnpushed.setPadding(32, 24, 32, 24);
-
-        tvUnpushedText = new TextView(this);
-        tvUnpushedText.setText(" You have local commits that have not been pushed to remote.");
-        tvUnpushedText.setTextSize(14);
-        tvUnpushedText.setTypeface(null, Typeface.BOLD);
-        innerUnpushed.addView(tvUnpushedText);
-
-        btnPushUnpushed = new MaterialButton(this);
-        btnPushUnpushed.setText("Push Pending Commits Now");
-        LinearLayout.LayoutParams pushBtnParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        pushBtnParams.setMargins(0, 16, 0, 0);
-        btnPushUnpushed.setLayoutParams(pushBtnParams);
-        innerUnpushed.addView(btnPushUnpushed);
-
-        cardUnpushedBanner.addView(innerUnpushed);
-        content.addView(cardUnpushedBanner);
 
         btnInitGit = new MaterialButton(this);
         btnInitGit.setText("Enable / Initialize Git");
@@ -202,68 +184,7 @@ public class GitControlActivity extends AppCompatActivity {
         layoutWorkspace = new LinearLayout(this);
         layoutWorkspace.setOrientation(LinearLayout.VERTICAL);
 
-        // 2. Collaboration Card
-        MaterialCardView cardCollab = new MaterialCardView(this);
-        cardCollab.setCardElevation(0);
-        cardCollab.setStrokeWidth(2);
-        cardCollab.setUseCompatPadding(true);
-
-        LinearLayout innerCollab = new LinearLayout(this);
-        innerCollab.setOrientation(LinearLayout.VERTICAL);
-        innerCollab.setPadding(32, 24, 32, 24);
-
-        TextView tvCollabHeader = new TextView(this);
-        tvCollabHeader.setText("Remote Collaboration:");
-        tvCollabHeader.setPadding(0, 0, 0, 12);
-        innerCollab.addView(tvCollabHeader);
-
-        LinearLayout rowCollab1 = new LinearLayout(this);
-        rowCollab1.setOrientation(LinearLayout.HORIZONTAL);
-
-        btnCommitPush = new MaterialButton(this);
-        btnCommitPush.setText("Commit & Push");
-        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        p1.setMarginEnd(8);
-        btnCommitPush.setLayoutParams(p1);
-        rowCollab1.addView(btnCommitPush);
-
-        btnUpdateProject = new MaterialButton(this);
-        btnUpdateProject.setText("Update Project");
-        LinearLayout.LayoutParams pUp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        btnUpdateProject.setLayoutParams(pUp);
-        rowCollab1.addView(btnUpdateProject);
-
-        innerCollab.addView(rowCollab1);
-
-        LinearLayout rowCollab2 = new LinearLayout(this);
-        rowCollab2.setOrientation(LinearLayout.HORIZONTAL);
-        rowCollab2.setPadding(0, 12, 0, 0);
-
-        btnPull = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        btnPull.setText("Pull");
-        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        p2.setMarginEnd(8);
-        btnPull.setLayoutParams(p2);
-        rowCollab2.addView(btnPull);
-
-        btnFetch = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        btnFetch.setText("Fetch");
-        LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        p3.setMarginEnd(8);
-        btnFetch.setLayoutParams(p3);
-        rowCollab2.addView(btnFetch);
-
-        btnPullRequests = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        btnPullRequests.setText("Pull Requests");
-        LinearLayout.LayoutParams pPr = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        btnPullRequests.setLayoutParams(pPr);
-        rowCollab2.addView(btnPullRequests);
-
-        innerCollab.addView(rowCollab2);
-        cardCollab.addView(innerCollab);
-        layoutWorkspace.addView(cardCollab);
-
-        // 3. Commit Message Card
+        // 2. Commit Message Card (Material 3)
         MaterialCardView cardCommit = new MaterialCardView(this);
         cardCommit.setCardElevation(0);
         cardCommit.setStrokeWidth(2);
@@ -276,14 +197,30 @@ public class GitControlActivity extends AppCompatActivity {
         TextInputLayout tilCommit = new TextInputLayout(this, null, com.google.android.material.R.attr.textInputStyle);
         tilCommit.setHint("Commit Message (e.g. Added login screen)");
         tilCommit.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
+        tilCommit.setBoxCornerRadii(16, 16, 16, 16);
+        tilCommit.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
+        tilCommit.setHelperText("Provide a concise description of your changes");
+
         etCommitMessage = new EditText(this);
+        etCommitMessage.setBackground(null);
+        etCommitMessage.setMinLines(2);
+        etCommitMessage.setMaxLines(4);
+        etCommitMessage.setGravity(Gravity.TOP | Gravity.START);
+        etCommitMessage.setTextSize(14);
         tilCommit.addView(etCommitMessage);
         innerCommit.addView(tilCommit);
+
+        btnCommit = new MaterialButton(this);
+        btnCommit.setText("Commit Selected Changes");
+        LinearLayout.LayoutParams btnCommitParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnCommitParams.setMargins(0, 16, 0, 0);
+        btnCommit.setLayoutParams(btnCommitParams);
+        innerCommit.addView(btnCommit);
 
         cardCommit.addView(innerCommit);
         layoutWorkspace.addView(cardCommit);
 
-        // 4. Working Tree Changes Card with Checkboxes & Rollback
+        // 3. Working Tree Changes Card with Checkboxes & Rollback (Material 3)
         MaterialCardView cardChanges = new MaterialCardView(this);
         cardChanges.setCardElevation(0);
         cardChanges.setStrokeWidth(2);
@@ -339,53 +276,48 @@ public class GitControlActivity extends AppCompatActivity {
         btnReset = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
         btnReset.setText("Discard All (Reset)");
         LinearLayout.LayoutParams pr2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        pr2.setMarginEnd(8);
         btnReset.setLayoutParams(pr2);
         rowRollback.addView(btnReset);
 
-        btnRefresh = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        btnRefresh.setText("Refresh");
-        btnRefresh.setIconResource(R.drawable.ic_mtrl_refresh);
-        LinearLayout.LayoutParams pr3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        btnRefresh.setLayoutParams(pr3);
-        rowRollback.addView(btnRefresh);
-
         innerChanges.addView(rowRollback);
+
+        btnRefresh = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnRefresh.setText("Refresh Workspace");
+        btnRefresh.setIconResource(R.drawable.ic_mtrl_refresh);
+        LinearLayout.LayoutParams pr3 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pr3.setMargins(0, 12, 0, 0);
+        btnRefresh.setLayoutParams(pr3);
+        innerChanges.addView(btnRefresh);
+
         cardChanges.addView(innerChanges);
         layoutWorkspace.addView(cardChanges);
 
-        // 5. History & Branches Card
-        MaterialCardView cardTools = new MaterialCardView(this);
-        cardTools.setCardElevation(0);
-        cardTools.setStrokeWidth(2);
-        cardTools.setUseCompatPadding(true);
+        // 4. Git Tools & Remote Navigation Card (Material 3)
+        MaterialCardView cardToolsNav = new MaterialCardView(this);
+        cardToolsNav.setCardElevation(0);
+        cardToolsNav.setStrokeWidth(2);
+        cardToolsNav.setUseCompatPadding(true);
 
-        LinearLayout innerTools = new LinearLayout(this);
-        innerTools.setOrientation(LinearLayout.HORIZONTAL);
-        innerTools.setPadding(32, 24, 32, 24);
+        LinearLayout innerToolsNav = new LinearLayout(this);
+        innerToolsNav.setOrientation(LinearLayout.VERTICAL);
+        innerToolsNav.setPadding(32, 24, 32, 24);
 
-        btnBranches = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        btnBranches.setText("Branch Manager");
-        LinearLayout.LayoutParams pb1 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        pb1.setMarginEnd(8);
-        btnBranches.setLayoutParams(pb1);
-        innerTools.addView(btnBranches);
+        TextView tvToolsNavHeader = new TextView(this);
+        tvToolsNavHeader.setText("Remote Sync, Branches & History:");
+        tvToolsNavHeader.setPadding(0, 0, 0, 12);
+        innerToolsNav.addView(tvToolsNavHeader);
 
-        btnLog = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        btnLog.setText("Commit History");
-        LinearLayout.LayoutParams pb2 = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        btnLog.setLayoutParams(pb2);
-        innerTools.addView(btnLog);
+        btnOpenTools = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnOpenTools.setText("Git Tools, Remote & Branches →");
+        btnOpenTools.setIconResource(R.drawable.ic_github);
+        LinearLayout.LayoutParams pNav = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        btnOpenTools.setLayoutParams(pNav);
+        innerToolsNav.addView(btnOpenTools);
 
-        cardTools.addView(innerTools);
-        layoutWorkspace.addView(cardTools);
+        cardToolsNav.addView(innerToolsNav);
+        layoutWorkspace.addView(cardToolsNav);
 
         content.addView(layoutWorkspace);
-
-        btnAccount = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        btnAccount.setText("GitHub Account Settings");
-        btnAccount.setIconResource(R.drawable.ic_github);
-        content.addView(btnAccount);
 
         scrollView.addView(content);
         root.addView(scrollView);
@@ -403,11 +335,7 @@ public class GitControlActivity extends AppCompatActivity {
         });
 
         btnInitGit.setOnClickListener(v -> initGit());
-        btnCommitPush.setOnClickListener(v -> doCommitAndPush());
-        btnUpdateProject.setOnClickListener(v -> doUpdateProject());
-        btnPull.setOnClickListener(v -> doPull());
-        btnFetch.setOnClickListener(v -> doFetch());
-        btnPullRequests.setOnClickListener(v -> GitPullRequestDialog.show(GitControlActivity.this, scId, getSavedRemoteUrl()));
+        btnCommit.setOnClickListener(v -> doCommit());
         btnSelectAll.setOnClickListener(v -> selectAllFiles(true));
         btnDeselectAll.setOnClickListener(v -> selectAllFiles(false));
         btnRollbackSelected.setOnClickListener(v -> doRollbackSelected());
@@ -416,11 +344,14 @@ public class GitControlActivity extends AppCompatActivity {
             Toast.makeText(GitControlActivity.this, "Refreshing Git workspace...", Toast.LENGTH_SHORT).show();
             triggerPreCommitSyncAndLoadStatus();
         });
-        btnBranches.setOnClickListener(v -> GitBranchDialog.show(GitControlActivity.this, scId, branch -> loadGitRepoState()));
-        btnLog.setOnClickListener(v -> GitLogDialog.show(GitControlActivity.this, scId));
-        btnPushUnpushed.setOnClickListener(v -> pushUnpushedCommits());
-        btnAccount.setOnClickListener(v -> startActivity(new Intent(GitControlActivity.this, GitHubAuthActivity.class)));
+        btnOpenTools.setOnClickListener(v -> GitToolsActivity.start(GitControlActivity.this, scId, projectName));
 
+        triggerPreCommitSyncAndLoadStatus();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
         triggerPreCommitSyncAndLoadStatus();
     }
 
@@ -429,6 +360,10 @@ public class GitControlActivity extends AppCompatActivity {
         android.view.MenuItem refreshItem = menu.add(android.view.Menu.NONE, 1001, android.view.Menu.NONE, "Refresh");
         refreshItem.setIcon(R.drawable.ic_mtrl_refresh);
         refreshItem.setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS);
+
+        android.view.MenuItem toolsItem = menu.add(android.view.Menu.NONE, 1002, android.view.Menu.NONE, "Tools & Remote");
+        toolsItem.setIcon(R.drawable.ic_github);
+        toolsItem.setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM);
         return true;
     }
 
@@ -437,6 +372,9 @@ public class GitControlActivity extends AppCompatActivity {
         if (item.getItemId() == 1001) {
             Toast.makeText(this, "Refreshing Git workspace...", Toast.LENGTH_SHORT).show();
             triggerPreCommitSyncAndLoadStatus();
+            return true;
+        } else if (item.getItemId() == 1002) {
+            GitToolsActivity.start(GitControlActivity.this, scId, projectName);
             return true;
         }
         return super.onOptionsItemSelected(item);
@@ -450,24 +388,6 @@ public class GitControlActivity extends AppCompatActivity {
     private void saveRemoteUrl(String url) {
         SharedPreferences pref = getSharedPreferences("sketchware_git_prefs", Context.MODE_PRIVATE);
         pref.edit().putString(PREF_REMOTE_URL_PREFIX + scId, url).apply();
-    }
-
-    private JGitEngine.SimpleProgressMonitor createProgressMonitor(String defaultPrefix) {
-        return new JGitEngine.SimpleProgressMonitor((taskName, completed, totalWork) -> {
-            mainHandler.post(() -> {
-                String prefix = !TextUtils.isEmpty(taskName) ? taskName : defaultPrefix;
-                if (totalWork > 0) {
-                    progressBar.setIndeterminate(false);
-                    progressBar.setMax(totalWork);
-                    progressBar.setProgress(completed);
-                    int pct = (int) (((float) completed / totalWork) * 100);
-                    tvRepoStatus.setText(prefix + ": " + pct + "% (" + completed + "/" + totalWork + ")");
-                } else {
-                    progressBar.setIndeterminate(true);
-                    tvRepoStatus.setText(prefix + "... (" + completed + " objects)");
-                }
-            });
-        });
     }
 
     private void triggerPreCommitSyncAndLoadStatus() {
@@ -486,9 +406,9 @@ public class GitControlActivity extends AppCompatActivity {
         if (!initialized) {
             tvRepoStatus.setText("Git is not initialized for this project.");
             tvCurrentBranch.setText("");
+            if (tvFilesBadge != null) tvFilesBadge.setVisibility(View.GONE);
             btnInitGit.setVisibility(View.VISIBLE);
             layoutWorkspace.setVisibility(View.GONE);
-            cardUnpushedBanner.setVisibility(View.GONE);
             return;
         }
 
@@ -501,7 +421,7 @@ public class GitControlActivity extends AppCompatActivity {
                 List<String> branches = JGitEngine.getBranches(repoDir);
                 String currentBranch = branches.isEmpty() ? "main" : JGitEngine.getCurrentBranch(repoDir);
                 String remoteUrl = getSavedRemoteUrl();
-                List<JGitEngine.CommitInfo> unpushed = JGitEngine.getUnpushedCommits(repoDir, currentBranch);
+                int modifiedCount = statusList != null ? statusList.size() : 0;
 
                 mainHandler.post(() -> {
                     changedFiles.clear();
@@ -512,15 +432,20 @@ public class GitControlActivity extends AppCompatActivity {
                     fileAdapter.notifyDataSetChanged();
                     updateSelectionSummary();
 
-                    tvRepoStatus.setText("Remote: " + (remoteUrl.isEmpty() ? "Not connected" : remoteUrl));
-                    tvCurrentBranch.setText( currentBranch + " (" + (statusList != null ? statusList.size() : 0) + " modified files)");
+                    tvCurrentBranch.setText("Branch: " + currentBranch);
 
-                    if (unpushed != null && !unpushed.isEmpty()) {
-                        cardUnpushedBanner.setVisibility(View.VISIBLE);
-                        JGitEngine.CommitInfo latestUnpushed = unpushed.get(0);
-                        tvUnpushedText.setText(unpushed.size() + " unpushed commit(s) pending (" + latestUnpushed.shortMessage + "). Tap to Push now.");
+                    if (tvFilesBadge != null) {
+                        tvFilesBadge.setVisibility(View.VISIBLE);
+                        tvFilesBadge.setText(modifiedCount == 0 ? "Clean Workspace" : (modifiedCount + (modifiedCount == 1 ? " Modified File" : " Modified Files")));
+                        tvFilesBadge.setTextColor(modifiedCount == 0 ? 0xFF2E7D32 : 0xFF1565C0);
+                    }
+
+                    if (TextUtils.isEmpty(remoteUrl)) {
+                        tvRepoStatus.setText("Remote: Not connected");
+                        tvRepoStatus.setTextColor(0xFF757575);
                     } else {
-                        cardUnpushedBanner.setVisibility(View.GONE);
+                        tvRepoStatus.setText("Remote: " + remoteUrl);
+                        tvRepoStatus.setTextColor(0xFF2E7D32);
                     }
                 });
             } catch (Exception e) {
@@ -561,22 +486,8 @@ public class GitControlActivity extends AppCompatActivity {
         });
     }
 
-    private void doCommitAndPush() {
-        if (!GitHubApiClient.isLoggedIn(GitControlActivity.this)) {
-            new MaterialAlertDialogBuilder(GitControlActivity.this)
-                    .setTitle("GitHub Sign-In Required")
-                    .setMessage("You must be logged in to GitHub to push your commits.")
-                    .setPositiveButton("Sign In Now", (d, w) -> startActivity(new Intent(GitControlActivity.this, GitHubAuthActivity.class)))
-                    .setNegativeButton("Cancel", null)
-                    .show();
-            return;
-        }
-
-        String remoteUrl = getSavedRemoteUrl();
-        if (TextUtils.isEmpty(remoteUrl)) {
-            Toast.makeText(GitControlActivity.this, "No remote URL set. Please tap 'Enable / Initialize Git' to set a GitHub remote.", Toast.LENGTH_LONG).show();
-            return;
-        }
+    private void doCommit() {
+        String msg = etCommitMessage.getText().toString().trim();
 
         List<String> selectedPaths = new ArrayList<>();
         for (JGitEngine.GitFileStatus s : changedFiles) {
@@ -590,193 +501,28 @@ public class GitControlActivity extends AppCompatActivity {
             return;
         }
 
-        String message = etCommitMessage.getText().toString().trim();
-        if (TextUtils.isEmpty(message)) {
+        if (TextUtils.isEmpty(msg)) {
             Toast.makeText(GitControlActivity.this, "Please enter a commit message", Toast.LENGTH_SHORT).show();
             return;
         }
 
-        String token = GitHubApiClient.getStoredToken(GitControlActivity.this);
         String username = GitHubApiClient.getStoredUsername(GitControlActivity.this);
         String email = GitHubApiClient.getStoredEmail(GitControlActivity.this);
-
-        setLoading(true, "Committing selected files & pushing changes...");
-        executor.execute(() -> {
-            try {
-                String commitHash = JGitEngine.commitSelectedFiles(repoDir, selectedPaths, message, username, email);
-                JGitEngine.SimpleProgressMonitor monitor = createProgressMonitor("Uploading objects");
-
-                try {
-                    JGitEngine.push(repoDir, remoteUrl, token, "main", monitor);
-                    mainHandler.post(() -> {
-                        setLoading(false, null);
-                        etCommitMessage.setText("");
-                        Toast.makeText(GitControlActivity.this, "Successfully Committed & Pushed! (" + (commitHash != null && commitHash.length() >= 7 ? commitHash.substring(0, 7) : commitHash) + ")", Toast.LENGTH_LONG).show();
-                        loadGitRepoState();
-                    });
-                } catch (Exception pushEx) {
-                    mainHandler.post(() -> {
-                        setLoading(false, null);
-                        new MaterialAlertDialogBuilder(GitControlActivity.this)
-                                .setTitle("Push Failed")
-                                .setMessage("Committed locally (" + (commitHash != null && commitHash.length() >= 7 ? commitHash.substring(0, 7) : commitHash) + "), but pushing to GitHub failed:\n" + pushEx.getMessage() + "\n\nYou can push your pending commit anytime using the unpushed commit notification.")
-                                .setPositiveButton("Check Account", (d, w) -> startActivity(new Intent(GitControlActivity.this, GitHubAuthActivity.class)))
-                                .setNegativeButton("OK", null)
-                                .show();
-                        loadGitRepoState();
-                    });
-                }
-            } catch (Exception e) {
-                mainHandler.post(() -> {
-                    setLoading(false, null);
-                    Toast.makeText(GitControlActivity.this, "Commit error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                });
-            }
-        });
-    }
-
-    private void pushUnpushedCommits() {
-        if (!GitHubApiClient.isLoggedIn(GitControlActivity.this)) {
-            new MaterialAlertDialogBuilder(GitControlActivity.this)
-                    .setTitle("GitHub Sign-In Required")
-                    .setMessage("You must be logged in to GitHub to push your commits.")
-                    .setPositiveButton("Sign In Now", (d, w) -> startActivity(new Intent(GitControlActivity.this, GitHubAuthActivity.class)))
-                    .setNegativeButton("Cancel", null)
-                    .show();
-            return;
-        }
-
-        String remoteUrl = getSavedRemoteUrl();
-        if (TextUtils.isEmpty(remoteUrl)) {
-            Toast.makeText(GitControlActivity.this, "No remote URL set.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        String token = GitHubApiClient.getStoredToken(GitControlActivity.this);
-        setLoading(true, "Pushing unpushed commits to remote...");
+        setLoading(true, "Creating Git commit...");
 
         executor.execute(() -> {
             try {
-                JGitEngine.SimpleProgressMonitor monitor = createProgressMonitor("Pushing commits");
-                JGitEngine.push(repoDir, remoteUrl, token, "main", monitor);
+                String commitHash = JGitEngine.commitSelectedFiles(repoDir, selectedPaths, msg, username, email);
                 mainHandler.post(() -> {
                     setLoading(false, null);
-                    Toast.makeText(GitControlActivity.this, "Unpushed commits successfully pushed!", Toast.LENGTH_LONG).show();
+                    etCommitMessage.setText("");
+                    Toast.makeText(GitControlActivity.this, "Committed locally! (" + (commitHash != null && commitHash.length() >= 7 ? commitHash.substring(0, 7) : commitHash) + ")", Toast.LENGTH_LONG).show();
                     loadGitRepoState();
                 });
             } catch (Exception e) {
                 mainHandler.post(() -> {
                     setLoading(false, null);
-                    Toast.makeText(GitControlActivity.this, "Push error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                });
-            }
-        });
-    }
-
-    private void doUpdateProject() {
-        if (!GitHubApiClient.isLoggedIn(GitControlActivity.this)) {
-            new MaterialAlertDialogBuilder(GitControlActivity.this)
-                    .setTitle("GitHub Sign-In Required")
-                    .setMessage("You must be logged in to GitHub to update project from remote repository.")
-                    .setPositiveButton("Sign In Now", (d, w) -> startActivity(new Intent(GitControlActivity.this, GitHubAuthActivity.class)))
-                    .setNegativeButton("Cancel", null)
-                    .show();
-            return;
-        }
-
-        String remoteUrl = getSavedRemoteUrl();
-        if (TextUtils.isEmpty(remoteUrl)) {
-            Toast.makeText(GitControlActivity.this, "Remote URL missing. Please configure remote repository.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        String token = GitHubApiClient.getStoredToken(GitControlActivity.this);
-
-        setLoading(true, "Updating project from GitHub remote...");
-        executor.execute(() -> {
-            try {
-                JGitEngine.SimpleProgressMonitor monitor = createProgressMonitor("Downloading project updates");
-                JGitEngine.fetch(repoDir, remoteUrl, token, monitor);
-                JGitEngine.pull(repoDir, remoteUrl, token, "main", monitor);
-                SketchwareGitSync.syncGitWorkingDirToProject(GitControlActivity.this, scId);
-
-                mainHandler.post(() -> {
-                    setLoading(false, null);
-                    Toast.makeText(GitControlActivity.this, "Project updated successfully from remote!", Toast.LENGTH_LONG).show();
-                    loadGitRepoState();
-                });
-            } catch (Exception e) {
-                mainHandler.post(() -> {
-                    setLoading(false, null);
-                    Toast.makeText(GitControlActivity.this, "Update Project error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                });
-            }
-        });
-    }
-
-    private void doPull() {
-        if (!GitHubApiClient.isLoggedIn(GitControlActivity.this)) {
-            new MaterialAlertDialogBuilder(GitControlActivity.this)
-                    .setTitle("GitHub Sign-In Required")
-                    .setMessage("You must be logged in to GitHub to pull from the remote repository.")
-                    .setPositiveButton("Sign In Now", (d, w) -> startActivity(new Intent(GitControlActivity.this, GitHubAuthActivity.class)))
-                    .setNegativeButton("Cancel", null)
-                    .show();
-            return;
-        }
-
-        String remoteUrl = getSavedRemoteUrl();
-        if (TextUtils.isEmpty(remoteUrl)) {
-            Toast.makeText(GitControlActivity.this, "Remote URL missing. Please configure remote repository.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        String token = GitHubApiClient.getStoredToken(GitControlActivity.this);
-
-        setLoading(true, "Pulling latest changes from GitHub...");
-        executor.execute(() -> {
-            try {
-                JGitEngine.SimpleProgressMonitor monitor = createProgressMonitor("Pulling changes");
-                JGitEngine.pull(repoDir, remoteUrl, token, "main", monitor);
-                SketchwareGitSync.syncGitWorkingDirToProject(GitControlActivity.this, scId);
-
-                mainHandler.post(() -> {
-                    setLoading(false, null);
-                    Toast.makeText(GitControlActivity.this, "Successfully pulled and updated project!", Toast.LENGTH_LONG).show();
-                    loadGitRepoState();
-                });
-            } catch (Exception e) {
-                mainHandler.post(() -> {
-                    setLoading(false, null);
-                    Toast.makeText(GitControlActivity.this, "Pull error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                });
-            }
-        });
-    }
-
-    private void doFetch() {
-        String remoteUrl = getSavedRemoteUrl();
-        String token = GitHubApiClient.getStoredToken(GitControlActivity.this);
-
-        if (TextUtils.isEmpty(remoteUrl)) {
-            Toast.makeText(GitControlActivity.this, "Remote URL missing. Please configure remote repository.", Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        setLoading(true, "Fetching remote objects...");
-        executor.execute(() -> {
-            try {
-                JGitEngine.SimpleProgressMonitor monitor = createProgressMonitor("Fetching objects");
-                JGitEngine.fetch(repoDir, remoteUrl, token, monitor);
-                mainHandler.post(() -> {
-                    setLoading(false, null);
-                    Toast.makeText(GitControlActivity.this, "Fetch completed successfully!", Toast.LENGTH_SHORT).show();
-                    loadGitRepoState();
-                });
-            } catch (Exception e) {
-                mainHandler.post(() -> {
-                    setLoading(false, null);
-                    Toast.makeText(GitControlActivity.this, "Fetch error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    showExecutionErrorDialog("Commit Error", "Failed to create commit:\n\n" + e.getMessage());
                 });
             }
         });
@@ -923,24 +669,13 @@ public class GitControlActivity extends AppCompatActivity {
         if (loading && message != null) {
             tvRepoStatus.setText(message);
         }
-        btnCommitPush.setEnabled(!loading);
-        btnUpdateProject.setEnabled(!loading);
-        btnPull.setEnabled(!loading);
-        btnFetch.setEnabled(!loading);
-        btnPullRequests.setEnabled(!loading);
+        btnCommit.setEnabled(!loading);
         btnSelectAll.setEnabled(!loading);
         btnDeselectAll.setEnabled(!loading);
         btnRollbackSelected.setEnabled(!loading);
         btnReset.setEnabled(!loading);
         if (btnRefresh != null) btnRefresh.setEnabled(!loading);
-        btnUpdateProject.setEnabled(!loading);
-        btnPull.setEnabled(!loading);
-        btnFetch.setEnabled(!loading);
-        btnPullRequests.setEnabled(!loading);
-        btnSelectAll.setEnabled(!loading);
-        btnDeselectAll.setEnabled(!loading);
-        btnRollbackSelected.setEnabled(!loading);
-        btnReset.setEnabled(!loading);
+        if (btnOpenTools != null) btnOpenTools.setEnabled(!loading);
         btnInitGit.setEnabled(!loading);
     }
 

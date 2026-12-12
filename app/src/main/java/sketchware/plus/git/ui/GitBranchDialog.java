@@ -42,9 +42,11 @@ public class GitBranchDialog {
 
         File repoDir = SketchwareGitSync.getGitRepoDir(scId);
 
+        android.widget.ScrollView scrollView = new android.widget.ScrollView(context);
         LinearLayout layout = new LinearLayout(context);
         layout.setOrientation(LinearLayout.VERTICAL);
         layout.setPadding(32, 24, 32, 24);
+        scrollView.addView(layout);
 
         // 1. Current Branch Overview Card (Material 3)
         MaterialCardView cardCurrentBranch = new MaterialCardView(context);
@@ -113,7 +115,13 @@ public class GitBranchDialog {
         TextInputLayout tilNewBranch = new TextInputLayout(context, null, com.google.android.material.R.attr.textInputStyle);
         tilNewBranch.setHint("New Branch Name");
         tilNewBranch.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_OUTLINE);
+        tilNewBranch.setBoxCornerRadii(16, 16, 16, 16);
+        tilNewBranch.setEndIconMode(TextInputLayout.END_ICON_CLEAR_TEXT);
+
         EditText etNewBranch = new EditText(context);
+        etNewBranch.setBackground(null);
+        etNewBranch.setSingleLine(true);
+        etNewBranch.setTextSize(14);
         tilNewBranch.addView(etNewBranch);
         innerCreate.addView(tilNewBranch);
 
@@ -129,7 +137,7 @@ public class GitBranchDialog {
 
         MaterialAlertDialogBuilder dialogBuilder = new MaterialAlertDialogBuilder(context)
                 .setTitle("Branch Manager")
-                .setView(layout)
+                .setView(scrollView)
                 .setPositiveButton("Close", null);
 
         dialogBuilder.show();

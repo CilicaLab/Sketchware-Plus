@@ -538,6 +538,12 @@
             android:label="Git Version Control"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name="sketchware.plus.git.ui.GitToolsActivity"
+            android:configChanges="orientation|screenSize"
+            android:label="Git Tools &amp; Remote"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name="sketchware.plus.ai.mcp.McpService"
             android:enabled="true"
