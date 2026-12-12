@@ -73,7 +73,7 @@ public class ExcludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
                 ".sketchware" + File.separator + "data" + File.separator + sc_id + File.separator + "excluded_library");
     }
 
-    private static void saveConfig(String sc_id, boolean isExcludingEnabled, List<BuiltInLibraries.BuiltInLibrary> excludedLibraries) {
+    public static void saveConfig(String sc_id, boolean isExcludingEnabled, List<BuiltInLibraries.BuiltInLibrary> excludedLibraries) {
         List<String> excludedLibraryNames = excludedLibraries.stream()
                 .map(BuiltInLibraries.BuiltInLibrary::getName)
                 .collect(Collectors.toList());

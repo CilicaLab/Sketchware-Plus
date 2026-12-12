@@ -577,10 +577,14 @@ public final class McpServer {
                     JsonObject toolsCap = new JsonObject();
                     toolsCap.addProperty("listChanged", false);
                     caps.add("tools", toolsCap);
+                    JsonObject promptsCap = new JsonObject();
+                    promptsCap.addProperty("listChanged", false);
+                    caps.add("prompts", promptsCap);
                     result.add("capabilities", caps);
                     JsonObject serverInfo = new JsonObject();
                     serverInfo.addProperty("name", "sketchware-plus-mcp");
                     serverInfo.addProperty("version", "1.1.0");
+                    serverInfo.addProperty("instructions", "You are connected to Sketchware Plus, an advanced on-device Android development environment. Rules: 1. Whenever you modify any activity, you MUST explicitly specify the target activity (javaName). 2. After you are completely finished with your tasks and code modifications, you MUST call the 'run_project' tool to compile and verify that everything builds successfully.");
                     result.add("serverInfo", serverInfo);
                     break;
                 }
@@ -613,7 +617,26 @@ public final class McpServer {
                 }
                 case "prompts/list": {
                     result = new JsonObject();
-                    result.add("prompts", new JsonArray());
+                    JsonArray prompts = new JsonArray();
+                    JsonObject prompt = new JsonObject();
+                    prompt.addProperty("name", "sketchware_workflow");
+                    prompt.addProperty("description", "Sketchware Plus workflow guidelines: always specify javaName when modifying activities, and run_project to verify builds when done.");
+                    prompts.add(prompt);
+                    result.add("prompts", prompts);
+                    break;
+                }
+                case "prompts/get": {
+                    result = new JsonObject();
+                    result.addProperty("description", "Sketchware Plus Development Workflow Instructions");
+                    JsonArray messages = new JsonArray();
+                    JsonObject message = new JsonObject();
+                    message.addProperty("role", "user");
+                    JsonObject content = new JsonObject();
+                    content.addProperty("type", "text");
+                    content.addProperty("text", "You are interacting with Sketchware Plus, an advanced on-device Android development platform. Rules:\n1. Whenever you modify an activity (layouts, source code, components, variables, lists, more blocks, events), you MUST explicitly specify the target activity (javaName).\n2. After you are completely finished with your tasks and code modifications, you MUST call the `run_project` tool to compile and verify that the build succeeds without errors.");
+                    message.add("content", content);
+                    messages.add(message);
+                    result.add("messages", messages);
                     break;
                 }
                 case "logging/setLevel": {

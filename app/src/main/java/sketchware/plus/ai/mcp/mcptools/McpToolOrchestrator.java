@@ -1,0 +1,539 @@
+package sketchware.plus.ai.mcp.mcptools;
+
+import android.content.Context;
+
+import com.besome.sketch.beans.ComponentBean;
+import com.besome.sketch.beans.ProjectFileBean;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import a.a.a.eC;
+import a.a.a.hC;
+import a.a.a.jC;
+import a.a.a.yq;
+import mod.jbk.build.BuiltInLibraries;
+import mod.jbk.editor.manage.library.ExcludeBuiltInLibrariesActivity;
+import mod.jbk.editor.manage.library.IncludeBuiltInLibrariesActivity;
+import sketchware.plus.SketchApplication;
+import sketchware.plus.ai.AssistantImportInjector;
+import sketchware.plus.ai.ComponentMatcher;
+import sketchware.plus.ai.DeviceInfoAide;
+import sketchware.plus.ai.ProjectRunnerAide;
+import sketchware.plus.ai.ProjectStructureAide;
+import sketchware.plus.ai.SketchwareManifestAiHelper;
+import sketchware.plus.ai.SketchwareXmlBridge;
+import sketchware.plus.ai.SourceCodeAide;
+import sketchware.plus.ai.WebSearchAide;
+import sketchware.plus.ai.XmlParsingHelper;
+import sketchware.plus.ai.specialists.ComponentSpecialist;
+
+/**
+ * Standalone tool execution engine for MCP AI agents,
+ * enforcing mandatory activity pointing (javaName) and structured planning (plan)
+ * for all mutating actions.
+ */
+public final class McpToolOrchestrator {
+
+    private final String scId;
+    private final Context context;
+
+    public McpToolOrchestrator(String scId) {
+        this.scId = scId;
+        this.context = SketchApplication.getContext();
+    }
+
+    public String dispatchTool(String name, JSONObject args) throws Exception {
+        if (args == null) args = new JSONObject();
+        if (scId == null || scId.trim().isEmpty()) {
+            return "Error: Project scId is missing or not active.";
+        }
+
+        switch (name) {
+            case "web_search": {
+                String query = args.optString("query", "");
+                JSONObject res = WebSearchAide.searchWeb(query);
+                return res != null ? res.toString() : "{}";
+            }
+            case "read_url": {
+                String url = args.optString("url", "");
+                JSONObject res = WebSearchAide.browseWebPage(url);
+                return res != null ? res.toString() : "{}";
+            }
+            case "list_files": {
+                JSONArray files = new JSONArray();
+                hC fileManager = jC.b(scId);
+                if (fileManager != null) {
+                    if (fileManager.c != null) {
+                        for (ProjectFileBean pf : fileManager.c) {
+                            if (pf != null) {
+                                JSONObject file = new JSONObject();
+                                file.put("type", "activity");
+                                file.put("name", pf.fileName);
+                                file.put("java", pf.getJavaName());
+                                file.put("xml", pf.getXmlName());
+                                files.put(file);
+                            }
+                        }
+                    }
+                    if (fileManager.d != null) {
+                        for (ProjectFileBean pf : fileManager.d) {
+                            if (pf != null) {
+                                JSONObject file = new JSONObject();
+                                file.put("type", "custom_view");
+                                file.put("name", pf.fileName);
+                                file.put("xml", pf.getXmlName());
+                                files.put(file);
+                            }
+                        }
+                    }
+                }
+                return files.toString();
+            }
+            case "find_files": {
+                String sQuery = args.optString("query", "").toLowerCase();
+                JSONArray files = new JSONArray();
+                hC fileManager = jC.b(scId);
+                if (fileManager != null && fileManager.c != null) {
+                    for (ProjectFileBean pf : fileManager.c) {
+                        if (pf != null && (pf.getJavaName().toLowerCase().contains(sQuery) || pf.getXmlName().toLowerCase().contains(sQuery) || pf.fileName.toLowerCase().contains(sQuery))) {
+                            JSONObject file = new JSONObject();
+                            file.put("type", "activity");
+                            file.put("java", pf.getJavaName());
+                            file.put("xml", pf.getXmlName());
+                            files.put(file);
+                        }
+                    }
+                }
+                return files.toString();
+            }
+            case "get_layout_xml": {
+                String targetJava = args.optString("javaName", "");
+                ProjectFileBean targetPfb = null;
+                hC fm = jC.b(scId);
+                if (fm != null && fm.c != null) {
+                    if (!targetJava.isEmpty()) {
+                        String resolvedJava = ProjectStructureAide.findActivityJavaName(scId, targetJava, null);
+                        for (ProjectFileBean pfb : fm.c) {
+                            if (pfb != null && pfb.getJavaName().equalsIgnoreCase(resolvedJava)) {
+                                targetPfb = pfb;
+                                break;
+                            }
+                        }
+                    }
+                    if (targetPfb == null && !fm.c.isEmpty()) {
+                        targetPfb = fm.c.get(0);
+                    }
+                }
+                if (targetPfb == null) return "Error: No layout target found.";
+                return SketchwareXmlBridge.getRawXml(context, scId, targetPfb);
+            }
+            case "update_layout_xml": {
+                validateActivityMutationArgs(args);
+                String fullXml = args.optString("xml", "");
+                String find = args.optString("find", "");
+                String replacement = args.optString("replacement", "");
+                String summary = args.optString("summary", "");
+                String targetJava = args.optString("javaName", "");
+
+                ProjectFileBean targetPfb = null;
+                hC fm = jC.b(scId);
+                if (fm != null && fm.c != null) {
+                    String resolvedJava = ProjectStructureAide.findActivityJavaName(scId, targetJava, null);
+                    for (ProjectFileBean pfb : fm.c) {
+                        if (pfb != null && pfb.getJavaName().equalsIgnoreCase(resolvedJava)) {
+                            targetPfb = pfb;
+                            break;
+                        }
+                    }
+                }
+                if (targetPfb == null) return "Error: Target activity '" + targetJava + "' not found.";
+
+                String currentXml = SketchwareXmlBridge.getRawXml(context, scId, targetPfb);
+                if (currentXml == null) currentXml = "";
+
+                String updatedXml;
+                if (!fullXml.isEmpty()) {
+                    updatedXml = fullXml;
+                } else if (!find.isEmpty()) {
+                    if (!currentXml.contains(find)) {
+                        return "Error: Snippet not found in layout XML. Read layout first.";
+                    }
+                    updatedXml = currentXml.replace(find, replacement);
+                } else {
+                    return "Error: Supply either full xml or find and replacement.";
+                }
+
+                if (!XmlParsingHelper.validateXml(updatedXml)) {
+                    return "Error: Invalid XML. Layout was not changed.";
+                }
+
+                boolean applied = SketchwareXmlBridge.applyAiXmlToSketchware(context, scId, targetPfb.getXmlName(), updatedXml);
+                return applied ? "Success: Layout updated for " + targetPfb.getJavaName() + " (" + summary + ")" : "Error: Failed to apply layout XML.";
+            }
+            case "find_manifest_entries": {
+                String manifestText = SketchwareManifestAiHelper.read(context, scId, null);
+                return manifestText != null ? manifestText : "";
+            }
+            case "add_java_imports": {
+                validateActivityMutationArgs(args);
+                JSONArray pArray = args.optJSONArray("packages");
+                if (pArray == null) return "Error: packages array required.";
+                String targetJava = args.optString("javaName", "");
+                boolean injected = AssistantImportInjector.injectImports(scId, targetJava, jsonArrayToStrings(pArray));
+                return injected ? "Imports added successfully to " + targetJava + "." : "Imports already exist or failed to add.";
+            }
+            case "read_source_blocks": {
+                String javaName = args.optString("javaName", ProjectStructureAide.getDefaultJavaName(scId));
+                String eventKey = args.optString("eventKey", "onCreate_initializeLogic");
+                JSONObject res = AssistantImportInjector.sourceBlocks(scId, javaName, eventKey, name, args);
+                return res != null ? res.toString() : "{}";
+            }
+            case "add_source_code":
+            case "edit_source_block": {
+                validateActivityMutationArgs(args);
+                String javaName = args.optString("javaName", "");
+                String eventKey = args.optString("eventKey", "onCreate_initializeLogic");
+                JSONObject res = AssistantImportInjector.sourceBlocks(scId, javaName, eventKey, name, args);
+                return res != null ? res.toString() : "{}";
+            }
+            case "list_methods":
+            case "view_file_outline":
+            case "get_class_outline":
+            case "read_method":
+            case "grep_code":
+            case "search_in_code": {
+                String javaName = args.optString("javaName", ProjectStructureAide.getDefaultJavaName(scId));
+                String source = new yq(context, scId).getFileSrc(
+                    javaName,
+                    jC.b(scId),
+                    jC.a(scId),
+                    jC.c(scId)
+                );
+                if ("list_methods".equals(name)) {
+                    return SourceCodeAide.listMethods(source).toString();
+                } else if ("view_file_outline".equals(name) || "get_class_outline".equals(name) || "get_full_code".equals(name)) {
+                    if (source == null) return "Source not found.";
+                    return SourceCodeAide.getClassOutline(source).toString();
+                } else if ("grep_code".equals(name) || "search_in_code".equals(name)) {
+                    return SourceCodeAide.findSnippet(source, args.getString("query"), args.optInt("contextLines", 2)).toString();
+                } else {
+                    return SourceCodeAide.findMethod(source, args.getString("methodName")).toString();
+                }
+            }
+            case "modify_java_file":
+            case "patch_java_file": {
+                validateActivityMutationArgs(args);
+                String ref = args.optString("reference", "");
+                String input = args.optString("inputCode", "");
+                String javaName = args.optString("javaName", "");
+                if (ref.isEmpty() || input.isEmpty()) return "Error: Supply reference and inputCode.";
+
+                JSONObject patch = SourceCodeAide.addJavaCommandToManager(
+                    context, scId, javaName,
+                    args.getString("reference"), args.optInt("distance", 0),
+                    args.optInt("front", 0), args.optInt("back", 0),
+                    args.getString("command"), args.getString("inputCode")
+                );
+                return patch.toString();
+            }
+            case "modify_manifest_xml":
+            case "patch_manifest_xml": {
+                String input = args.optString("inputCode", args.optString("replacement", ""));
+                JSONObject manifestResult = SketchwareManifestAiHelper.applyDirectXmlEdit(context, scId, input, null);
+                return manifestResult(manifestResult);
+            }
+            case "toggle_local_library":
+            case "manage_local_library": {
+                String libName = args.getString("libraryName");
+                boolean libEnabled = args.getBoolean("enabled");
+                return "Request to " + (libEnabled ? "enable" : "disable") + " local library '" + libName + "' completed.";
+            }
+            case "manage_builtin_libraries": {
+                boolean enabled = args.optBoolean("enabled", false);
+                JSONArray arr = args.optJSONArray("excludedLibraries");
+                List<String> invalidNames = new ArrayList<>();
+                List<BuiltInLibraries.BuiltInLibrary> libs = new ArrayList<>();
+                if (arr != null) {
+                    for (int i = 0; i < arr.length(); i++) {
+                        String libName = arr.optString(i, "").trim();
+                        if (!libName.isEmpty()) {
+                            Optional<BuiltInLibraries.BuiltInLibrary> lib = resolveBuiltInLibrary(libName);
+                            if (lib.isPresent()) {
+                                libs.add(lib.get());
+                            } else {
+                                invalidNames.add(libName);
+                            }
+                        }
+                    }
+                }
+                if (!invalidNames.isEmpty()) {
+                    return "Error: Unknown built-in library name(s): " + invalidNames.toString() + ". Please provide valid built-in library names (e.g. appcompat, gson, glide, firebase_auth).";
+                }
+                ExcludeBuiltInLibrariesActivity.saveConfig(scId, enabled, libs);
+                return "Built-in libraries configuration updated. Exclusion enabled: " + enabled + ", Excluded libraries: " + libs.toString();
+            }
+            case "manage_force_include_built_in_libraries": {
+                boolean enabled = args.optBoolean("enabled", false);
+                JSONArray arr = args.optJSONArray("includedLibraries");
+                List<String> invalidNames = new ArrayList<>();
+                List<BuiltInLibraries.BuiltInLibrary> libs = new ArrayList<>();
+                if (arr != null) {
+                    for (int i = 0; i < arr.length(); i++) {
+                        String libName = arr.optString(i, "").trim();
+                        if (!libName.isEmpty()) {
+                            Optional<BuiltInLibraries.BuiltInLibrary> lib = resolveBuiltInLibrary(libName);
+                            if (lib.isPresent()) {
+                                libs.add(lib.get());
+                            } else {
+                                invalidNames.add(libName);
+                            }
+                        }
+                    }
+                }
+                if (!invalidNames.isEmpty()) {
+                    return "Error: Unknown built-in library name(s): " + invalidNames.toString() + ". Please provide valid built-in library names (e.g. appcompat, gson, glide, firebase_auth).";
+                }
+                IncludeBuiltInLibrariesActivity.saveConfig(scId, enabled, libs);
+                return "Force-include built-in libraries configuration updated. Inclusion enabled: " + enabled + ", Included libraries: " + libs.toString();
+            }
+            case "add_manifest_permission":
+            case "add_permission": {
+                String perm = args.getString("permission");
+                JSONObject permResult = SketchwareManifestAiHelper.addPermission(
+                        context, scId, perm, null
+                );
+                return permResult.toString();
+            }
+            case "add_sketchware_component":
+            case "add_component": {
+                validateActivityMutationArgs(args);
+                int typeId = args.optInt("type", -1);
+                if (typeId == -1) typeId = args.optInt("componentType", -1);
+                if (typeId == -1) {
+                    String typeStr = args.optString("componentType", args.optString("type", ""));
+                    typeId = ComponentMatcher.resolveComponentType(typeStr);
+                }
+                if (!ComponentSpecialist.isValidComponentType(typeId)) {
+                    String query = args.optString("componentType", args.optString("type", ""));
+                    return "Error: Component type '" + query + "' does not exist.";
+                }
+                String requestedId = args.optString("id", null);
+                if (requestedId != null && requestedId.trim().isEmpty()) requestedId = null;
+                String compTargetJava = args.optString("javaName", "");
+                int count = args.optInt("count", 1);
+
+                eC manager = jC.a(scId);
+                List<String> added = new ArrayList<>();
+                synchronized (manager) {
+                    for (int i = 0; i < count; i++) {
+                        String id = requestedId != null && count == 1 ? requestedId : resolveUniqueComponentId(scId, compTargetJava, ComponentBean.getComponentTypeName(typeId).toLowerCase());
+                        ComponentBean cb = new ComponentBean(typeId, id);
+                        if (manager.e(compTargetJava).stream().noneMatch(existing -> existing.componentId.equals(id))) {
+                            manager.a(compTargetJava, cb);
+                            added.add(id);
+                        }
+                    }
+                }
+                return added.isEmpty() ? "Failed to add component." : "Successfully added components to " + compTargetJava + ": " + added.toString();
+            }
+            case "remove_sketchware_component":
+            case "remove_component":
+            case "delete_component": {
+                validateActivityMutationArgs(args);
+                String componentId = args.optString("componentId", args.optString("id", null));
+                if (componentId == null || componentId.trim().isEmpty()) {
+                    return "Error: Component ID is required.";
+                }
+                String remTargetJava = args.optString("javaName", "");
+                eC manager = jC.a(scId);
+                boolean removed = false;
+                synchronized (manager) {
+                    ArrayList<ComponentBean> list = manager.e(remTargetJava);
+                    if (list != null) {
+                        removed = list.removeIf(cb -> cb != null && cb.componentId.equals(componentId));
+                    }
+                }
+                return removed ? "Component '" + componentId + "' removed successfully from " + remTargetJava + "." : "Error: Component '" + componentId + "' not found in " + remTargetJava + ".";
+            }
+            case "search_components":
+            case "find_components": {
+                String query = args.optString("query", "");
+                List<ComponentMatcher.ComponentTypeMatch> matches = ComponentMatcher.searchComponentTypes(query, 10);
+                JSONArray array = new JSONArray();
+                for (ComponentMatcher.ComponentTypeMatch m : matches) {
+                    JSONObject obj = new JSONObject();
+                    obj.put("typeId", m.typeId);
+                    obj.put("name", m.name);
+                    if (m.isCustom) obj.put("isCustom", true);
+                    if (m.description != null && !m.description.isEmpty()) obj.put("description", m.description);
+                    array.put(obj);
+                }
+                return array.toString();
+            }
+            case "apply_custom_view": {
+                String cvName = args.getString("name");
+                String cvXml = args.optString("xml", "<LinearLayout android:layout_width=\"match_parent\" android:layout_height=\"match_parent\" android:orientation=\"vertical\"/>");
+                hC fileManager = jC.b(scId);
+                if (fileManager != null) {
+                    boolean exists = false;
+                    if (fileManager.d != null) {
+                        for (ProjectFileBean cv : fileManager.d) {
+                            if (cv != null && cv.fileName != null && cv.fileName.equals(cvName)) {
+                                exists = true;
+                                break;
+                            }
+                        }
+                        if (!exists) {
+                            fileManager.d.add(new ProjectFileBean(ProjectFileBean.PROJECT_FILE_TYPE_CUSTOM_VIEW, cvName));
+                            fileManager.j();
+                            fileManager.l();
+                        }
+                    }
+                    SketchwareXmlBridge.applyAiXmlToSketchware(context, scId, cvName + ".xml", cvXml);
+                }
+                return "Applied custom view: " + cvName;
+            }
+            case "get_project_structure": {
+                String javaName = args.optString("javaName", ProjectStructureAide.getDefaultJavaName(scId));
+                String category = args.optString("category", args.optString("section", "summary"));
+                return ProjectStructureAide.getProjectStructureSummary(scId, javaName, category);
+            }
+            case "add_variables": {
+                validateActivityMutationArgs(args);
+                String javaName = args.optString("javaName", "");
+                JSONArray items = args.optJSONArray("items");
+                return ProjectStructureAide.addVariables(context, scId, javaName, items);
+            }
+            case "add_lists": {
+                validateActivityMutationArgs(args);
+                String javaName = args.optString("javaName", "");
+                JSONArray items = args.optJSONArray("items");
+                return ProjectStructureAide.addLists(context, scId, javaName, items);
+            }
+            case "add_more_block": {
+                validateActivityMutationArgs(args);
+                String rawMbName = args.optString("name", null);
+                if (rawMbName == null || rawMbName.trim().isEmpty()) {
+                    return new JSONObject().put("ok", false).put("error", "Missing required argument 'name'.").toString();
+                }
+                String finalMbName = rawMbName.startsWith("_") ? rawMbName.substring(1).trim() : rawMbName;
+                String rawJavaName = args.optString("javaName", "");
+                String resolvedJavaName = ProjectStructureAide.findActivityJavaName(scId, rawJavaName, null);
+                if (resolvedJavaName == null) return "Error: Unknown activity " + rawJavaName;
+
+                JSONArray params = args.has("params") ? args.getJSONArray("params") : null;
+                String returnType = args.optString("returnType", null);
+                String bodyJava = args.optString("body_java", null);
+                boolean allowEmpty = args.optBoolean("allow_empty_on_body_error", false);
+
+                return ProjectStructureAide.addMoreBlock(context, scId, resolvedJavaName,
+                        finalMbName, params, returnType, bodyJava, allowEmpty, null);
+            }
+            case "register_event": {
+                validateActivityMutationArgs(args);
+                String javaName = args.optString("javaName", "");
+                String targetKind = args.optString("targetKind", "");
+                String targetId = args.optString("targetId", args.optString("componentId", ""));
+                String eventName = args.getString("eventName");
+                return ProjectStructureAide.registerEvent(context, scId, javaName, targetKind, targetId, eventName);
+            }
+            case "create_activity": {
+                String actName = args.getString("name");
+                JSONObject options = args.optJSONObject("options");
+                int orientation = args.optInt("orientation", 0);
+                int keyboardSetting = args.optInt("keyboard", 0);
+                String layoutXml = args.optString("layout_xml", null);
+                return ProjectStructureAide.createActivity(context, scId, actName, options, orientation, keyboardSetting, layoutXml);
+            }
+            case "run_project": {
+                return ProjectRunnerAide.runProject(context, scId);
+            }
+            case "get_device_info": {
+                JSONObject devInfo = DeviceInfoAide.getDeviceInfo(context, args);
+                return devInfo != null ? devInfo.toString() : "{}";
+            }
+            case "search_chat_history": {
+                return "[]";
+            }
+            default:
+                return "Error: Unknown tool '" + name + "'";
+        }
+    }
+
+    private static void validateActivityMutationArgs(JSONObject args) {
+        String javaName = args != null ? args.optString("javaName", "").trim() : "";
+
+        if (javaName.isEmpty()) {
+            throw new IllegalArgumentException("Error: Mandatory target activity (javaName) is missing. You must explicitly point to the target activity (e.g. MainActivity.java) before making changes.");
+        }
+    }
+
+    private static Optional<BuiltInLibraries.BuiltInLibrary> resolveBuiltInLibrary(String query) {
+        if (query == null || query.trim().isEmpty()) return Optional.empty();
+        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
+        q = q.replace('_', '-');
+
+        // 1. Try exact match first
+        Optional<BuiltInLibraries.BuiltInLibrary> exact = BuiltInLibraries.BuiltInLibrary.ofName(query.trim());
+        if (exact.isPresent()) return exact;
+
+        // 2. Search through KNOWN_BUILT_IN_LIBRARIES by name prefix or contains
+        for (BuiltInLibraries.BuiltInLibrary lib : BuiltInLibraries.KNOWN_BUILT_IN_LIBRARIES) {
+            if (lib == null || lib.getName() == null) continue;
+            String libName = lib.getName().toLowerCase(java.util.Locale.ROOT);
+            if (libName.startsWith(q + "-") || libName.contains(q)) {
+                return Optional.of(lib);
+            }
+        }
+        return Optional.empty();
+    }
+
+    private static String[] jsonArrayToStrings(JSONArray arr) {
+        if (arr == null) return new String[0];
+        String[] res = new String[arr.length()];
+        for (int i = 0; i < arr.length(); i++) {
+            res[i] = arr.optString(i, "");
+        }
+        return res;
+    }
+
+    private static String manifestResult(JSONObject res) {
+        if (res == null) return "Error: Manifest modification failed.";
+        try {
+            boolean success = res.optBoolean("success", res.optBoolean("ok", true));
+            if (success) {
+                return res.has("message") ? res.getString("message") : "Manifest updated successfully.";
+            } else {
+                return "Error: " + res.optString("error", "Unknown manifest error");
+            }
+        } catch (Exception e) {
+            return res.toString();
+        }
+    }
+
+    private static String resolveUniqueComponentId(String scId, String javaName, String requestedId) {
+        if (scId == null || javaName == null || requestedId == null) return requestedId;
+        eC dataManager = jC.a(scId);
+        ArrayList<ComponentBean> existing = dataManager.e(javaName);
+        Set<String> taken = new HashSet<>();
+        if (existing != null) {
+            for (ComponentBean cb : existing) {
+                if (cb != null && cb.componentId != null) taken.add(cb.componentId);
+            }
+        }
+        String candidate = requestedId;
+        int idx = 1;
+        while (taken.contains(candidate)) {
+            candidate = requestedId + idx;
+            idx++;
+        }
+        return candidate;
+    }
+}

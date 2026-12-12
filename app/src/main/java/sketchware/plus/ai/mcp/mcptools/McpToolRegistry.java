@@ -1,0 +1,307 @@
+package sketchware.plus.ai.mcp.mcptools;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Dedicated tool schema registry for MCP AI agents.
+ * Enforces mandatory activity targeting (javaName) for all mutating operations.
+ */
+public final class McpToolRegistry {
+
+    private McpToolRegistry() {
+    }
+
+    public static JSONArray getAllTools() {
+        JSONArray t = new JSONArray();
+
+        t.put(createTool("web_search", "Search web (DuckDuckGo)",
+                new ParameterBuilder().addProperty("query", "string", "query").setRequired("query").build()));
+
+        t.put(createTool("read_url", "Fetch URL content",
+                new ParameterBuilder().addProperty("url", "string", "full URL").setRequired("url").build()));
+
+        t.put(createTool("list_files", "List project Java/Kotlin/XML files",
+                new ParameterBuilder().build()));
+
+        t.put(createTool("find_files", "Find files by name",
+                new ParameterBuilder().addProperty("query", "string", "name or part").setRequired("query").build()));
+
+        t.put(createTool("get_layout_xml", "Read layout XML (full or section by viewId, query, or line range)",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "optional target activity")
+                        .addProperty("viewId", "string", "optional specific view ID to inspect, e.g. 'btn_save' or 'tv_title'")
+                        .addProperty("id", "string", "alias for viewId")
+                        .addProperty("query", "string", "optional tag/keyword search, e.g. 'TextView' or 'textColor'")
+                        .addProperty("line", "integer", "optional 1-based start line number to inspect")
+                        .addProperty("end_line", "integer", "optional 1-based end line number")
+                        .build()));
+
+        t.put(createTool("update_layout_xml", "Create/modify activity layout views (never manifest). Must explicitly point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("xml", "string", "Full layout XML for a rewrite. Alternatively supply find and replacement.")
+                        .addProperty("find", "string", "Exact unique snippet from the current layout")
+                        .addProperty("replacement", "string", "New XML for that snippet, or empty to remove it")
+                        .addProperty("summary", "string", "what changed")
+                        .setRequired("javaName", "summary").build()));
+
+        t.put(createTool("find_manifest_entries", "Search AndroidManifest.xml for permissions, activities, services, tags, or specific line numbers/ranges (e.g. '4', 'line 4', or '4-10')",
+                new ParameterBuilder()
+                        .addProperty("query", "string", "keyword/tag/permission or line number/range e.g. '4', 'line 4', '4-10'")
+                        .addProperty("line", "integer", "optional specific line number to inspect (1-based)")
+                        .addProperty("end_line", "integer", "optional end line number for line range")
+                        .build()));
+
+        t.put(createTool("add_java_imports", "Add imports to activity. Must explicitly point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("packages", "array", "e.g. [\"java.util.List\"]", "string")
+                        .setRequired("javaName", "packages").build()));
+
+        t.put(createTool("read_source_blocks", "Read block IDs and their exact Java text in one event or More Block", sourceTargetRead().build()));
+        t.put(createTool("add_source_code", "Append a new Add source directly block to the event's main chain. Must point at target activity (javaName).", sourceTargetWrite()
+                .addProperty("code", "string", "Java statements. Invoke More Blocks as _name(...).")
+                .setRequired("javaName", "code").build()));
+        t.put(createTool("edit_source_block", "Edit one existing source block in place. Must point at target activity (javaName).", sourceTargetWrite()
+                .addProperty("blockId", "string", "ID from read_source_blocks for the same event")
+                .addProperty("find", "string", "Exact unique text, or the complete current block text")
+                .addProperty("replacement", "string", "Replacement Java, or empty to remove the matched text")
+                .setRequired("javaName", "blockId", "find", "replacement").build()));
+
+        t.put(createTool("read_method", "Read method source",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "file")
+                        .addProperty("methodName", "string", "method")
+                        .setRequired("javaName", "methodName").build()));
+
+        t.put(createTool("list_methods", "List method names in file",
+                new ParameterBuilder().addProperty("javaName", "string", "file").setRequired("javaName").build()));
+
+        t.put(createTool("view_file_outline", "Class outline (package, fields, method signatures + line numbers)",
+                new ParameterBuilder().addProperty("javaName", "string", "file").setRequired("javaName").build()));
+
+        t.put(createTool("grep_code", "Search keyword in file, returns lines with context",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "file")
+                        .addProperty("query", "string", "keyword/snippet")
+                        .addProperty("contextLines", "integer", "default 2")
+                        .setRequired("javaName", "query").build()));
+
+        t.put(createTool("modify_java_file", "Patch Java/Kotlin source file. Must explicitly point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("reference", "string", "EXACT anchor line")
+                        .addProperty("command", "string", "insert|add|replace|find-replace")
+                        .addProperty("inputCode", "string", "new code")
+                        .addProperty("distance", "integer", "offset from anchor, default 0")
+                        .addProperty("front", "integer", "lines to delete before anchor")
+                        .addProperty("back", "integer", "lines to delete after anchor")
+                        .setRequired("javaName", "reference", "command", "inputCode").build()));
+
+        t.put(createTool("modify_manifest_xml", "Change an exact snippet in AndroidManifest.xml. The complete result is validated before saving.",
+                new ParameterBuilder()
+                        .addProperty("find", "string", "Unique literal XML from the current manifest, including whitespace")
+                        .addProperty("replacement", "string", "Replacement XML. Include the anchor to insert alongside it, or use empty text to delete it.")
+                        .setRequired("find", "replacement").build()));
+
+        t.put(createTool("toggle_local_library", "Enable/disable local library",
+                new ParameterBuilder()
+                        .addProperty("libraryName", "string", "folder name")
+                        .addProperty("enabled", "boolean", "true=enable")
+                        .setRequired("libraryName", "enabled").build()));
+
+        t.put(createTool("manage_builtin_libraries", "Manage built-in libraries exclusion (enable/disable exclusion and set excluded library list such as appcompat, firebase_auth, glide, gson, etc.)",
+                new ParameterBuilder()
+                        .addProperty("enabled", "boolean", "true to enable library exclusion, false to include all built-in libraries")
+                        .addProperty("excludedLibraries", "array", "optional list of library names to exclude, e.g. [\"appcompat\", \"gson\"]", "string")
+                        .setRequired("enabled").build()));
+
+        t.put(createTool("manage_force_include_built_in_libraries", "Manage force-include built-in libraries (enable/disable inclusion and set included library list such as appcompat, glide, gson, etc.)",
+                new ParameterBuilder()
+                        .addProperty("enabled", "boolean", "true to enable force inclusion, false to disable")
+                        .addProperty("includedLibraries", "array", "optional list of library names to force include, e.g. [\"glide\", \"gson\"]", "string")
+                        .setRequired("enabled").build()));
+
+        t.put(createTool("add_manifest_permission", "Add manifest permission via SketchwareManifestAiHelper",
+                new ParameterBuilder().addProperty("permission", "string", "e.g. android.permission.CAMERA")
+                        .setRequired("permission").build()));
+
+        t.put(createTool("add_sketchware_component", "Add non-UI Sketchware component. Must explicitly point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("type", "integer", "type ID or non-UI component query (e.g. 2, 'sharedpref', 'timer')")
+                        .addProperty("componentType", "string", "optional non-UI component query or name")
+                        .addProperty("id", "string", "optional name/prefix")
+                        .addProperty("count", "integer", "optional batch count")
+                        .setRequired("javaName").build()));
+
+        t.put(createTool("remove_sketchware_component", "Remove a non-UI Sketchware component from an activity. Must explicitly point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("componentId", "string", "ID or query of non-UI component to remove")
+                        .setRequired("javaName", "componentId").build()));
+
+        t.put(createTool("search_components", "Search non-UI component types by query string (e.g. 'firebase', 'timer', 'picker')",
+                new ParameterBuilder()
+                        .addProperty("query", "string", "search query for non-UI components")
+                        .build()));
+
+        t.put(createTool("apply_custom_view", "Create/update custom view XML",
+                new ParameterBuilder()
+                        .addProperty("name", "string", "view name")
+                        .addProperty("xml", "string", "XML")
+                        .setRequired("name", "xml").build()));
+
+        t.put(createTool("get_device_info", "Device metadata (time, hardware, display, battery, memory, storage)",
+                new ParameterBuilder()
+                        .addProperty("category", "string", "optional: all|time|hardware|display|battery|memory")
+                        .build()));
+
+        t.put(createTool("search_chat_history", "Search past messages to recall earlier instructions/context/code",
+                new ParameterBuilder()
+                        .addProperty("query", "string", "optional keyword")
+                        .addProperty("role", "string", "optional: user|assistant|system|all (default all)")
+                        .addProperty("limit", "integer", "optional, default 15, max 50")
+                        .addProperty("startIndex", "integer", "optional start index")
+                        .build()));
+
+        t.put(createTool("get_project_structure", "Inspect project structure summary or specific category",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "optional activity, e.g. MainActivity.java")
+                        .addPropertyEnum("category", "string", "optional category: summary, views, components, events, more_blocks, variables, lists, activities",
+                                new String[]{"summary", "views", "components", "events", "more_blocks", "variables", "lists", "activities"})
+                        .addProperty("section", "string", "alias for category")
+                        .build()));
+
+        t.put(createTool("add_variables", "Add variables to activity. Must explicitly point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("items", "array", "e.g. [{\"name\":\"count\",\"type\":\"number\"}]")
+                        .setRequired("javaName", "items").build()));
+
+        t.put(createTool("add_lists", "Add lists to activity. Must explicitly point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("items", "array", "e.g. [{\"name\":\"userList\",\"type\":\"string\"}]")
+                        .setRequired("javaName", "items").build()));
+
+        t.put(createTool("add_more_block", "Create More Block (custom function). Must explicitly point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("name", "string", "More Block name without underscore prefix")
+                        .addProperty("params", "array", "optional parameters")
+                        .addPropertyEnum("returnType", "string", "optional", new String[]{"void", "string", "number", "boolean", "map", "list string", "list map", "view"})
+                        .addProperty("body_java", "string", "Java statements only.")
+                        .addProperty("allow_empty_on_body_error", "boolean", "optional")
+                        .setRequired("javaName", "name").build()));
+
+        t.put(createTool("register_event", "Register event listener. Must explicitly point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("targetKind", "string", "activity|view|component")
+                        .addProperty("targetId", "string", "e.g. button1, timer1, onCreate")
+                        .addProperty("eventName", "string", "e.g. onClick, onTimer, initializeLogic")
+                        .setRequired("javaName", "targetId", "eventName").build()));
+
+        t.put(createTool("create_activity", "Create new Activity.",
+                new ParameterBuilder()
+                        .addProperty("name", "string", "optional activity name")
+                        .addProperty("options", "object", "optional options")
+                        .addProperty("orientation", "integer", "orientation default 0")
+                        .addProperty("keyboard", "integer", "keyboard default 0")
+                        .addProperty("layout_xml", "string", "optional initial layout XML")
+                        .build()));
+
+        t.put(createTool("run_project", "Compile and build the Sketchware project. MANDATORY: Call this tool when you are finished with your task to compile and verify that everything builds successfully.",
+                new ParameterBuilder().build()));
+
+        return t;
+    }
+
+    private static JSONObject createTool(String name, String description, JSONObject parameters) {
+        try {
+            return new JSONObject()
+                .put("type", "function")
+                .put("function", new JSONObject()
+                    .put("name", name)
+                    .put("description", description)
+                    .put("parameters", parameters));
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    private static ParameterBuilder sourceTargetRead() {
+        return new ParameterBuilder()
+                .addProperty("javaName", "string", "optional target activity")
+                .addProperty("moreBlockName", "string", "optional More Block name")
+                .addProperty("eventKey", "string", "optional event key")
+                .addProperty("targetId", "string", "optional view or component ID")
+                .addProperty("eventName", "string", "optional event name")
+                .addProperty("query", "string", "optional keyword");
+    }
+
+    private static ParameterBuilder sourceTargetWrite() {
+        return new ParameterBuilder()
+                .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                .addProperty("moreBlockName", "string", "optional More Block name")
+                .addProperty("eventKey", "string", "optional event key")
+                .addProperty("targetId", "string", "optional view or component ID")
+                .addProperty("eventName", "string", "optional event name")
+                .addProperty("query", "string", "optional keyword");
+    }
+
+    private static class ParameterBuilder {
+        private final JSONObject properties = new JSONObject();
+        private final List<String> required = new ArrayList<>();
+
+        public ParameterBuilder addProperty(String name, String type, String description) {
+            return addProperty(name, type, description, null);
+        }
+
+        public ParameterBuilder addProperty(String name, String type, String description, String itemsType) {
+            try {
+                JSONObject prop = new JSONObject()
+                    .put("type", type)
+                    .put("description", description);
+                if (itemsType != null && type.equals("array")) {
+                    prop.put("items", new JSONObject().put("type", itemsType));
+                }
+                properties.put(name, prop);
+            } catch (Exception ignored) {}
+            return this;
+        }
+
+        public ParameterBuilder addPropertyEnum(String name, String type, String description, String[] enumValues) {
+            try {
+                JSONArray enumArr = new JSONArray();
+                for (String v : enumValues) enumArr.put(v);
+                JSONObject prop = new JSONObject()
+                    .put("type", type)
+                    .put("description", description)
+                    .put("enum", enumArr);
+                properties.put(name, prop);
+            } catch (Exception ignored) {}
+            return this;
+        }
+
+        public ParameterBuilder setRequired(String... names) {
+            for (String name : names) required.add(name);
+            return this;
+        }
+
+        public JSONObject build() {
+            try {
+                return new JSONObject()
+                    .put("type", "object")
+                    .put("properties", properties)
+                    .put("required", new JSONArray(required));
+            } catch (Exception e) {
+                return new JSONObject();
+            }
+        }
+    }
+}

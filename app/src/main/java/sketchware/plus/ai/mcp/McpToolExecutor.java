@@ -1,6 +1,6 @@
 package sketchware.plus.ai.mcp;
 
-import com.besome.sketch.beans.ProjectFileBean;
+
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -15,9 +15,8 @@ import java.util.List;
 
 import a.a.a.jC;
 import com.besome.sketch.design.DesignActivity;
-import sketchware.plus.ai.AssistantToolRegistry;
-import sketchware.plus.ai.SkAssistantFragment;
-import sketchware.plus.ai.ToolOrchestrator;
+import sketchware.plus.ai.mcp.mcptools.McpToolRegistry;
+import sketchware.plus.ai.mcp.mcptools.McpToolOrchestrator;
 
 /**
  * MCP Tool Executor for Sketchware Plus:
@@ -35,7 +34,7 @@ public final class McpToolExecutor {
     public static JsonArray listTools() {
         JsonArray result = new JsonArray();
         try {
-            JSONArray nativeTools = AssistantToolRegistry.getAllTools();
+            JSONArray nativeTools = McpToolRegistry.getAllTools();
             if (nativeTools != null) {
                 for (int i = 0; i < nativeTools.length(); i++) {
                     JSONObject rawObj = nativeTools.optJSONObject(i);
@@ -198,13 +197,7 @@ public final class McpToolExecutor {
                 return toolTextResult(GSON.toJson(mapOf("success", ok, "result", msg)), !ok);
             }
 
-            // Create orchestrator context for scId
-            SkAssistantFragment dummyFrag = new SkAssistantFragment();
-            dummyFrag.scId = scId;
-            dummyFrag.projectFile = resolveProjectFile(scId, args);
-            dummyFrag.initializeSpecialists();
-
-            ToolOrchestrator orchestrator = new ToolOrchestrator(dummyFrag);
+            McpToolOrchestrator orchestrator = new McpToolOrchestrator(scId);
             JSONObject jsonArgs = new JSONObject(args.toString());
             String output = orchestrator.dispatchTool(toolName, jsonArgs);
 
@@ -221,74 +214,7 @@ public final class McpToolExecutor {
         }
     }
 
-    private static ProjectFileBean resolveProjectFile(String scId, JsonObject args) {
-        try {
-            if (jC.b(scId) == null || jC.b(scId).b() == null || jC.b(scId).b().isEmpty()) {
-                jC.b(scId, false);
-                jC.a(scId, false);
-                jC.c(scId, false);
-            }
-            List<ProjectFileBean> activities = jC.b(scId).b();
-            List<ProjectFileBean> customViews = jC.b(scId).c();
 
-            String targetName = "";
-            if (args != null) {
-                if (args.has("xmlName") && !args.get("xmlName").isJsonNull()) targetName = args.get("xmlName").getAsString();
-                else if (args.has("javaName") && !args.get("javaName").isJsonNull()) targetName = args.get("javaName").getAsString();
-                else if (args.has("name") && !args.get("name").isJsonNull()) targetName = args.get("name").getAsString();
-                else if (args.has("xml") && !args.get("xml").isJsonNull()) targetName = args.get("xml").getAsString();
-                else if (args.has("file") && !args.get("file").isJsonNull()) targetName = args.get("file").getAsString();
-            }
-
-            if (targetName != null && !targetName.trim().isEmpty()) {
-                String resolvedJava = sketchware.plus.ai.ProjectStructureAide.findActivityJavaName(scId, targetName, null);
-                if (resolvedJava != null && activities != null) {
-                    for (ProjectFileBean pfb : activities) {
-                        if (pfb != null && resolvedJava.equalsIgnoreCase(pfb.getJavaName())) {
-                            return pfb;
-                        }
-                    }
-                }
-                if (resolvedJava != null && customViews != null) {
-                    for (ProjectFileBean pfb : customViews) {
-                        if (pfb != null && resolvedJava.equalsIgnoreCase(pfb.getJavaName())) {
-                            return pfb;
-                        }
-                    }
-                }
-
-                String lower = targetName.trim().toLowerCase();
-                if (activities != null) {
-                    for (ProjectFileBean pfb : activities) {
-                        if (pfb == null) continue;
-                        String jName = pfb.getJavaName() != null ? pfb.getJavaName().toLowerCase() : "";
-                        String xName = pfb.getXmlName() != null ? pfb.getXmlName().toLowerCase() : "";
-                        String fName = pfb.fileName != null ? pfb.fileName.toLowerCase() : "";
-                        if (jName.contains(lower) || xName.contains(lower) || fName.contains(lower)) {
-                            return pfb;
-                        }
-                    }
-                }
-                if (customViews != null) {
-                    for (ProjectFileBean pfb : customViews) {
-                        if (pfb == null) continue;
-                        String jName = pfb.getJavaName() != null ? pfb.getJavaName().toLowerCase() : "";
-                        String xName = pfb.getXmlName() != null ? pfb.getXmlName().toLowerCase() : "";
-                        String fName = pfb.fileName != null ? pfb.fileName.toLowerCase() : "";
-                        if (jName.contains(lower) || xName.contains(lower) || fName.contains(lower)) {
-                            return pfb;
-                        }
-                    }
-                }
-            }
-
-            if (activities != null && !activities.isEmpty()) {
-                return activities.get(0);
-            }
-        } catch (Exception ignored) {
-        }
-        return null;
-    }
 
     private static JsonObject createMcpToolDef(String name, String description, JsonObject properties) {
         JsonObject tool = new JsonObject();

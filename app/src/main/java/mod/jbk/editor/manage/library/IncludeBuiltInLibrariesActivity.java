@@ -73,7 +73,7 @@ public class IncludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
                 ".sketchware" + File.separator + "data" + File.separator + sc_id + File.separator + "included_library");
     }
 
-    private static void saveConfig(String sc_id, boolean isIncludingEnabled, List<BuiltInLibraries.BuiltInLibrary> includedLibraries) {
+    public static void saveConfig(String sc_id, boolean isIncludingEnabled, List<BuiltInLibraries.BuiltInLibrary> includedLibraries) {
         List<String> includedLibraryNames = includedLibraries.stream()
                 .map(BuiltInLibraries.BuiltInLibrary::getName)
                 .collect(Collectors.toList());

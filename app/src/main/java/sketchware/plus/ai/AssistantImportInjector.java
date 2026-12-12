@@ -223,7 +223,7 @@ public class AssistantImportInjector {
         }
     }
 
-    static JSONObject sourceBlocks(String scId, String activity, String eventKey, String tool, JSONObject args)
+    public static JSONObject sourceBlocks(String scId, String activity, String eventKey, String tool, JSONObject args)
             throws JSONException {
         String javaName = ProjectStructureAide.findActivityJavaName(scId, activity, null);
         if (javaName == null) throw new IllegalArgumentException("Unknown activity " + activity);
