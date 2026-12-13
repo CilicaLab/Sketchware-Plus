@@ -746,7 +746,7 @@ public class ViewEditor extends RelativeLayout implements View.OnClickListener, 
         View itemView = viewPane.createItemView(viewBean);
         viewPane.addViewAndUpdateIndex(itemView);
         String generatedId = wq.b(viewBean.type);
-        if (viewBean.id.indexOf(generatedId) == 0 && viewBean.id.length() > generatedId.length()) {
+        if (viewBean.id != null && generatedId != null && viewBean.id.indexOf(generatedId) == 0 && viewBean.id.length() > generatedId.length()) {
             try {
                 int intValue = Integer.parseInt(viewBean.id.substring(generatedId.length()));
                 if (countItems[viewBean.type] < intValue) {

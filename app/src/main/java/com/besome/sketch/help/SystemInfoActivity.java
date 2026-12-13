@@ -64,7 +64,7 @@ public class SystemInfoActivity extends BaseAppCompatActivity {
             lastTapTime = now;
 
             if (toolbarTapCount < 5) {
-                Toast.makeText(this, "Tap " + (5 - toolbarTapCount) + " more time(s) to test crash", Toast.LENGTH_SHORT).show();
+                //Toast.makeText(this, "Tap " + (5 - toolbarTapCount) + " more time(s) to test crash", Toast.LENGTH_SHORT).show();
             } else {
                 toolbarTapCount = 0;
                 throw new RuntimeException("Test crash triggered via 5-tap gesture (Commit: " + sketchware.plus.BuildConfig.GIT_HASH + ")");

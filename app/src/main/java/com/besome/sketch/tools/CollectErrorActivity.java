@@ -38,9 +38,11 @@ public class CollectErrorActivity extends BaseAppCompatActivity {
         Intent intent = getIntent();
         final String error = (intent != null && intent.hasExtra("error")) ? intent.getStringExtra("error") : "Unknown error";
 
+        String reportText = buildCrashReportText(error);
+
         var dialogBuilder = new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.common_error_an_error_occurred)
-                .setMessage("An error occurred while running Sketchware Plus. Would you like to send this crash report?\n\n" + error)
+                .setMessage("An error occurred while running Sketchware Plus. Would you like to send this crash report?\n\n" + reportText)
                 .setPositiveButton("Send", (dialogInterface, which) -> sendCrashReport(error))
                 .setNeutralButton("Copy", null)
                 .setNegativeButton("Cancel", (dialogInterface, which) -> finish())
@@ -64,6 +66,27 @@ public class CollectErrorActivity extends BaseAppCompatActivity {
         if (messageView != null) {
             messageView.setTextIsSelectable(true);
         }
+    }
+
+    private String getShortGitHash() {
+        String hash = BuildConfig.GIT_HASH;
+        if (hash != null && hash.length() >= 7) {
+            return "#" + hash.substring(0, 7);
+        }
+        return (hash != null && !hash.isEmpty() && !"unknown".equals(hash)) ? "#" + hash : "unknown";
+    }
+
+    private String buildCrashReportText(String error) {
+        String versionName = BuildConfig.VERSION_NAME;
+        String buildHash = getShortGitHash();
+        String deviceModel = Build.MODEL;
+        String androidVersion = Build.VERSION.RELEASE;
+
+        return "App Version: " + versionName + "\n" +
+                "Build Hash: " + buildHash + "\n" +
+                "Device Model: " + deviceModel + "\n" +
+                "Android Version: " + androidVersion + "\n\n" +
+                "Stack Trace:\n" + error;
     }
 
     private String hashStackTrace(String stackTrace) {
@@ -100,15 +123,7 @@ public class CollectErrorActivity extends BaseAppCompatActivity {
             return;
         }
 
-        String versionName = BuildConfig.VERSION_NAME;
-        String deviceModel = Build.MODEL;
-        String androidVersion = Build.VERSION.RELEASE;
-
-        String rawReport = "App Version: " + versionName + "\n" +
-                "Device Model: " + deviceModel + "\n" +
-                "Android Version: " + androidVersion + "\n\n" +
-                "Stack Trace:\n" + error;
-
+        String rawReport = buildCrashReportText(error);
         String reportText = rawReport.length() > 3500 ? rawReport.substring(0, 3500) : rawReport;
 
         OkHttpClient client = new OkHttpClient();
@@ -139,16 +154,10 @@ public class CollectErrorActivity extends BaseAppCompatActivity {
     }
 
     private void copyToClipboard(String error) {
-        String versionName = BuildConfig.VERSION_NAME;
-        String deviceModel = Build.MODEL;
-        String androidVersion = Build.VERSION.RELEASE;
-
-        String deviceInfo = "Sketchware Plus " + versionName + "\n"
-                + "Android: " + androidVersion + "\n"
-                + "Model: " + deviceModel;
+        String rawReport = buildCrashReportText(error);
 
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        ClipData clip = ClipData.newPlainText("error", deviceInfo + "\n\n```\n" + error + "\n```");
+        ClipData clip = ClipData.newPlainText("error", rawReport);
         clipboard.setPrimaryClip(clip);
         Toast.makeText(this, "Copied to clipboard", Toast.LENGTH_SHORT).show();
     }
