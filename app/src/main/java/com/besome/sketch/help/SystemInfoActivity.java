@@ -43,6 +43,9 @@ public class SystemInfoActivity extends BaseAppCompatActivity {
     private TextView otherDeviceStats;
     private TextView freeStats;
 
+    private int toolbarTapCount = 0;
+    private long lastTapTime = 0;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         enableEdgeToEdgeNoContrast();
@@ -50,6 +53,23 @@ public class SystemInfoActivity extends BaseAppCompatActivity {
         binding = ActivitySystemInfoBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         binding.toolbar.setNavigationOnClickListener(Helper.getBackPressedClickListener(this));
+
+        binding.toolbar.setOnClickListener(v -> {
+            long now = System.currentTimeMillis();
+            if (now - lastTapTime < 1000) {
+                toolbarTapCount++;
+            } else {
+                toolbarTapCount = 1;
+            }
+            lastTapTime = now;
+
+            if (toolbarTapCount < 5) {
+                Toast.makeText(this, "Tap " + (5 - toolbarTapCount) + " more time(s) to test crash", Toast.LENGTH_SHORT).show();
+            } else {
+                toolbarTapCount = 0;
+                throw new RuntimeException("Test crash triggered via 5-tap gesture (Commit: " + sketchware.plus.BuildConfig.GIT_HASH + ")");
+            }
+        });
 
         addStorageInfoCard();
 
