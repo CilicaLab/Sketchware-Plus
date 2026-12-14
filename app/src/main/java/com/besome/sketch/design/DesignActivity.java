@@ -1348,7 +1348,9 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
     }
 
     void toMcpManager() {
-        launchActivity(sketchware.plus.ai.mcp.McpManagerActivity.class, null);
+        Intent intent = new Intent(this, sketchware.plus.ai.mcp.McpManagerActivity.class);
+        intent.putExtra("sc_id", sc_id);
+        startActivity(intent);
     }
 
     /**

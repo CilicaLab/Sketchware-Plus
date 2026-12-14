@@ -22,6 +22,8 @@
     <application
         android:name=".SketchApplication"
         android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:appComponentFactory="androidx.core.app.CoreComponentFactory"
         android:forceDarkAllowed="false"
         android:icon="@drawable/app_icon_plus"
@@ -526,6 +528,11 @@
             android:name="sketchware.plus.ai.mcp.McpManagerActivity"
             android:configChanges="orientation|screenSize"
             android:label="@string/mcp_manager_title" />
+
+        <activity
+            android:name="sketchware.plus.activities.settings.TunnelSettingsActivity"
+            android:configChanges="orientation|screenSize"
+            android:label="MCP Tunnel" />
 
         <activity
             android:name="sketchware.plus.git.ui.GitHubAuthActivity"

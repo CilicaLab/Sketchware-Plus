@@ -77,7 +77,7 @@ public class McpManagerActivity extends BaseAppCompatActivity
         }
 
         binding.btnToggleServer.setOnClickListener(v -> toggleServer());
-        binding.btnTokenSettings.setOnClickListener(v -> showAccessTokenDialog());
+        binding.btnTokenSettings.setOnClickListener(v -> startActivity(new Intent(this, sketchware.plus.activities.settings.TunnelSettingsActivity.class)));
         binding.btnNewUrl.setOnClickListener(v -> {
             if (isServerRunning()) {
                 SketchwareUtil.toast("Stop bridge first to generate new tunnel URL");
@@ -196,9 +196,8 @@ public class McpManagerActivity extends BaseAppCompatActivity
                 SketchwareUtil.toast("Stop bridge first to change access token");
                 return;
             }
-            String fresh = generateApiKey();
+            String fresh = TunnelManager.getInstance().generateNewBearerKey(this);
             tokenInput.setText(fresh);
-            prefs.edit().putString(KEY_API_KEY, fresh).apply();
             McpServer.getInstance().onApiKeyChanged(fresh);
             SketchwareUtil.toast("New Access Token generated");
         });
@@ -209,7 +208,7 @@ public class McpManagerActivity extends BaseAppCompatActivity
                 .setPositiveButton("Save", (d, w) -> {
                     String val = tokenInput.getText() != null ? tokenInput.getText().toString().trim() : "";
                     if (!val.isEmpty()) {
-                        prefs.edit().putString(KEY_API_KEY, val).apply();
+                        TunnelManager.getInstance().saveBearerKey(this, val);
                         McpServer.getInstance().onApiKeyChanged(val);
                         SketchwareUtil.toast("Access Token saved");
                     }
@@ -228,26 +227,11 @@ public class McpManagerActivity extends BaseAppCompatActivity
     }
 
     private String currentApiKeyText() {
-        String key = prefs.getString(KEY_API_KEY, "");
-        if (key == null || key.trim().isEmpty()) {
-            key = generateApiKey();
-            prefs.edit().putString(KEY_API_KEY, key).apply();
-        }
-        return key;
+        return TunnelManager.getInstance().getOrCreateBearerKeyDecrypted(this);
     }
 
     private boolean isServerRunning() {
         return McpServer.getInstance().isRunning() || TunnelManager.getInstance().isRunning();
-    }
-
-    private static String generateApiKey() {
-        byte[] bytes = new byte[12];
-        new SecureRandom().nextBytes(bytes);
-        StringBuilder sb = new StringBuilder("swp_");
-        for (byte b : bytes) {
-            sb.append(String.format("%02x", b));
-        }
-        return sb.toString();
     }
 
     private void startServerService(int port) {

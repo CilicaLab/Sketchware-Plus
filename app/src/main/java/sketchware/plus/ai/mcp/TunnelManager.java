@@ -4,19 +4,24 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.system.Os;
+import android.util.Base64;
+import android.util.Log;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -30,6 +35,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -37,15 +45,13 @@ import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
+import sketchware.plus.utility.TunnelKeyStoreHelper;
 
 /**
- * High-speed inbuilt Cloudflare Quick Tunnel for Android:
- *  1) Background pre-warming: pre-downloads cloudflared, caches edge IPs, and pre-allocates
- *     Quick Tunnel credentials when McpManagerActivity opens so Start is nearly instant.
- *  2) Parallel cold-start: fetches tunnel credentials and resolves edge IPs concurrently.
- *  3) Eliminates the 20s stale-credential hang with freshness tracking, fail-fast error
- *     detection, a 4.5s reuse timeout, and CountDownLatch instant readiness signaling.
- *  4) Uses --ha-connections 1 --protocol http2 --edge <ip>:7844 for rapid Android handshakes.
+ * High-speed inbuilt Cloudflare Quick Tunnel and ngrok Tunnel for Android MCP:
+ *  1) Supports dynamic provider selection (Cloudflare vs ngrok native engine),
+ *  2) Ensures ngrok v3 agent (>= 3.31.0) is downloaded and verified, avoiding legacy v2 (2.3.41).
+ *  3) Background pre-warming and fast connection startup.
  */
 public final class TunnelManager {
 
@@ -53,7 +59,15 @@ public final class TunnelManager {
         void onTunnelStateChanged(boolean running, String statusText, String publicBaseUrl);
     }
 
+    private static final String TAG_CLOUDFLARE = "Sketchware-Cloudflare";
+    private static final String TAG_NGROK = "Sketchware-Ngrok";
+
     private static final String PREFS_TUNNEL = "sketchware_tunnel_creds";
+    private static final String KEY_PROVIDER = "tunnel_provider";
+    private static final String KEY_NGROK_TOKEN_ENC = "ngrok_token_enc";
+    private static final String KEY_NGROK_DOMAIN = "ngrok_domain";
+    private static final String KEY_BEARER_KEY_ENC = "bearer_key_enc";
+
     private static final String KEY_TUNNEL_ID = "cf_tunnel_id";
     private static final String KEY_HOSTNAME = "cf_hostname";
     private static final String KEY_ACCOUNT_TAG = "cf_account_tag";
@@ -62,9 +76,8 @@ public final class TunnelManager {
     private static final String KEY_LAST_CONNECTED_AT = "cf_last_connected_at";
     private static final String KEY_CACHED_EDGES = "cf_cached_edges";
 
-    // Quick tunnels expire rapidly once disconnected; skip doomed reuse attempts if stale
-    private static final long STALE_REUSE_MAX_AGE_MS = 15L * 60L * 1000L; // 15 minutes
-    private static final long PREWARM_FRESH_MAX_AGE_MS = 10L * 60L * 1000L; // 10 minutes
+    private static final long STALE_REUSE_MAX_AGE_MS = 15L * 60L * 1000L;
+    private static final long PREWARM_FRESH_MAX_AGE_MS = 10L * 60L * 1000L;
     private static final long REUSE_CONNECT_TIMEOUT_MS = 4_500L;
     private static final long FRESH_CONNECT_TIMEOUT_MS = 12_000L;
 
@@ -100,6 +113,7 @@ public final class TunnelManager {
     private volatile Process process;
     private volatile boolean running;
     private volatile boolean domainRenewed;
+    private volatile String activeProvider;
     private volatile String statusText = "OFFLINE";
     private volatile String publicBaseUrl = "";
     private volatile List<String> cachedEdgesMem = null;
@@ -149,6 +163,79 @@ public final class TunnelManager {
         return domainRenewed;
     }
 
+    public String getProvider(Context ctx) {
+        SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE);
+        return sp.getString(KEY_PROVIDER, "cloudflare");
+    }
+
+    public void saveSettings(Context ctx, String provider, String ngrokToken, String ngrokDomain) {
+        SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE);
+        String encToken = TunnelKeyStoreHelper.encrypt(ngrokToken);
+        sp.edit()
+                .putString(KEY_PROVIDER, provider != null ? provider : "cloudflare")
+                .putString(KEY_NGROK_TOKEN_ENC, encToken)
+                .putString(KEY_NGROK_DOMAIN, cleanDomain(ngrokDomain))
+                .apply();
+    }
+
+    public String getNgrokTokenDecrypted(Context ctx) {
+        SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE);
+        String enc = sp.getString(KEY_NGROK_TOKEN_ENC, "");
+        return TunnelKeyStoreHelper.decrypt(enc);
+    }
+
+    public String getNgrokDomain(Context ctx) {
+        SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE);
+        return sp.getString(KEY_NGROK_DOMAIN, "");
+    }
+
+    public static String cleanDomain(String domain) {
+        if (domain == null) return "";
+        String clean = domain.trim();
+        if (clean.startsWith("https://")) {
+            clean = clean.substring(8);
+        } else if (clean.startsWith("http://")) {
+            clean = clean.substring(7);
+        }
+        if (clean.endsWith("/")) {
+            clean = clean.substring(0, clean.length() - 1);
+        }
+        return clean.trim();
+    }
+
+    public String getBearerKeyDecrypted(Context ctx) {
+        SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE);
+        String enc = sp.getString(KEY_BEARER_KEY_ENC, "");
+        String decrypted = TunnelKeyStoreHelper.decrypt(enc);
+        if (decrypted == null || decrypted.isEmpty()) {
+            return generateNewBearerKey(ctx);
+        }
+        return decrypted;
+    }
+
+    public String getOrCreateBearerKeyDecrypted(Context ctx) {
+        return getBearerKeyDecrypted(ctx);
+    }
+
+    public void saveBearerKey(Context ctx, String newKey) {
+        if (newKey == null || newKey.trim().isEmpty()) return;
+        String enc = TunnelKeyStoreHelper.encrypt(newKey.trim());
+        SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE);
+        sp.edit().putString(KEY_BEARER_KEY_ENC, enc).apply();
+    }
+
+    public String generateNewBearerKey(Context ctx) {
+        byte[] randomBytes = new byte[12];
+        new SecureRandom().nextBytes(randomBytes);
+        StringBuilder sb = new StringBuilder("swp_");
+        for (byte b : randomBytes) {
+            sb.append(String.format(Locale.US, "%02x", b));
+        }
+        String newKey = sb.toString();
+        saveBearerKey(ctx, newKey);
+        return newKey;
+    }
+
     public static void clearSavedCredentials(Context ctx) {
         SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE);
         sp.edit()
@@ -168,24 +255,25 @@ public final class TunnelManager {
         }
     }
 
-    /**
-     * Silently prepares cloudflared, edge IPs, and a fresh Quick Tunnel endpoint in the background
-     * so tapping "Start AI Bridge" connects almost instantaneously.
-     */
     public void prewarm(Context context) {
         if (context == null || running) return;
         final Context appCtx = context.getApplicationContext();
+        String provider = getProvider(appCtx);
+        if ("ngrok".equalsIgnoreCase(provider)) {
+            parallelPool.execute(() -> {
+                try {
+                    ensureNgrokBinaryInternal(appCtx, false);
+                } catch (Exception ignored) {
+                }
+            });
+            return;
+        }
 
-        // 1) Pre-load or refresh Cloudflare edge IPs asynchronously
         parallelPool.execute(() -> refreshEdgeIpsInBackground(appCtx));
-
-        // 2) Pre-download cloudflared binary if not installed yet
         File existingBin = new File(appCtx.getFilesDir(), "cloudflared");
         if (!existingBin.exists() || existingBin.length() <= 1_000_000L) {
             getOrStartBinaryFuture(appCtx, false);
         }
-
-        // 3) Pre-allocate fresh Quick Tunnel credentials if none exist or saved ones are stale
         if (!hasFreshSavedCredentials(appCtx, STALE_REUSE_MAX_AGE_MS)) {
             getOrStartFreshCredsFuture(appCtx);
         }
@@ -311,7 +399,6 @@ public final class TunnelManager {
             }
             return fetchAndSaveFreshCredentials(ctx);
         }
-        // Reuse any in-flight prewarmed credential request instead of making a duplicate API call
         Future<JsonObject> future = getOrStartFreshCredsFuture(ctx);
         JsonObject res = future.get(12, TimeUnit.SECONDS);
         if (res != null) return res;
@@ -319,17 +406,193 @@ public final class TunnelManager {
     }
 
     public void start(Context context, int localPort) {
-        if (running) return;
         final Context appCtx = context.getApplicationContext();
+        String selectedProvider = getProvider(appCtx);
+
+        if (running) {
+            if (selectedProvider != null && selectedProvider.equalsIgnoreCase(this.activeProvider)) {
+                return;
+            }
+            stop();
+        }
+
+        this.activeProvider = selectedProvider;
+        if ("ngrok".equalsIgnoreCase(selectedProvider)) {
+            startNgrok(appCtx, localPort);
+        } else {
+            startCloudflare(appCtx, localPort);
+        }
+    }
+
+    private void startNgrok(Context appCtx, int localPort) {
+        emit(true, "Connecting ngrok tunnel...", "");
+
+        executor.execute(() -> {
+            try {
+                String token = getNgrokTokenDecrypted(appCtx);
+                String domain = getNgrokDomain(appCtx);
+
+                if (token.isEmpty()) {
+                    Log.e(TAG_NGROK, "Ngrok authtoken is empty");
+                    emit(false, "Bridge failed: Missing ngrok authtoken", "");
+                    return;
+                }
+                if (domain.isEmpty()) {
+                    Log.e(TAG_NGROK, "Ngrok domain is empty");
+                    emit(false, "Bridge failed: Missing ngrok domain", "");
+                    return;
+                }
+
+                killCurrentProcessOnly();
+                startNgrokNativeProcess(appCtx, localPort, token, domain);
+            } catch (Throwable t) {
+                stop();
+                Log.e(TAG_NGROK, "Fatal error in startNgrok", t);
+                Throwable root = t;
+                while (root.getCause() != null && root.getCause() != root) {
+                    root = root.getCause();
+                }
+                String msg = root.getMessage() != null && !root.getMessage().isEmpty()
+                        ? root.getMessage()
+                        : root.getClass().getSimpleName();
+                emit(false, "Bridge error: " + truncate(msg, 120), "");
+            }
+        });
+    }
+
+    private void startNgrokNativeProcess(Context appCtx, int localPort, String token, String domain) throws Exception {
+        Log.d(TAG_NGROK, "Ensuring ngrok v3 binary is installed...");
+        File bin = ensureNgrokBinaryInternal(appCtx, true);
+        if (!running) {
+            Log.w(TAG_NGROK, "Tunnel stopped while preparing binary");
+            return;
+        }
+
+        Log.d(TAG_NGROK, "Ngrok binary ready at: " + bin.getAbsolutePath() + " (size: " + bin.length() + " bytes, exec: " + bin.canExecute() + ")");
+
+        List<String> cmd = new ArrayList<>();
+        cmd.add(bin.getAbsolutePath());
+        cmd.add("http");
+        cmd.add("--authtoken");
+        cmd.add(token);
+        if (!domain.isEmpty()) {
+            if (domain.contains(".")) {
+                cmd.add("--hostname");
+                cmd.add(domain);
+            } else {
+                cmd.add("--subdomain");
+                cmd.add(domain);
+            }
+        }
+        cmd.add("--log");
+        cmd.add("stdout");
+        cmd.add(String.valueOf(localPort));
+
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.redirectErrorStream(true);
+        pb.environment().put("HOME", appCtx.getFilesDir().getAbsolutePath());
+        pb.environment().put("TMPDIR", appCtx.getCacheDir().getAbsolutePath());
+        pb.environment().put("USER", "sketchware");
+        pb.environment().put("SSL_CERT_DIR", "/system/etc/security/cacerts");
+        pb.environment().put("NGROK_AUTOUPDATE_OPTION", "false");
+        pb.environment().put("NGROK_DISABLE_AUTOUPDATE", "true");
+
+        String caBundle = ensureCaCertBundle(appCtx);
+        if (caBundle != null) {
+            pb.environment().put("SSL_CERT_FILE", caBundle);
+        }
+
+        Process proc = pb.start();
+        this.process = proc;
+
+        final String publicUrl = !domain.isEmpty() ? ("https://" + domain) : "";
+        final AtomicBoolean announcedOnline = new AtomicBoolean(false);
+        final AtomicReference<String> lastErrorLine = new AtomicReference<>("");
+        final CountDownLatch readyOrFailLatch = new CountDownLatch(1);
+
+        Thread readerThread = new Thread(() -> {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String trimmed = line.trim();
+                    Log.d(TAG_NGROK, "[out] " + trimmed);
+                    String lower = trimmed.toLowerCase(Locale.US);
+
+                    if (!announcedOnline.get() && (lower.contains("started tunnel")
+                            || lower.contains("client session established")
+                            || lower.contains("tunnel session started")
+                            || lower.contains("session established")
+                            || lower.contains("url=")
+                            || lower.contains("online")
+                            || lower.contains("obj=tunnels"))) {
+                        if (announcedOnline.compareAndSet(false, true)) {
+                            emit(true, "ONLINE • " + publicUrl + "/mcp", publicUrl);
+                            readyOrFailLatch.countDown();
+                        }
+                    }
+
+                    if (!trimmed.isEmpty() && (lower.contains("lvl=error") || lower.contains("lvl=eror") || lower.contains("level=error") || lower.contains("err") || lower.contains("failed"))) {
+                        lastErrorLine.set(trimmed);
+                        Log.e(TAG_NGROK, "[error-line] " + trimmed);
+                        if (!announcedOnline.get() && (lower.contains("err_ngrok") || lower.contains("auth") || lower.contains("unauthorized") || lower.contains("invalid"))) {
+                            readyOrFailLatch.countDown();
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                Log.e(TAG_NGROK, "Error reading ngrok process output", e);
+            } finally {
+                readyOrFailLatch.countDown();
+            }
+        }, "Sketchware-Ngrok-Reader");
+        readerThread.setDaemon(true);
+        readerThread.start();
+
+        try {
+            readyOrFailLatch.await(15, TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+        }
+
+        if (!announcedOnline.get()) {
+            try {
+                proc.destroyForcibly();
+            } catch (Exception ignored) {
+            }
+            try {
+                readerThread.join(500);
+            } catch (Exception ignored) {
+            }
+            this.process = null;
+
+            if (running) {
+                String err = lastErrorLine.get();
+                String detail = err.isEmpty() ? "ngrok connection timeout" : truncate(err, 120);
+                emit(false, "Bridge failed (" + detail + ")", "");
+            }
+        } else {
+            try {
+                proc.waitFor();
+            } catch (InterruptedException ignored) {
+            }
+            this.process = null;
+
+            if (running) {
+                int exitCode = proc.exitValue();
+                String err = lastErrorLine.get();
+                String detail = err.isEmpty() ? ("exit " + exitCode) : ("exit " + exitCode + ": " + truncate(err, 120));
+                emit(false, "Bridge stopped (" + detail + ")", "");
+            }
+        }
+    }
+
+    private void startCloudflare(Context appCtx, int localPort) {
         emit(true, "Connecting AI Remote Bridge...", "");
 
         executor.execute(() -> {
             try {
-                // Run binary verification, edge IP resolution, and credential fetch IN PARALLEL
                 boolean hadSavedCreds = readSavedCredentials(appCtx) != null;
                 boolean canReuseSaved = hasFreshSavedCredentials(appCtx, STALE_REUSE_MAX_AGE_MS);
                 if (hadSavedCreds && !canReuseSaved) {
-                    // Saved quick tunnel is too old and expired; generate a fresh one immediately
                     domainRenewed = true;
                 }
 
@@ -361,7 +624,6 @@ public final class TunnelManager {
                     String secret = tunnelResult.get("secret").getAsString();
                     String publicUrl = "https://" + hostname;
 
-                    // Write credentials JSON & config YAML in app private filesDir
                     File credsFile = new File(appCtx.getFilesDir(), "cf_quick_creds.json");
                     JsonObject creds = new JsonObject();
                     creds.addProperty("AccountTag", accountTag);
@@ -432,7 +694,6 @@ public final class TunnelManager {
                                 }
                                 if (!trimmed.isEmpty() && (trimmed.contains("ERR") || lower.contains("error") || lower.contains("failed"))) {
                                     lastErrorLine.set(trimmed);
-                                    // Fail fast if Cloudflare explicitly rejects expired/invalid quick tunnel credentials
                                     if (!announcedOnline.get() && (lower.contains("unauthorized")
                                             || lower.contains("invalid tunnel")
                                             || lower.contains("tunnel not found")
@@ -473,7 +734,6 @@ public final class TunnelManager {
                         if (!running) break;
 
                         if (attempt == 0 && !forceNew) {
-                            // Saved credentials failed or expired: switch to fresh credentials immediately
                             clearSavedCredentials(appCtx);
                             domainRenewed = true;
                             forceNew = true;
@@ -520,8 +780,7 @@ public final class TunnelManager {
         });
     }
 
-    public void stop() {
-        running = false;
+    private void killCurrentProcessOnly() {
         Process p = this.process;
         this.process = null;
         if (p != null) {
@@ -530,6 +789,12 @@ public final class TunnelManager {
             } catch (Exception ignored) {
             }
         }
+    }
+
+    public void stop() {
+        running = false;
+        activeProvider = null;
+        killCurrentProcessOnly();
         emit(false, "OFFLINE", "");
     }
 
@@ -558,7 +823,6 @@ public final class TunnelManager {
     private List<String> resolveCloudflareEdgesFast(Context ctx) {
         List<String> mem = this.cachedEdgesMem;
         if (mem != null && !mem.isEmpty()) {
-            // Refresh asynchronously in background so next run stays up-to-date
             parallelPool.execute(() -> refreshEdgeIpsInBackground(ctx));
             return mem;
         }
@@ -665,6 +929,51 @@ public final class TunnelManager {
             return bin;
         }
 
+        // Try extracting from bundled APK assets first (if bundled)
+        String primaryAbi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "";
+        String abiShort = primaryAbi.contains("arm64") ? "arm64" :
+                (primaryAbi.contains("v7a") || primaryAbi.contains("arm")) ? "arm" :
+                primaryAbi.contains("64") ? "amd64" : "386";
+
+        String[] candidateAssets = new String[]{
+                "cloudflared-" + abiShort,
+                "bin/cloudflared-" + abiShort,
+                "cloudflared",
+                "bin/cloudflared"
+        };
+
+        for (String assetName : candidateAssets) {
+            try (InputStream in = ctx.getAssets().open(assetName)) {
+                Log.d(TAG_CLOUDFLARE, "Found bundled cloudflared asset: " + assetName);
+                if (emitProgress && running) {
+                    emit(true, "Extracting bundled AI Bridge engine...", "");
+                }
+                File tmpBin = new File(ctx.getFilesDir(), "cloudflared.tmp");
+                if (tmpBin.exists()) tmpBin.delete();
+
+                try (FileOutputStream fos = new FileOutputStream(tmpBin)) {
+                    byte[] buf = new byte[65536];
+                    int len;
+                    while ((len = in.read(buf)) > 0) {
+                        fos.write(buf, 0, len);
+                    }
+                }
+
+                if (tmpBin.exists() && tmpBin.length() > 1_000_000L) {
+                    if (bin.exists()) bin.delete();
+                    if (tmpBin.renameTo(bin)) {
+                        makeExecutable(bin);
+                        Log.d(TAG_CLOUDFLARE, "Successfully installed bundled cloudflared binary (" + bin.length() + " bytes)");
+                        return bin;
+                    }
+                }
+            } catch (IOException ignored) {
+                // Asset not found, try next candidate
+            } catch (Exception e) {
+                Log.w(TAG_CLOUDFLARE, "Failed to extract bundled cloudflared asset " + assetName + ": " + e.getMessage());
+            }
+        }
+
         String downloadUrl = resolveDownloadUrl();
         if (emitProgress && running) {
             emit(true, "Setting up AI Bridge engine...", "");
@@ -711,6 +1020,365 @@ public final class TunnelManager {
         return bin;
     }
 
+    private File ensureNgrokBinaryInternal(Context ctx, boolean emitProgress) throws Exception {
+        File bin = new File(ctx.getFilesDir(), "ngrok");
+        File marker = new File(ctx.getFilesDir(), "ngrok_v3_39_installed");
+        File oldMarker = new File(ctx.getFilesDir(), "ngrok_v3_installed");
+        File oldMarker31 = new File(ctx.getFilesDir(), "ngrok_v3_31_installed");
+        File oldMarker33 = new File(ctx.getFilesDir(), "ngrok_v3_33_installed");
+        if (oldMarker.exists()) oldMarker.delete();
+        if (oldMarker31.exists()) oldMarker31.delete();
+        if (oldMarker33.exists()) oldMarker33.delete();
+
+        boolean valid = bin.exists() && marker.exists() && bin.length() > 1_000_000L;
+        if (valid) {
+            try {
+                ProcessBuilder pb = new ProcessBuilder(bin.getAbsolutePath(), "version");
+                pb.redirectErrorStream(true);
+                pb.environment().put("HOME", ctx.getFilesDir().getAbsolutePath());
+                pb.environment().put("TMPDIR", ctx.getCacheDir().getAbsolutePath());
+                pb.environment().put("USER", "sketchware");
+                Process p = pb.start();
+                boolean isV3 = false;
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        String lower = line.toLowerCase(Locale.US);
+                        if (lower.contains("version 3.")) {
+                            isV3 = true;
+                            break;
+                        }
+                        if (lower.contains("version 2.")) {
+                            isV3 = false;
+                            break;
+                        }
+                    }
+                }
+                p.waitFor();
+                if (!isV3) {
+                    Log.w(TAG_NGROK, "Cached ngrok binary is not v3. Re-downloading v3...");
+                    valid = false;
+                }
+            } catch (Exception e) {
+                Log.w(TAG_NGROK, "Failed to check ngrok version, re-downloading...", e);
+                valid = false;
+            }
+        }
+
+        if (valid) {
+            makeExecutable(bin);
+            return bin;
+        }
+
+        if (bin.exists()) bin.delete();
+        if (marker.exists()) marker.delete();
+
+        if (emitProgress && running) {
+            emit(true, "First-time setup: Initializing ngrok v3...", "");
+        }
+
+        // Try extracting from bundled APK assets first (if bundled)
+        String primaryAbi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "";
+        String abiShort = primaryAbi.contains("arm64") ? "arm64" :
+                (primaryAbi.contains("v7a") || primaryAbi.contains("arm")) ? "arm" :
+                primaryAbi.contains("64") ? "amd64" : "386";
+
+        String[] candidateAssets = new String[]{
+                "ngrok-" + abiShort + ".tgz",
+                "ngrok-" + abiShort + ".zip",
+                "bin/ngrok-" + abiShort + ".tgz",
+                "bin/ngrok-" + abiShort + ".zip",
+                "ngrok.tgz",
+                "ngrok.zip",
+                "ngrok",
+                "bin/ngrok"
+        };
+
+        for (String assetName : candidateAssets) {
+            try (InputStream in = ctx.getAssets().open(assetName)) {
+                Log.d(TAG_NGROK, "Found bundled ngrok asset: " + assetName);
+                if (emitProgress && running) {
+                    emit(true, "First-time setup: Extracting bundled ngrok v3 engine...", "");
+                }
+                File tmpBin = new File(ctx.getFilesDir(), "ngrok.tmp");
+                if (tmpBin.exists()) tmpBin.delete();
+
+                if (assetName.endsWith(".zip")) {
+                    try (ZipInputStream zis = new ZipInputStream(in)) {
+                        ZipEntry entry;
+                        while ((entry = zis.getNextEntry()) != null) {
+                            if ("ngrok".equals(entry.getName()) || entry.getName().endsWith("/ngrok")) {
+                                try (FileOutputStream fos = new FileOutputStream(tmpBin)) {
+                                    byte[] buf = new byte[65536];
+                                    int len;
+                                    while ((len = zis.read(buf)) > 0) {
+                                        fos.write(buf, 0, len);
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
+                } else if (assetName.endsWith(".tgz") || assetName.endsWith(".tar.gz")) {
+                    extractNgrokFromTgz(in, tmpBin);
+                } else {
+                    try (FileOutputStream fos = new FileOutputStream(tmpBin)) {
+                        byte[] buf = new byte[65536];
+                        int len;
+                        while ((len = in.read(buf)) > 0) {
+                            fos.write(buf, 0, len);
+                        }
+                    }
+                }
+
+                if (tmpBin.exists() && tmpBin.length() > 1_000_000L) {
+                    if (bin.exists()) bin.delete();
+                    if (tmpBin.renameTo(bin)) {
+                        makeExecutable(bin);
+                        try {
+                            marker.createNewFile();
+                        } catch (Exception ignored) {
+                        }
+                        if (emitProgress && running) {
+                            emit(true, "First-time setup complete! Starting ngrok...", "");
+                        }
+                        Log.d(TAG_NGROK, "Successfully installed bundled ngrok binary (" + bin.length() + " bytes)");
+                        return bin;
+                    }
+                }
+            } catch (IOException ignored) {
+                // Asset not found, try next candidate
+            } catch (Exception e) {
+                Log.w(TAG_NGROK, "Failed to extract bundled ngrok asset " + assetName + ": " + e.getMessage());
+            }
+        }
+
+        List<String> downloadUrls = resolveNgrokDownloadUrls();
+        Exception lastError = null;
+
+        for (String downloadUrl : downloadUrls) {
+            Log.d(TAG_NGROK, "Trying ngrok binary download URL: " + downloadUrl);
+            if (emitProgress && running) {
+                emit(true, "First-time setup: Downloading ngrok v3 engine...", "");
+            }
+
+            boolean isZip = downloadUrl.endsWith(".zip");
+            File archiveTmp = new File(ctx.getFilesDir(), isZip ? "ngrok.zip" : "ngrok.tgz");
+            if (archiveTmp.exists()) archiveTmp.delete();
+
+            Request request = new Request.Builder()
+                    .url(downloadUrl)
+                    .header("User-Agent", "curl/7.68.0")
+                    .build();
+
+            try (Response response = DOWNLOAD_HTTP.newCall(request).execute()) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    Log.w(TAG_NGROK, "Download URL failed with HTTP " + response.code() + ": " + downloadUrl);
+                    lastError = new IOException("HTTP " + response.code() + " from " + downloadUrl);
+                    continue;
+                }
+                ResponseBody body = response.body();
+                long total = body.contentLength();
+                long downloaded = 0;
+                int lastPct = -1;
+
+                try (InputStream in = body.byteStream(); FileOutputStream out = new FileOutputStream(archiveTmp)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        out.write(buf, 0, n);
+                        downloaded += n;
+                        if (running && total > 0) {
+                            int pct = (int) ((downloaded * 100L) / total);
+                            if (pct != lastPct && pct % 2 == 0) {
+                                lastPct = pct;
+                                emit(true, "First-time setup: Downloading ngrok v3 engine (" + pct + "%)...", "");
+                            }
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG_NGROK, "Download failed from " + downloadUrl + ": " + e.getMessage());
+                lastError = e;
+                continue;
+            }
+
+            File tmpBin = new File(ctx.getFilesDir(), "ngrok.tmp");
+            if (tmpBin.exists()) tmpBin.delete();
+
+            if (emitProgress && running) {
+                emit(true, "First-time setup: Unpacking ngrok v3 engine...", "");
+            }
+
+            try {
+                if (isZip) {
+                    try (ZipInputStream zis = new ZipInputStream(new FileInputStream(archiveTmp))) {
+                        ZipEntry entry;
+                        while ((entry = zis.getNextEntry()) != null) {
+                            if ("ngrok".equals(entry.getName()) || entry.getName().endsWith("/ngrok")) {
+                                try (FileOutputStream fos = new FileOutputStream(tmpBin)) {
+                                    byte[] buf = new byte[65536];
+                                    int len;
+                                    while ((len = zis.read(buf)) > 0) {
+                                        fos.write(buf, 0, len);
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
+                } else {
+                    try (FileInputStream fis = new FileInputStream(archiveTmp)) {
+                        extractNgrokFromTgz(fis, tmpBin);
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG_NGROK, "Archive extraction failed for " + downloadUrl + ": " + e.getMessage());
+                lastError = e;
+                continue;
+            } finally {
+                if (archiveTmp.exists()) archiveTmp.delete();
+            }
+
+            if (tmpBin.exists() && tmpBin.length() > 1_000_000L) {
+                if (bin.exists()) bin.delete();
+                if (tmpBin.renameTo(bin)) {
+                    makeExecutable(bin);
+                    try {
+                        marker.createNewFile();
+                    } catch (Exception ignored) {
+                    }
+                    Log.d(TAG_NGROK, "Successfully installed ngrok v3 binary (" + bin.length() + " bytes)");
+                    return bin;
+                }
+            }
+        }
+
+        throw lastError != null ? lastError : new IOException("Failed to download ngrok binary from any mirror");
+    }
+
+    private static void extractNgrokFromTgz(InputStream rawIn, File targetFile) throws IOException {
+        try (GZIPInputStream gzis = new GZIPInputStream(rawIn)) {
+            byte[] header = new byte[512];
+            while (true) {
+                int bytesRead = readFully(gzis, header, 0, 512);
+                if (bytesRead < 512) {
+                    break;
+                }
+                boolean allZero = true;
+                for (byte b : header) {
+                    if (b != 0) {
+                        allZero = false;
+                        break;
+                    }
+                }
+                if (allZero) {
+                    break;
+                }
+
+                StringBuilder nameSb = new StringBuilder();
+                for (int i = 0; i < 100; i++) {
+                    if (header[i] == 0) break;
+                    nameSb.append((char) header[i]);
+                }
+                String name = nameSb.toString();
+
+                StringBuilder sizeSb = new StringBuilder();
+                for (int i = 124; i < 136; i++) {
+                    if (header[i] == 0 || header[i] == ' ') break;
+                    if (header[i] >= '0' && header[i] <= '7') {
+                        sizeSb.append((char) header[i]);
+                    }
+                }
+                long size = 0;
+                if (sizeSb.length() > 0) {
+                    try {
+                        size = Long.parseLong(sizeSb.toString(), 8);
+                    } catch (Exception ignored) {
+                    }
+                }
+
+                long blocks = (size + 511) / 512;
+                long dataBytes = blocks * 512;
+
+                if (name.equals("ngrok") || name.endsWith("/ngrok")) {
+                    try (FileOutputStream fos = new FileOutputStream(targetFile)) {
+                        byte[] chunk = new byte[8192];
+                        long remaining = size;
+                        while (remaining > 0) {
+                            int toRead = (int) Math.min(chunk.length, remaining);
+                            int read = readFully(gzis, chunk, 0, toRead);
+                            if (read <= 0) break;
+                            fos.write(chunk, 0, read);
+                            remaining -= read;
+                        }
+                    }
+                    long skipped = dataBytes - size;
+                    while (skipped > 0) {
+                        long skip = gzis.skip(skipped);
+                        if (skip <= 0) break;
+                        skipped -= skip;
+                    }
+                    return;
+                } else {
+                    long skipped = dataBytes;
+                    while (skipped > 0) {
+                        long skip = gzis.skip(skipped);
+                        if (skip <= 0) break;
+                        skipped -= skip;
+                    }
+                }
+            }
+        }
+    }
+
+    private static int readFully(InputStream in, byte[] b, int off, int len) throws IOException {
+        int totalRead = 0;
+        while (totalRead < len) {
+            int read = in.read(b, off + totalRead, len - totalRead);
+            if (read == -1) {
+                break;
+            }
+            totalRead += read;
+        }
+        return totalRead;
+    }
+
+    private static String ensureCaCertBundle(Context ctx) {
+        File bundle = new File(ctx.getFilesDir(), "ca-certificates.crt");
+        if (bundle.exists() && bundle.length() > 10_000L) {
+            return bundle.getAbsolutePath();
+        }
+        try {
+            File cacertsDir = new File("/system/etc/security/cacerts");
+            if (!cacertsDir.exists() || !cacertsDir.isDirectory()) {
+                cacertsDir = new File("/apex/com.android.conscrypt/cacerts");
+            }
+            if (cacertsDir.exists() && cacertsDir.isDirectory()) {
+                File[] files = cacertsDir.listFiles();
+                if (files != null && files.length > 0) {
+                    try (FileOutputStream fos = new FileOutputStream(bundle)) {
+                        byte[] buf = new byte[8192];
+                        for (File f : files) {
+                            if (f.isFile() && f.getName().endsWith(".0")) {
+                                try (FileInputStream fis = new FileInputStream(f)) {
+                                    int n;
+                                    while ((n = fis.read(buf)) > 0) {
+                                        fos.write(buf, 0, n);
+                                    }
+                                    fos.write('\n');
+                                } catch (Exception ignored) {
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return bundle.exists() && bundle.length() > 0 ? bundle.getAbsolutePath() : null;
+    }
+
     private static void makeExecutable(File file) {
         try {
             Os.chmod(file.getAbsolutePath(), 0755);
@@ -730,5 +1398,30 @@ public final class TunnelManager {
         } else {
             return "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-386";
         }
+    }
+
+    private static List<String> resolveNgrokDownloadUrls() {
+        String abis = Arrays.toString(Build.SUPPORTED_ABIS);
+        List<String> urls = new ArrayList<>();
+        if (abis.contains("arm64-v8a")) {
+            urls.add("https://bin.ngrok.com/a/5Ma9BWahbfU/ngrok-v3-3.39.14-linux-arm64.zip");
+            urls.add("https://bin.ngrok.com/a/fHFXnkSsn7G/ngrok-v3-3.39.13-linux-arm64.zip");
+            urls.add("https://bin.ngrok.com/a/a9L8csj7uDK/ngrok-v3-3.39.12-linux-arm64.zip");
+            urls.add("https://bin.ngrok.com/a/8fXwBhZTS73/ngrok-v3-3.38.0-linux-arm64.zip");
+        } else if (abis.contains("armeabi-v7a")) {
+            urls.add("https://bin.ngrok.com/a/3Kr8dzQCqGZ/ngrok-v3-3.37.6-linux-arm.zip");
+            urls.add("https://bin.ngrok.com/a/gncJjNozwnB/ngrok-v3-3.39.11-linux-arm.zip");
+            urls.add("https://bin.ngrok.com/a/e1ZDRcAxXJq/ngrok-v3-3.35.0-linux-arm.zip");
+            urls.add("https://bin.ngrok.com/a/bhCsW1ZRLt7/ngrok-v3-3.34.0-linux-arm.zip");
+        } else if (abis.contains("x86_64")) {
+            urls.add("https://bin.ngrok.com/a/cghgUWiCADZ/ngrok-v3-3.39.9-linux-amd64.zip");
+            urls.add("https://bin.ngrok.com/a/mMUs6EDLfv5/ngrok-v3-3.39.4-linux-amd64.zip");
+            urls.add("https://bin.ngrok.com/a/biFyRNUT1PW/ngrok-v3-3.37.6-linux-amd64.zip");
+        } else {
+            urls.add("https://bin.ngrok.com/a/29nYpoD8MZ5/ngrok-v3-3.39.0-linux-386.zip");
+            urls.add("https://bin.ngrok.com/a/cSFcrLuXJZ/ngrok-v3-3.37.2-linux-386.zip");
+            urls.add("https://bin.ngrok.com/a/fqLa2x6jbv7/ngrok-v3-3.37.6-linux-386.zip");
+        }
+        return urls;
     }
 }

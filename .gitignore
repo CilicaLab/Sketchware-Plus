@@ -10,7 +10,8 @@
 *.class
 
 # Generated files
-bin/
+/bin/
+!/app/src/main/assets/bin/
 gen/
 out/
 .kotlin/
