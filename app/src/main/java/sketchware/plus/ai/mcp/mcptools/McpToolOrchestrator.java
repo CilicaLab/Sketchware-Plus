@@ -324,6 +324,9 @@ public final class McpToolOrchestrator {
                     String query = args.optString("componentType", args.optString("type", ""));
                     return "Error: Component type '" + query + "' does not exist.";
                 }
+                if (ComponentMatcher.isFirebaseComponent(typeId) && !ComponentMatcher.isFirebaseOn(scId)) {
+                    return "Error: Cannot add Firebase component (" + ComponentBean.getComponentTypeName(typeId) + ") because Firebase library is disabled for project '" + scId + "'. Please enable Firebase in Component/Library Manager first.";
+                }
                 String requestedId = args.optString("id", null);
                 if (requestedId != null && requestedId.trim().isEmpty()) requestedId = null;
                 String compTargetJava = args.optString("javaName", "");

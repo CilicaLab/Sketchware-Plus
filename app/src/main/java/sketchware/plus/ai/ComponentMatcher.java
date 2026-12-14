@@ -1,6 +1,7 @@
 package sketchware.plus.ai;
 
 import com.besome.sketch.beans.ComponentBean;
+import com.besome.sketch.beans.ProjectLibraryBean;
 import mod.hilal.saif.components.ComponentsHandler;
 
 import java.util.ArrayList;
@@ -9,6 +10,8 @@ import java.util.List;
 import java.util.Locale;
 
 import a.a.a.eC;
+import a.a.a.iC;
+import a.a.a.jC;
 
 public class ComponentMatcher {
 
@@ -284,5 +287,34 @@ public class ComponentMatcher {
         } catch (Exception ignored) {}
 
         return list;
+    }
+
+    /**
+     * Checks whether the given component type ID is a Firebase component.
+     */
+    public static boolean isFirebaseComponent(int typeId) {
+        return typeId == ComponentBean.COMPONENT_TYPE_FIREBASE ||
+               typeId == ComponentBean.COMPONENT_TYPE_FIREBASE_AUTH ||
+               typeId == ComponentBean.COMPONENT_TYPE_FIREBASE_STORAGE ||
+               typeId == ComponentBean.COMPONENT_TYPE_FIREBASE_AUTH_PHONE ||
+               typeId == ComponentBean.COMPONENT_TYPE_FIREBASE_CLOUD_MESSAGE ||
+               typeId == ComponentBean.COMPONENT_TYPE_FIREBASE_AUTH_GOOGLE_LOGIN ||
+               typeId == ComponentBean.COMPONENT_TYPE_FIREBASE_FIRESTORE ||
+               typeId == ComponentBean.COMPONENT_TYPE_FIREBASE_CRASHLYTICS;
+    }
+
+    /**
+     * Checks whether Firebase library is enabled (turned ON) for the given project SC ID.
+     */
+    public static boolean isFirebaseOn(String scId) {
+        if (scId == null || scId.trim().isEmpty()) return false;
+        try {
+            iC libraryManager = jC.c(scId);
+            if (libraryManager == null) return false;
+            ProjectLibraryBean firebaseLib = libraryManager.d();
+            return firebaseLib != null && ProjectLibraryBean.LIB_USE_Y.equals(firebaseLib.useYn);
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

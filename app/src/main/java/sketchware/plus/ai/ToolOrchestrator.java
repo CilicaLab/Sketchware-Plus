@@ -884,6 +884,9 @@ public class ToolOrchestrator {
                     String query = args.optString("componentType", args.optString("type", ""));
                     return "Error: Component type '" + query + "' does not exist. Use search_components to find valid component types.";
                 }
+                if (ComponentMatcher.isFirebaseComponent(typeId) && !ComponentMatcher.isFirebaseOn(fragment.scId)) {
+                    return "Error: Cannot add Firebase component (" + ComponentBean.getComponentTypeName(typeId) + ") because Firebase library is disabled in project " + fragment.scId + ". Please enable Firebase under Library Settings first.";
+                }
                 fragment.undoSnapshot = new ProjectSnapshot(fragment.scId, fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml");
                 fragment.setUndoVisible(true);
                 String requestedId = args.optString("id", null);

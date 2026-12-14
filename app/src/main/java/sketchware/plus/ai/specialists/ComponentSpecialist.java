@@ -105,6 +105,14 @@ public class ComponentSpecialist extends BaseSpecialist {
                 fragment.addSystemMessage("Unknown or non-existent component type: " + typeStr + ". Use search_components to find valid types.");
                 return;
             }
+
+            if (sketchware.plus.ai.ComponentMatcher.isFirebaseComponent(typeVal) && !sketchware.plus.ai.ComponentMatcher.isFirebaseOn(getScId())) {
+                String errMsg = "Cannot add " + ComponentBean.getComponentTypeName(typeVal) + " component because Firebase library is disabled in this project. Please enable Firebase under Library Settings first.";
+                log("[ComponentSpecialist.applyAddComponent] " + errMsg);
+                fragment.addSystemMessage(errMsg);
+                return;
+            }
+
             final int type = typeVal;
             final int actualCount = Math.max(1, Math.min(count, 1000));
 
@@ -162,6 +170,12 @@ public class ComponentSpecialist extends BaseSpecialist {
         List<String> addedIds = new ArrayList<>();
         if (!isValidComponentType(type)) {
             String errMsg = "Error: Component type ID " + type + " does not exist. Use search_components to check valid component types.";
+            log("[ComponentSpecialist.applyBatchAddComponent] " + errMsg);
+            fragment.addSystemMessage(errMsg);
+            return addedIds;
+        }
+        if (sketchware.plus.ai.ComponentMatcher.isFirebaseComponent(type) && !sketchware.plus.ai.ComponentMatcher.isFirebaseOn(getScId())) {
+            String errMsg = "Error: Cannot add " + ComponentBean.getComponentTypeName(type) + " component because Firebase library is disabled in project " + getScId() + ". Please enable Firebase under Library Settings first.";
             log("[ComponentSpecialist.applyBatchAddComponent] " + errMsg);
             fragment.addSystemMessage(errMsg);
             return addedIds;

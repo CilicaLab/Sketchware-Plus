@@ -129,7 +129,7 @@ public final class McpToolRegistry {
                 new ParameterBuilder().addProperty("permission", "string", "e.g. android.permission.CAMERA")
                         .setRequired("permission").build()));
 
-        t.put(createTool("add_sketchware_component", "Add non-UI Sketchware component. Must explicitly point at target activity (javaName).",
+        t.put(createTool("add_sketchware_component", "Add non-UI Sketchware component. Must explicitly point at target activity (javaName). Note: Firebase components require Firebase library to be enabled in project settings first.",
                 new ParameterBuilder()
                         .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
                         .addProperty("type", "integer", "type ID or non-UI component query (e.g. 2, 'sharedpref', 'timer')")

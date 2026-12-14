@@ -118,7 +118,7 @@ public class AssistantToolRegistry {
                 new ParameterBuilder().addProperty("permission", "string", "e.g. android.permission.CAMERA")
                         .setRequired("permission").build()));
 
-        t.put(createTool("add_sketchware_component", "Add non-UI Sketchware component (e.g. Intent, SharedPreferences, Timer, FirebaseAuth, Camera, FilePicker). DO NOT use for UI widgets or layout views (TextView, Button, etc.)",
+        t.put(createTool("add_sketchware_component", "Add non-UI Sketchware component (e.g. Intent, SharedPreferences, Timer, FirebaseAuth, Camera, FilePicker). DO NOT use for UI widgets or layout views (TextView, Button, etc.). Note: Firebase components require Firebase library to be enabled in project settings first.",
                 new ParameterBuilder()
                         .addProperty("type", "integer", "type ID or non-UI component query (e.g. 2, 'sharedpref', 'timer')")
                         .addProperty("componentType", "string", "optional non-UI component query or name (e.g. 'sharedpref', 'fauth')")
