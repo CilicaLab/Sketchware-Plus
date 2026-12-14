@@ -425,6 +425,14 @@ public final class TunnelManager {
     }
 
     private void startNgrok(Context appCtx, int localPort) {
+        String abis = Arrays.toString(Build.SUPPORTED_ABIS);
+        boolean is64Bit = abis.contains("arm64-v8a") || abis.contains("x86_64");
+        if (!is64Bit) {
+            Log.e(TAG_NGROK, "ngrok requires a 64-bit device");
+            emit(false, "ngrok requires a 64-bit device", "");
+            return;
+        }
+
         emit(true, "Connecting ngrok tunnel...", "");
 
         executor.execute(() -> {
@@ -974,42 +982,60 @@ public final class TunnelManager {
             }
         }
 
-        String downloadUrl = resolveDownloadUrl();
+        List<String> downloadUrls = resolveCloudflareDownloadUrls();
         if (emitProgress && running) {
             emit(true, "Setting up AI Bridge engine...", "");
         }
 
         File tmp = new File(ctx.getFilesDir(), "cloudflared.tmp");
-        if (tmp.exists()) tmp.delete();
+        IOException lastError = null;
+        boolean downloadSuccess = false;
 
-        Request request = new Request.Builder()
-                .url(downloadUrl)
-                .header("User-Agent", "Sketchware-Plus-MCP")
-                .build();
+        for (String downloadUrl : downloadUrls) {
+            if (tmp.exists()) tmp.delete();
+            Log.d(TAG_CLOUDFLARE, "Trying cloudflared download URL: " + downloadUrl);
 
-        try (Response response = DOWNLOAD_HTTP.newCall(request).execute()) {
-            if (!response.isSuccessful() || response.body() == null) {
-                throw new IOException("Engine setup failed: HTTP " + response.code());
-            }
-            ResponseBody body = response.body();
-            long total = body.contentLength();
-            long downloaded = 0;
-            int lastPct = -1;
-            try (InputStream in = body.byteStream(); FileOutputStream out = new FileOutputStream(tmp)) {
-                byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) != -1) {
-                    out.write(buf, 0, n);
-                    downloaded += n;
-                    if (running && total > 0) {
-                        int pct = (int) ((downloaded * 100L) / total);
-                        if (pct != lastPct && pct % 5 == 0) {
-                            lastPct = pct;
-                            emit(true, "Setting up AI Bridge engine (" + pct + "%)...", "");
+            Request request = new Request.Builder()
+                    .url(downloadUrl)
+                    .header("User-Agent", "Sketchware-Plus-MCP")
+                    .build();
+
+            try (Response response = DOWNLOAD_HTTP.newCall(request).execute()) {
+                if (!response.isSuccessful() || response.body() == null) {
+                    lastError = new IOException("Engine setup failed: HTTP " + response.code() + " from " + downloadUrl);
+                    continue;
+                }
+                ResponseBody body = response.body();
+                long total = body.contentLength();
+                long downloaded = 0;
+                int lastPct = -1;
+                try (InputStream in = body.byteStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) != -1) {
+                        out.write(buf, 0, n);
+                        downloaded += n;
+                        if (running && total > 0) {
+                            int pct = (int) ((downloaded * 100L) / total);
+                            if (pct != lastPct && pct % 5 == 0) {
+                                lastPct = pct;
+                                emit(true, "Setting up AI Bridge engine (" + pct + "%)...", "");
+                            }
                         }
                     }
                 }
+                if (tmp.exists() && tmp.length() > 1_000_000L) {
+                    downloadSuccess = true;
+                    break;
+                }
+            } catch (Exception e) {
+                Log.w(TAG_CLOUDFLARE, "Cloudflare download failed from " + downloadUrl + ": " + e.getMessage());
+                lastError = e instanceof IOException ? (IOException) e : new IOException(e.getMessage(), e);
             }
+        }
+
+        if (!downloadSuccess) {
+            throw lastError != null ? lastError : new IOException("Failed to download cloudflared binary from any mirror");
         }
 
         if (bin.exists()) bin.delete();
@@ -1387,17 +1413,23 @@ public final class TunnelManager {
         }
     }
 
-    private static String resolveDownloadUrl() {
+    private static List<String> resolveCloudflareDownloadUrls() {
         String abis = Arrays.toString(Build.SUPPORTED_ABIS);
+        List<String> urls = new ArrayList<>();
         if (abis.contains("arm64-v8a")) {
-            return "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64";
-        } else if (abis.contains("armeabi-v7a")) {
-            return "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm";
+            urls.add("https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm64");
+            urls.add("https://github.com/cloudflare/cloudflared/releases/download/2025.2.1/cloudflared-linux-arm64");
+        } else if (abis.contains("armeabi-v7a") || abis.contains("arm")) {
+            urls.add("https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-arm");
+            urls.add("https://github.com/cloudflare/cloudflared/releases/download/2025.2.1/cloudflared-linux-arm");
         } else if (abis.contains("x86_64")) {
-            return "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64";
+            urls.add("https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64");
+            urls.add("https://github.com/cloudflare/cloudflared/releases/download/2025.2.1/cloudflared-linux-amd64");
         } else {
-            return "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-386";
+            urls.add("https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-386");
+            urls.add("https://github.com/cloudflare/cloudflared/releases/download/2025.2.1/cloudflared-linux-386");
         }
+        return urls;
     }
 
     private static List<String> resolveNgrokDownloadUrls() {

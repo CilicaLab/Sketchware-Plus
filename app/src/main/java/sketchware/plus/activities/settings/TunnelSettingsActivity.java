@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -86,6 +87,7 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
     public void onCreate(Bundle savedInstanceState) {
         enableEdgeToEdgeNoContrast();
         super.onCreate(savedInstanceState);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.activity_tunnel_settings);
 
         initViews();
@@ -259,7 +261,7 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
 
         btnCopyHeader.setOnClickListener(v -> {
             String key = TunnelManager.getInstance().getBearerKeyDecrypted(this);
-            copyToClipboard("Authorization Header", "Bearer " + key);
+            copyToClipboard("Access Token", key);
         });
 
         btnRegenerateKey.setOnClickListener(v -> showRegenerateKeyConfirmation());
@@ -323,6 +325,19 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
         if (active) {
             stopTunnelService();
         } else {
+            if (isNgrokSelected()) {
+                String abis = java.util.Arrays.toString(android.os.Build.SUPPORTED_ABIS);
+                boolean is64Bit = abis.contains("arm64-v8a") || abis.contains("x86_64");
+                if (!is64Bit) {
+                    new MaterialAlertDialogBuilder(this)
+                            .setIcon(R.drawable.ic_mtrl_warning)
+                            .setTitle("Device Not Supported")
+                            .setMessage("ngrok tunneling requires a 64-bit device (arm64-v8a or x86_64). Please use Cloudflare Quick Tunnel instead.")
+                            .setPositiveButton("OK", null)
+                            .show();
+                    return;
+                }
+            }
             if (!validateInputs()) {
                 return;
             }

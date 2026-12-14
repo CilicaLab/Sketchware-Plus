@@ -278,6 +278,20 @@ public class McpManagerActivity extends BaseAppCompatActivity
             startService(stopIntent);
             return;
         }
+        String provider = TunnelManager.getInstance().getProvider(this);
+        if ("ngrok".equalsIgnoreCase(provider)) {
+            String abis = java.util.Arrays.toString(android.os.Build.SUPPORTED_ABIS);
+            boolean is64Bit = abis.contains("arm64-v8a") || abis.contains("x86_64");
+            if (!is64Bit) {
+                new MaterialAlertDialogBuilder(this)
+                        .setIcon(R.drawable.ic_mtrl_warning)
+                        .setTitle("Device Not Supported")
+                        .setMessage("ngrok tunneling requires a 64-bit device (arm64-v8a or x86_64). Please switch to Cloudflare Quick Tunnel in Tunnel Settings.")
+                        .setPositiveButton("OK", null)
+                        .show();
+                return;
+            }
+        }
         checkAndRequestBatteryOptimization();
         startServerService(McpServer.DEFAULT_PORT);
         SketchwareUtil.toast("Starting AI Remote Bridge...");
