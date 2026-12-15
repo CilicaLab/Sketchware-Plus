@@ -11,12 +11,14 @@ import com.google.gson.JsonParser;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.util.List;
 
 import a.a.a.jC;
 import com.besome.sketch.design.DesignActivity;
 import sketchware.plus.ai.mcp.mcptools.McpToolRegistry;
 import sketchware.plus.ai.mcp.mcptools.McpToolOrchestrator;
+import sketchware.plus.utility.FilePathUtil;
 
 /**
  * MCP Tool Executor for Sketchware Plus:
@@ -178,31 +180,71 @@ public final class McpToolExecutor {
         return schema;
     }
 
+    public static String resolveActiveScId(String configuredScId) {
+        if (DesignActivity.activeInstance != null && DesignActivity.activeInstance.get() != null) {
+            String activeDesignScId = DesignActivity.sc_id;
+            if (activeDesignScId != null && !activeDesignScId.trim().isEmpty()) {
+                return activeDesignScId;
+            }
+        }
+        String serverActive = McpServer.getInstance().getActiveScId();
+        String candidate = (configuredScId != null && !configuredScId.trim().isEmpty() && !"system".equalsIgnoreCase(configuredScId))
+                ? configuredScId : serverActive;
+
+        if (candidate != null && !candidate.trim().isEmpty() && !"system".equalsIgnoreCase(candidate)) {
+            try {
+                File resDir = new File(new FilePathUtil().getPathResource(candidate));
+                if (resDir.getParentFile() != null && resDir.getParentFile().exists()) {
+                    return candidate;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
     public static JsonObject execute(String scId, String toolName, JsonObject args) {
         if (args == null) args = new JsonObject();
         try {
+            boolean isProjectIndependent = "web_search".equals(toolName)
+                    || "read_url".equals(toolName)
+                    || "get_device_info".equals(toolName)
+                    || "search_chat_history".equals(toolName)
+                    || "list_projects".equals(toolName)
+                    || "open_project".equals(toolName)
+                    || "get_current_project".equals(toolName);
+
+            String activeScId = resolveActiveScId(scId);
+
+            if (!isProjectIndependent && (activeScId == null || activeScId.trim().isEmpty())) {
+                String errMsg = "Error: No project is currently active or open in Sketchware Plus. Please use the 'list_projects' tool to view available projects on device, and 'open_project' to select or open a project.";
+                return toolTextResult(errMsg, true);
+            }
+
+            String targetScId = activeScId != null ? activeScId : (scId != null ? scId : "");
+
             if ("get_action_log".equals(toolName)) {
-                List<McpLog.Entry> entries = McpLog.getEntries(scId);
-                McpLog.record(scId, toolName, "Read action log", null, true, null);
+                List<McpLog.Entry> entries = McpLog.getEntries(targetScId);
+                McpLog.record(targetScId, toolName, "Read action log", null, true, null);
                 return toolTextResult(GSON.toJson(entries), false);
             }
 
             if ("undo_action".equals(toolName)) {
                 String actionId = args.has("action_id") ? args.get("action_id").getAsString() : null;
-                String err = McpLog.undo(scId, actionId);
+                String err = McpLog.undo(targetScId, actionId);
                 boolean ok = err == null;
                 String msg = ok ? "Action undone successfully" : err;
-                McpLog.record(scId, toolName, msg, null, ok, err);
-                DesignActivity.refreshCurrentCanvas(scId);
+                McpLog.record(targetScId, toolName, msg, null, ok, err);
+                DesignActivity.refreshCurrentCanvas(targetScId);
                 return toolTextResult(GSON.toJson(mapOf("success", ok, "result", msg)), !ok);
             }
 
-            McpToolOrchestrator orchestrator = new McpToolOrchestrator(scId);
+            McpToolOrchestrator orchestrator = new McpToolOrchestrator(targetScId);
             JSONObject jsonArgs = new JSONObject(args.toString());
             String output = orchestrator.dispatchTool(toolName, jsonArgs);
 
-            McpLog.record(scId, toolName, "Executed tool: " + toolName, null, true, null);
-            DesignActivity.refreshCurrentCanvas(scId);
+            McpLog.record(targetScId, toolName, "Executed tool: " + toolName, null, true, null);
+            DesignActivity.refreshCurrentCanvas(targetScId);
             return toolTextResult(output, false);
         } catch (Throwable t) {
             String msg = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();

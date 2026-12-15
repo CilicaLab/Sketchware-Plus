@@ -122,6 +122,7 @@ public class ResourcesEditorActivity extends BaseAppCompatActivity {
 
     private void initializeBackgroundTask(String variant) {
         this.variant = variant;
+        sketchware.plus.ai.ResourceManagerAide.ensureDefaultValuesFiles(sc_id);
         String baseDir = String.format("%s/files/resource/values%s/", wq.b(sc_id), variant);
         stringsFilePath = baseDir + "strings.xml";
         colorsFilePath = baseDir + "colors.xml";

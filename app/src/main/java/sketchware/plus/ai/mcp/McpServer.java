@@ -118,6 +118,11 @@ public final class McpServer {
         return activeScId;
     }
 
+    public void setActiveScId(String scId) {
+        this.activeScId = scId;
+        notifyStatus(null);
+    }
+
     public String getApiKey() {
         return apiKey;
     }

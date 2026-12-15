@@ -1,6 +1,7 @@
 package sketchware.plus.ai.mcp.mcptools;
 
 import android.content.Context;
+import android.content.Intent;
 
 import com.besome.sketch.beans.ComponentBean;
 import com.besome.sketch.beans.ProjectFileBean;
@@ -25,13 +26,17 @@ import sketchware.plus.SketchApplication;
 import sketchware.plus.ai.AssistantImportInjector;
 import sketchware.plus.ai.ComponentMatcher;
 import sketchware.plus.ai.DeviceInfoAide;
+import sketchware.plus.ai.JavaManagerAide;
 import sketchware.plus.ai.ProjectRunnerAide;
 import sketchware.plus.ai.ProjectStructureAide;
+import sketchware.plus.ai.ResourceManagerAide;
 import sketchware.plus.ai.SketchwareManifestAiHelper;
 import sketchware.plus.ai.SketchwareXmlBridge;
 import sketchware.plus.ai.SourceCodeAide;
 import sketchware.plus.ai.WebSearchAide;
 import sketchware.plus.ai.XmlParsingHelper;
+import sketchware.plus.ai.mcp.McpServer;
+import sketchware.plus.ai.mcp.McpToolExecutor;
 import sketchware.plus.ai.specialists.ComponentSpecialist;
 
 /**
@@ -51,11 +56,126 @@ public final class McpToolOrchestrator {
 
     public String dispatchTool(String name, JSONObject args) throws Exception {
         if (args == null) args = new JSONObject();
-        if (scId == null || scId.trim().isEmpty()) {
+        boolean isProjectIndependent = "web_search".equals(name)
+                || "read_url".equals(name)
+                || "get_device_info".equals(name)
+                || "search_chat_history".equals(name)
+                || "list_projects".equals(name)
+                || "open_project".equals(name)
+                || "get_current_project".equals(name);
+
+        if (!isProjectIndependent && (scId == null || scId.trim().isEmpty())) {
             return "Error: Project scId is missing or not active.";
         }
 
         switch (name) {
+            case "list_projects": {
+                JSONArray projList = new JSONArray();
+                ArrayList<java.util.HashMap<String, Object>> projectMaps = a.a.a.lC.a();
+                String currentDesignScId = com.besome.sketch.design.DesignActivity.sc_id;
+                boolean isEditorActive = com.besome.sketch.design.DesignActivity.activeInstance != null
+                        && com.besome.sketch.design.DesignActivity.activeInstance.get() != null;
+
+                if (projectMaps != null) {
+                    for (java.util.HashMap<String, Object> map : projectMaps) {
+                        if (map == null) continue;
+                        String pScId = a.a.a.yB.c(map, "sc_id");
+                        String appName = a.a.a.yB.c(map, "my_app_name");
+                        if (appName.isEmpty()) appName = a.a.a.yB.c(map, "my_ws_name");
+                        String projectWsName = a.a.a.yB.c(map, "my_ws_name");
+                        String pkgName = a.a.a.yB.c(map, "my_sc_pkg_name");
+                        String verName = a.a.a.yB.c(map, "sc_ver_name");
+
+                        JSONObject item = new JSONObject();
+                        item.put("sc_id", pScId);
+                        item.put("application_name", appName);
+                        item.put("app_name", appName);
+                        if (!projectWsName.isEmpty()) {
+                            item.put("project_name", projectWsName);
+                        }
+                        item.put("package_name", pkgName);
+                        item.put("version_name", verName);
+                        item.put("is_currently_open", isEditorActive && pScId.equals(currentDesignScId));
+                        item.put("is_mcp_selected", pScId.equals(McpServer.getInstance().getActiveScId()));
+                        projList.put(item);
+                    }
+                }
+                JSONObject result = new JSONObject();
+                result.put("count", projList.length());
+                result.put("projects", projList);
+                return result.toString(2);
+            }
+            case "open_project": {
+                String targetScId = args.optString("sc_id", "").trim();
+                if (targetScId.isEmpty()) {
+                    return "Error: REQUIRED parameter 'sc_id' is missing.";
+                }
+
+                ArrayList<java.util.HashMap<String, Object>> projectMaps = a.a.a.lC.a();
+                java.util.HashMap<String, Object> targetMap = null;
+                if (projectMaps != null) {
+                    for (java.util.HashMap<String, Object> map : projectMaps) {
+                        if (map != null && targetScId.equals(a.a.a.yB.c(map, "sc_id"))) {
+                            targetMap = map;
+                            break;
+                        }
+                    }
+                }
+
+                if (targetMap == null) {
+                    return "Error: Project with sc_id '" + targetScId + "' does not exist on device.";
+                }
+
+                String appName = a.a.a.yB.c(targetMap, "my_app_name");
+                if (appName.isEmpty()) appName = a.a.a.yB.c(targetMap, "my_ws_name");
+
+                McpServer.getInstance().setActiveScId(targetScId);
+
+                boolean openInEditor = args.optBoolean("openInEditor", true);
+                if (openInEditor) {
+                    try {
+                        Intent intent = new Intent(context, com.besome.sketch.design.DesignActivity.class);
+                        intent.putExtra("sc_id", targetScId);
+                        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                        context.startActivity(intent);
+                    } catch (Exception e) {
+                        return "Selected project '" + appName + "' (sc_id: " + targetScId + ") for MCP tools, but failed to open DesignActivity: " + e.getMessage();
+                    }
+                }
+
+                return "Successfully selected and opened project '" + appName + "' (sc_id: " + targetScId + ") for MCP tools.";
+            }
+            case "get_current_project": {
+                String activeScId = McpToolExecutor.resolveActiveScId(scId);
+                if (activeScId == null || activeScId.trim().isEmpty()) {
+                    return "No project is currently active or open. Use 'list_projects' and 'open_project'.";
+                }
+                ArrayList<java.util.HashMap<String, Object>> projectMaps = a.a.a.lC.a();
+                java.util.HashMap<String, Object> targetMap = null;
+                if (projectMaps != null) {
+                    for (java.util.HashMap<String, Object> map : projectMaps) {
+                        if (map != null && activeScId.equals(a.a.a.yB.c(map, "sc_id"))) {
+                            targetMap = map;
+                            break;
+                        }
+                    }
+                }
+
+                JSONObject res = new JSONObject();
+                res.put("sc_id", activeScId);
+                if (targetMap != null) {
+                    String appName = a.a.a.yB.c(targetMap, "my_app_name");
+                    if (appName.isEmpty()) appName = a.a.a.yB.c(targetMap, "my_ws_name");
+                    res.put("application_name", appName);
+                    res.put("app_name", appName);
+                    res.put("package_name", a.a.a.yB.c(targetMap, "my_sc_pkg_name"));
+                    res.put("version_name", a.a.a.yB.c(targetMap, "sc_ver_name"));
+                }
+                res.put("is_editor_open", com.besome.sketch.design.DesignActivity.activeInstance != null
+                        && com.besome.sketch.design.DesignActivity.activeInstance.get() != null
+                        && activeScId.equals(com.besome.sketch.design.DesignActivity.sc_id));
+                return res.toString(2);
+            }
             case "web_search": {
                 String query = args.optString("query", "");
                 JSONObject res = WebSearchAide.searchWeb(query);
@@ -464,6 +584,127 @@ public final class McpToolOrchestrator {
             }
             case "search_chat_history": {
                 return "[]";
+            }
+            case "manage_resources": {
+                String action = args.optString("action", "list").toLowerCase();
+                String path = args.optString("path", "");
+                switch (action) {
+                    case "list":
+                        return ResourceManagerAide.listResources(scId, path, args.optBoolean("recursive", true));
+                    case "create_folder":
+                        return ResourceManagerAide.createFolder(scId, path);
+                    case "write_file":
+                        return ResourceManagerAide.writeResourceFile(scId, path, args.optString("content", ""), args.optString("encoding", "text"));
+                    case "read_file":
+                        return ResourceManagerAide.readResourceFile(scId, path);
+                    case "modify_file":
+                        return ResourceManagerAide.modifyResourceFile(scId, path, args.optString("find", ""), args.optString("replacement", ""));
+                    case "rename":
+                        return ResourceManagerAide.renameResource(scId, path, args.optString("newName", ""));
+                    case "delete":
+                        return ResourceManagerAide.deleteResource(scId, path);
+                    default:
+                        return "Error: Unknown action '" + action + "' for manage_resources.";
+                }
+            }
+            case "list_resources": {
+                String path = args.optString("path", "");
+                boolean recursive = args.optBoolean("recursive", true);
+                return ResourceManagerAide.listResources(scId, path, recursive);
+            }
+            case "create_resource_folder": {
+                String path = args.optString("path", "");
+                return ResourceManagerAide.createFolder(scId, path);
+            }
+            case "write_resource_file": {
+                String path = args.optString("path", "");
+                String content = args.optString("content", "");
+                String encoding = args.optString("encoding", "text");
+                return ResourceManagerAide.writeResourceFile(scId, path, content, encoding);
+            }
+            case "read_resource_file": {
+                String path = args.optString("path", "");
+                return ResourceManagerAide.readResourceFile(scId, path);
+            }
+            case "modify_resource_file": {
+                String path = args.optString("path", "");
+                String find = args.optString("find", "");
+                String replacement = args.optString("replacement", "");
+                return ResourceManagerAide.modifyResourceFile(scId, path, find, replacement);
+            }
+            case "rename_resource": {
+                String path = args.optString("path", "");
+                String newName = args.optString("newName", "");
+                return ResourceManagerAide.renameResource(scId, path, newName);
+            }
+            case "delete_resource": {
+                String path = args.optString("path", "");
+                return ResourceManagerAide.deleteResource(scId, path);
+            }
+            case "manage_java_files": {
+                String action = args.optString("action", "list").toLowerCase();
+                String path = args.optString("path", "");
+                switch (action) {
+                    case "list":
+                        return JavaManagerAide.listJavaFiles(scId, path, args.optBoolean("recursive", true));
+                    case "create_folder":
+                        return JavaManagerAide.createJavaFolder(scId, path);
+                    case "create_file":
+                        return JavaManagerAide.createJavaFile(scId, path, args.optString("name", ""), args.optString("fileType", "class"), args.optString("content", null));
+                    case "write_file":
+                        return JavaManagerAide.writeJavaFile(scId, path, args.optString("content", ""));
+                    case "read_file":
+                        return JavaManagerAide.readJavaFile(scId, path);
+                    case "modify_file":
+                        return JavaManagerAide.modifyJavaFile(scId, path, args.optString("find", ""), args.optString("replacement", ""));
+                    case "rename":
+                        return JavaManagerAide.renameJavaFile(scId, path, args.optString("newName", ""), args.optBoolean("renameOccurrences", true));
+                    case "delete":
+                        return JavaManagerAide.deleteJavaFile(scId, path);
+                    default:
+                        return "Error: Unknown action '" + action + "' for manage_java_files.";
+                }
+            }
+            case "list_java_files": {
+                String path = args.optString("path", "");
+                boolean recursive = args.optBoolean("recursive", true);
+                return JavaManagerAide.listJavaFiles(scId, path, recursive);
+            }
+            case "create_java_folder": {
+                String path = args.optString("path", "");
+                return JavaManagerAide.createJavaFolder(scId, path);
+            }
+            case "create_java_file": {
+                String fileName = args.optString("name", "");
+                String folder = args.optString("path", "");
+                String fileType = args.optString("fileType", "class");
+                String content = args.optString("content", null);
+                return JavaManagerAide.createJavaFile(scId, folder, fileName, fileType, content);
+            }
+            case "write_java_file": {
+                String path = args.optString("path", "");
+                String content = args.optString("content", "");
+                return JavaManagerAide.writeJavaFile(scId, path, content);
+            }
+            case "read_java_file": {
+                String path = args.optString("path", "");
+                return JavaManagerAide.readJavaFile(scId, path);
+            }
+            case "modify_custom_java_file": {
+                String path = args.optString("path", "");
+                String find = args.optString("find", "");
+                String replacement = args.optString("replacement", "");
+                return JavaManagerAide.modifyJavaFile(scId, path, find, replacement);
+            }
+            case "rename_java_file": {
+                String path = args.optString("path", "");
+                String newName = args.optString("newName", "");
+                boolean renameOccurrences = args.optBoolean("renameOccurrences", true);
+                return JavaManagerAide.renameJavaFile(scId, path, newName, renameOccurrences);
+            }
+            case "delete_java_file": {
+                String path = args.optString("path", "");
+                return JavaManagerAide.deleteJavaFile(scId, path);
             }
             default:
                 return "Error: Unknown tool '" + name + "'";

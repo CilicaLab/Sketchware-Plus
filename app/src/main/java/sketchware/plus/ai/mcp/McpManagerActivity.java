@@ -79,6 +79,10 @@ public class McpManagerActivity extends BaseAppCompatActivity
         binding.btnToggleServer.setOnClickListener(v -> toggleServer());
         binding.btnTokenSettings.setOnClickListener(v -> startActivity(new Intent(this, sketchware.plus.activities.settings.TunnelSettingsActivity.class)));
         binding.btnNewUrl.setOnClickListener(v -> {
+            String provider = TunnelManager.getInstance().getProvider(this);
+            if ("ngrok".equalsIgnoreCase(provider)) {
+                return;
+            }
             if (isServerRunning()) {
                 SketchwareUtil.toast("Stop bridge first to generate new tunnel URL");
                 return;
@@ -218,6 +222,12 @@ public class McpManagerActivity extends BaseAppCompatActivity
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        updateServerUi();
+    }
+
+    @Override
     public void onDestroy() {
         super.onDestroy();
         McpLog.removeListener(this);
@@ -339,6 +349,10 @@ public class McpManagerActivity extends BaseAppCompatActivity
         }
 
         binding.btnToggleServer.setText(activeState ? R.string.mcp_manager_stop : R.string.mcp_manager_start);
+
+        String provider = TunnelManager.getInstance().getProvider(this);
+        boolean isNgrok = "ngrok".equalsIgnoreCase(provider);
+        binding.btnNewUrl.setVisibility(isNgrok ? View.GONE : View.VISIBLE);
     }
 
     private void showDomainRenewedDialog(String newUrl) {

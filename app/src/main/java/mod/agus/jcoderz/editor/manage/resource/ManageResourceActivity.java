@@ -58,17 +58,32 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
     private ManageFileBinding binding;
 
     public static String getLastDirectory(String path) {
-        // Get the index of the last occurrence of '/' character
-        int lastSlashIndex = path.lastIndexOf('/');
-
-        // Get the substring from the start to the lastSlashIndex
-        String parentPath = path.substring(0, lastSlashIndex);
-
-        // Get the index of the last occurrence of '/' in the parentPath
+        if (path == null) return "";
+        String normalized = path.replace('\\', '/');
+        int lastSlashIndex = normalized.lastIndexOf('/');
+        if (lastSlashIndex == -1) return "";
+        String parentPath = normalized.substring(0, lastSlashIndex);
         lastSlashIndex = parentPath.lastIndexOf('/');
-
-        // Extract the last directory name
+        if (lastSlashIndex == -1) return parentPath;
         return parentPath.substring(lastSlashIndex + 1);
+    }
+
+    private static boolean isDrawableDirectory(String dirName) {
+        if (dirName == null) return false;
+        String lower = dirName.toLowerCase();
+        return lower.equals("drawable") || lower.startsWith("drawable-");
+    }
+
+    private static boolean isXmlVectorImage(String path) {
+        if (path == null || !path.endsWith(".xml")) return false;
+        String dirName = getLastDirectory(path);
+        if (isDrawableDirectory(dirName)) return true;
+        try {
+            String content = FileUtil.readFile(path);
+            return content.contains("<vector") || content.contains("<animated-vector");
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     @Override
@@ -90,20 +105,20 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
     }
 
     private void checkDir() {
-        if (FileUtil.isExistFile(fpu.getPathResource(numProj))) {
-            temp = fpu.getPathResource(numProj);
-            handleAdapter(temp);
-            handleFab();
-            return;
-        }
-        FileUtil.makeDir(fpu.getPathResource(numProj));
-        FileUtil.makeDir(fpu.getPathResource(numProj) + "/anim");
-        FileUtil.makeDir(fpu.getPathResource(numProj) + "/drawable");
-        FileUtil.makeDir(fpu.getPathResource(numProj) + "/drawable-xhdpi");
-        FileUtil.makeDir(fpu.getPathResource(numProj) + "/layout");
-        FileUtil.makeDir(fpu.getPathResource(numProj) + "/menu");
-        FileUtil.makeDir(fpu.getPathResource(numProj) + "/values");
-        checkDir();
+        String resPath = fpu.getPathResource(numProj);
+        FileUtil.makeDir(resPath);
+        FileUtil.makeDir(resPath + "/anim");
+        FileUtil.makeDir(resPath + "/drawable");
+        FileUtil.makeDir(resPath + "/drawable-xhdpi");
+        FileUtil.makeDir(resPath + "/layout");
+        FileUtil.makeDir(resPath + "/menu");
+        FileUtil.makeDir(resPath + "/values");
+
+        sketchware.plus.ai.ResourceManagerAide.ensureDefaultValuesFiles(numProj);
+
+        temp = resPath;
+        handleAdapter(temp);
+        handleFab();
     }
 
     private void handleAdapter(String str) {
@@ -371,16 +386,31 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
             if (FileUtil.isDirectory(path)) {
                 binding.icon.setImageResource(R.drawable.ic_mtrl_folder);
             } else {
+                boolean loaded = false;
                 try {
                     if (FileUtil.isImageFile(path)) {
                         Glide.with(ManageResourceActivity.this).load(new File(path)).into(binding.icon);
-                    } else if (path.endsWith(".xml") && "drawable".equals(getLastDirectory(path))) {
+                        loaded = true;
+                    } else if (path.endsWith(".xml") && isXmlVectorImage(path)) {
                         new XmlToSvgConverter().setImageVectorFromFile(binding.icon, path);
+                        loaded = true;
+                    }
+                } catch (Exception ignored) {
+                }
+
+                if (!loaded) {
+                    if (path.endsWith(".xml")) {
+                        String parentDir = getLastDirectory(path).toLowerCase();
+                        if (parentDir.startsWith("layout")) {
+                            binding.icon.setImageResource(R.drawable.ic_mtrl_design);
+                        } else if (parentDir.startsWith("values")) {
+                            binding.icon.setImageResource(R.drawable.ic_mtrl_code);
+                        } else {
+                            binding.icon.setImageResource(R.drawable.ic_mtrl_code);
+                        }
                     } else {
                         binding.icon.setImageResource(R.drawable.ic_mtrl_file);
                     }
-                } catch (Exception ignored) {
-                    binding.icon.setImageResource(R.drawable.ic_mtrl_file);
                 }
             }
 

@@ -1071,6 +1071,144 @@ public class ToolOrchestrator {
             case "get_chat_history":
                 return searchChatHistory(args);
 
+            case "manage_resources": {
+                String action = args.optString("action", "list").toLowerCase();
+                String path = args.optString("path", "");
+                switch (action) {
+                    case "list":
+                        return ResourceManagerAide.listResources(fragment.scId, path, args.optBoolean("recursive", true));
+                    case "create_folder":
+                        return ResourceManagerAide.createFolder(fragment.scId, path);
+                    case "write_file":
+                        return ResourceManagerAide.writeResourceFile(fragment.scId, path, args.optString("content", ""), args.optString("encoding", "text"));
+                    case "read_file":
+                        return ResourceManagerAide.readResourceFile(fragment.scId, path);
+                    case "modify_file":
+                        return ResourceManagerAide.modifyResourceFile(fragment.scId, path, args.optString("find", ""), args.optString("replacement", ""));
+                    case "rename":
+                        return ResourceManagerAide.renameResource(fragment.scId, path, args.optString("newName", ""));
+                    case "delete":
+                        return ResourceManagerAide.deleteResource(fragment.scId, path);
+                    default:
+                        return "Error: Unknown action '" + action + "' for manage_resources.";
+                }
+            }
+
+            case "list_resources": {
+                String path = args.optString("path", "");
+                boolean recursive = args.optBoolean("recursive", true);
+                return ResourceManagerAide.listResources(fragment.scId, path, recursive);
+            }
+
+            case "create_resource_folder": {
+                String path = args.optString("path", "");
+                return ResourceManagerAide.createFolder(fragment.scId, path);
+            }
+
+            case "write_resource_file": {
+                String path = args.optString("path", "");
+                String content = args.optString("content", "");
+                String encoding = args.optString("encoding", "text");
+                return ResourceManagerAide.writeResourceFile(fragment.scId, path, content, encoding);
+            }
+
+            case "read_resource_file": {
+                String path = args.optString("path", "");
+                return ResourceManagerAide.readResourceFile(fragment.scId, path);
+            }
+
+            case "modify_resource_file": {
+                String path = args.optString("path", "");
+                String find = args.optString("find", "");
+                String replacement = args.optString("replacement", "");
+                return ResourceManagerAide.modifyResourceFile(fragment.scId, path, find, replacement);
+            }
+
+            case "rename_resource": {
+                String path = args.optString("path", "");
+                String newName = args.optString("newName", "");
+                return ResourceManagerAide.renameResource(fragment.scId, path, newName);
+            }
+
+            case "delete_resource": {
+                String path = args.optString("path", "");
+                return ResourceManagerAide.deleteResource(fragment.scId, path);
+            }
+
+            case "manage_java_files": {
+                String action = args.optString("action", "list").toLowerCase();
+                String path = args.optString("path", "");
+                switch (action) {
+                    case "list":
+                        return JavaManagerAide.listJavaFiles(fragment.scId, path, args.optBoolean("recursive", true));
+                    case "create_folder":
+                        return JavaManagerAide.createJavaFolder(fragment.scId, path);
+                    case "create_file":
+                        return JavaManagerAide.createJavaFile(fragment.scId, path, args.optString("name", ""), args.optString("fileType", "class"), args.optString("content", null));
+                    case "write_file":
+                        return JavaManagerAide.writeJavaFile(fragment.scId, path, args.optString("content", ""));
+                    case "read_file":
+                        return JavaManagerAide.readJavaFile(fragment.scId, path);
+                    case "modify_file":
+                        return JavaManagerAide.modifyJavaFile(fragment.scId, path, args.optString("find", ""), args.optString("replacement", ""));
+                    case "rename":
+                        return JavaManagerAide.renameJavaFile(fragment.scId, path, args.optString("newName", ""), args.optBoolean("renameOccurrences", true));
+                    case "delete":
+                        return JavaManagerAide.deleteJavaFile(fragment.scId, path);
+                    default:
+                        return "Error: Unknown action '" + action + "' for manage_java_files.";
+                }
+            }
+
+            case "list_java_files": {
+                String path = args.optString("path", "");
+                boolean recursive = args.optBoolean("recursive", true);
+                return JavaManagerAide.listJavaFiles(fragment.scId, path, recursive);
+            }
+
+            case "create_java_folder": {
+                String path = args.optString("path", "");
+                return JavaManagerAide.createJavaFolder(fragment.scId, path);
+            }
+
+            case "create_java_file": {
+                String fileName = args.optString("name", "");
+                String folder = args.optString("path", "");
+                String fileType = args.optString("fileType", "class");
+                String content = args.optString("content", null);
+                return JavaManagerAide.createJavaFile(fragment.scId, folder, fileName, fileType, content);
+            }
+
+            case "write_java_file": {
+                String path = args.optString("path", "");
+                String content = args.optString("content", "");
+                return JavaManagerAide.writeJavaFile(fragment.scId, path, content);
+            }
+
+            case "read_java_file": {
+                String path = args.optString("path", "");
+                return JavaManagerAide.readJavaFile(fragment.scId, path);
+            }
+
+            case "modify_custom_java_file": {
+                String path = args.optString("path", "");
+                String find = args.optString("find", "");
+                String replacement = args.optString("replacement", "");
+                return JavaManagerAide.modifyJavaFile(fragment.scId, path, find, replacement);
+            }
+
+            case "rename_java_file": {
+                String path = args.optString("path", "");
+                String newName = args.optString("newName", "");
+                boolean renameOccurrences = args.optBoolean("renameOccurrences", true);
+                return JavaManagerAide.renameJavaFile(fragment.scId, path, newName, renameOccurrences);
+            }
+
+            case "delete_java_file": {
+                String path = args.optString("path", "");
+                return JavaManagerAide.deleteJavaFile(fragment.scId, path);
+            }
+
             default:
                 return "Error: Unknown tool '" + name + "'";
         }

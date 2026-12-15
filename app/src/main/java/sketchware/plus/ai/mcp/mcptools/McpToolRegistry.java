@@ -23,6 +23,18 @@ public final class McpToolRegistry {
         t.put(createTool("read_url", "Fetch URL content",
                 new ParameterBuilder().addProperty("url", "string", "full URL").setRequired("url").build()));
 
+        t.put(createTool("list_projects", "List all saved Sketchware projects on device with sc_id, app_name, package_name, version, and active status.",
+                new ParameterBuilder().build()));
+
+        t.put(createTool("open_project", "Select or open a project by sc_id for MCP tools to target. Optionally opens the project in the editor on screen.",
+                new ParameterBuilder()
+                        .addProperty("sc_id", "string", "REQUIRED project ID, e.g. '601'")
+                        .addProperty("openInEditor", "boolean", "Optional: true to open DesignActivity on device screen (default true)")
+                        .setRequired("sc_id").build()));
+
+        t.put(createTool("get_current_project", "Get details of the currently selected/active project for MCP tools.",
+                new ParameterBuilder().build()));
+
         t.put(createTool("list_files", "List project Java/Kotlin/XML files",
                 new ParameterBuilder().build()));
 
@@ -217,6 +229,122 @@ public final class McpToolRegistry {
 
         t.put(createTool("run_project", "Compile and build the Sketchware project. MANDATORY: Call this tool when you are finished with your task to compile and verify that everything builds successfully.",
                 new ParameterBuilder().build()));
+
+        t.put(createTool("manage_resources", "Full control of project Resource Manager: list, create folders, write/read files, modify XML, rename, or delete files/folders in res directory.",
+                new ParameterBuilder()
+                        .addPropertyEnum("action", "string", "Action to perform", new String[]{"list", "create_folder", "write_file", "read_file", "modify_file", "rename", "delete"})
+                        .addProperty("path", "string", "Relative path inside res directory, e.g. 'drawable', 'values/colors.xml', 'anim/fade_in.xml'")
+                        .addProperty("content", "string", "File content for write_file")
+                        .addProperty("encoding", "string", "Optional: 'text' or 'base64' (default text)")
+                        .addProperty("find", "string", "Exact snippet for modify_file")
+                        .addProperty("replacement", "string", "Replacement snippet for modify_file")
+                        .addProperty("newName", "string", "New file or folder name for rename action")
+                        .addProperty("recursive", "boolean", "Optional recursive flag for list action (default true)")
+                        .setRequired("action").build()));
+
+        t.put(createTool("list_resources", "List files and folders in the project Resource Manager.",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "Optional relative folder path, e.g. '' (root), 'drawable', 'values'")
+                        .addProperty("recursive", "boolean", "Optional recursive flag (default true)")
+                        .build()));
+
+        t.put(createTool("create_resource_folder", "Create a folder in the Resource Manager (e.g. 'anim', 'menu', 'values-night', 'drawable-xxhdpi').",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED relative folder path to create, e.g. 'anim' or 'values-night'")
+                        .setRequired("path").build()));
+
+        t.put(createTool("write_resource_file", "Create or overwrite a file in the Resource Manager (e.g. XML values, vector drawables, menus, animations).",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED relative file path, e.g. 'values/colors.xml' or 'anim/fade_in.xml'")
+                        .addProperty("content", "string", "REQUIRED text or base64 file content")
+                        .addProperty("encoding", "string", "Optional: 'text' or 'base64' (default text)")
+                        .setRequired("path", "content").build()));
+
+        t.put(createTool("read_resource_file", "Read text or base64 content of a file in the Resource Manager.",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED relative file path, e.g. 'values/colors.xml'")
+                        .setRequired("path").build()));
+
+        t.put(createTool("modify_resource_file", "Find and replace an exact snippet in a resource file (e.g. updating colors.xml or styles.xml).",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED relative file path, e.g. 'values/colors.xml'")
+                        .addProperty("find", "string", "REQUIRED exact unique snippet from current file")
+                        .addProperty("replacement", "string", "REQUIRED replacement content")
+                        .setRequired("path", "find", "replacement").build()));
+
+        t.put(createTool("rename_resource", "Rename a resource file or folder in the Resource Manager.",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED current relative path, e.g. 'anim/old_fade.xml'")
+                        .addProperty("newName", "string", "REQUIRED new name, e.g. 'new_fade.xml'")
+                        .setRequired("path", "newName").build()));
+
+        t.put(createTool("delete_resource", "Delete a resource file or entire resource folder in the Resource Manager.",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED relative path of file or folder to delete")
+                        .setRequired("path").build()));
+
+        t.put(createTool("manage_java_files", "Full control of Java/Kotlin Manager: list, create folders, create classes/activities (.java or .kt extensions added automatically if omitted), write/read code, modify snippets, rename, or delete Java/Kotlin files.",
+                new ParameterBuilder()
+                        .addPropertyEnum("action", "string", "Action to perform", new String[]{"list", "create_folder", "create_file", "write_file", "read_file", "modify_file", "rename", "delete"})
+                        .addProperty("path", "string", "Relative path inside files/java, e.g. 'util/Helper.java' or 'MyActivity.java'")
+                        .addProperty("name", "string", "File/Class name for create_file action (e.g. 'NetworkHelper' or 'NetworkHelper.java'). Extension (.java or .kt) is appended automatically based on fileType if omitted.")
+                        .addPropertyEnum("fileType", "string", "Type for create_file: 'class' (Java .java), 'activity' (Java .java), 'kt_class' (Kotlin .kt), 'kt_activity' (Kotlin .kt)", new String[]{"class", "activity", "kt_class", "kt_activity", "custom"})
+                        .addProperty("content", "string", "Source code for create_file or write_file action")
+                        .addProperty("find", "string", "Exact snippet for modify_file action")
+                        .addProperty("replacement", "string", "Replacement code for modify_file action")
+                        .addProperty("newName", "string", "New name for rename action, e.g. 'NewHelper.java' or 'NewHelper.kt'")
+                        .addProperty("renameOccurrences", "boolean", "Optionally replace class name occurrences inside file on rename (default true)")
+                        .addProperty("recursive", "boolean", "Optional recursive flag for list action (default true)")
+                        .setRequired("action").build()));
+
+        t.put(createTool("list_java_files", "List files and folders in the project Java/Kotlin Manager.",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "Optional relative folder path, e.g. '' (root) or 'util'")
+                        .addProperty("recursive", "boolean", "Optional recursive flag (default true)")
+                        .build()));
+
+        t.put(createTool("create_java_folder", "Create a subfolder in the Java/Kotlin Manager (e.g. 'util', 'adapters', 'models').",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED relative folder path to create, e.g. 'util' or 'adapters'")
+                        .setRequired("path").build()));
+
+        t.put(createTool("create_java_file", "Create a Java or Kotlin class or activity file with automatic package header and templates. File extension (.java or .kt) is appended automatically based on fileType if omitted.",
+                new ParameterBuilder()
+                        .addProperty("name", "string", "REQUIRED class/file name (e.g. 'NetworkHelper' or 'NetworkHelper.java' or 'Utils.kt'). Extension (.java or .kt) is added automatically if omitted.")
+                        .addProperty("path", "string", "Optional relative folder path, e.g. '' or 'util'")
+                        .addPropertyEnum("fileType", "string", "Type of file: 'class' (Java class .java), 'activity' (Java activity .java), 'kt_class' (Kotlin class .kt), 'kt_activity' (Kotlin activity .kt)", new String[]{"class", "activity", "kt_class", "kt_activity", "custom"})
+                        .addProperty("content", "string", "Optional custom source code")
+                        .setRequired("name").build()));
+
+        t.put(createTool("write_java_file", "Create or overwrite a Java or Kotlin source file.",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED relative file path, e.g. 'util/Helper.java'")
+                        .addProperty("content", "string", "REQUIRED Java/Kotlin source code")
+                        .setRequired("path", "content").build()));
+
+        t.put(createTool("read_java_file", "Read source code of a Java or Kotlin file in the Java/Kotlin Manager.",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED relative file path, e.g. 'util/Helper.java'")
+                        .setRequired("path").build()));
+
+        t.put(createTool("modify_custom_java_file", "Find and replace an exact code snippet in a custom Java/Kotlin source file in the Java/Kotlin Manager.",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED relative file path, e.g. 'util/Helper.java'")
+                        .addProperty("find", "string", "REQUIRED exact unique code snippet from current file")
+                        .addProperty("replacement", "string", "REQUIRED replacement code")
+                        .setRequired("path", "find", "replacement").build()));
+
+        t.put(createTool("rename_java_file", "Rename a Java/Kotlin file or folder, optionally replacing class name occurrences inside source code.",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED current relative path, e.g. 'util/OldHelper.java'")
+                        .addProperty("newName", "string", "REQUIRED new name, e.g. 'NewHelper.java'")
+                        .addProperty("renameOccurrences", "boolean", "Optionally replace class name occurrences inside file (default true)")
+                        .setRequired("path", "newName").build()));
+
+        t.put(createTool("delete_java_file", "Delete a Java/Kotlin file or folder from the Java/Kotlin Manager.",
+                new ParameterBuilder()
+                        .addProperty("path", "string", "REQUIRED relative path of file or folder to delete")
+                        .setRequired("path").build()));
 
         return t;
     }
