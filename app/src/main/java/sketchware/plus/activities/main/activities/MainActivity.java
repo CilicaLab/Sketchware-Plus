@@ -55,6 +55,9 @@ import sketchware.plus.R;
 import sketchware.plus.activities.about.AboutActivity;
 import sketchware.plus.activities.main.fragments.projects.ProjectsFragment;
 import sketchware.plus.activities.main.fragments.explore.ExploreFragment;
+import sketchware.plus.ai.mcp.McpServer;
+import sketchware.plus.ai.mcp.McpService;
+import sketchware.plus.ai.mcp.TunnelManager;
 import sketchware.plus.databinding.MainBinding;
 import sketchware.plus.lib.base.BottomSheetDialogView;
 import sketchware.plus.store.activities.LoginActivity;
@@ -301,10 +304,28 @@ public class MainActivity extends BasePermissionAppCompatActivity {
                 navigateToExploreFragment();
             }
 
+            checkAndStartAutoStartNgrok();
             return;
         }
 
         navigateToProjectsFragment();
+        checkAndStartAutoStartNgrok();
+    }
+
+    private void checkAndStartAutoStartNgrok() {
+        if (TunnelManager.getInstance().shouldAutoStartNgrok(this, TunnelManager.AUTOSTART_APP)) {
+            Intent serviceIntent = new Intent(this, McpService.class);
+            serviceIntent.setAction(McpService.ACTION_START);
+            serviceIntent.putExtra(McpService.EXTRA_SC_ID, "system");
+            serviceIntent.putExtra(McpService.EXTRA_PORT, McpServer.DEFAULT_PORT);
+            String key = TunnelManager.getInstance().getOrCreateBearerKeyDecrypted(this);
+            serviceIntent.putExtra(McpService.EXTRA_API_KEY, key);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent);
+            } else {
+                startService(serviceIntent);
+            }
+        }
     }
 
     private Fragment getFragmentForNavId(int navItemId) {

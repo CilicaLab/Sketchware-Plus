@@ -64,6 +64,10 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
     private TextInputLayout tilNgrokDomain;
     private TextInputEditText etNgrokDomain;
     private MaterialButton btnGetNgrokDashboard;
+    private MaterialButtonToggleGroup toggleAutostart;
+    private MaterialButton btnAutostartOff;
+    private MaterialButton btnAutostartApp;
+    private MaterialButton btnAutostartProject;
 
     private MaterialCardView cardConnection;
     private TextView tvMcpUrl;
@@ -132,6 +136,10 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
         tilNgrokDomain = findViewById(R.id.til_ngrok_domain);
         etNgrokDomain = findViewById(R.id.et_ngrok_domain);
         btnGetNgrokDashboard = findViewById(R.id.btn_get_ngrok_dashboard);
+        toggleAutostart = findViewById(R.id.toggle_autostart);
+        btnAutostartOff = findViewById(R.id.btn_autostart_off);
+        btnAutostartApp = findViewById(R.id.btn_autostart_app);
+        btnAutostartProject = findViewById(R.id.btn_autostart_project);
 
         cardConnection = findViewById(R.id.card_connection);
         tvMcpUrl = findViewById(R.id.tv_mcp_url);
@@ -201,6 +209,15 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
         etNgrokToken.setText(savedToken);
         etNgrokDomain.setText(savedDomain);
 
+        String autoStartMode = tm.getNgrokAutoStartMode(this);
+        if (TunnelManager.AUTOSTART_APP.equalsIgnoreCase(autoStartMode)) {
+            toggleAutostart.check(R.id.btn_autostart_app);
+        } else if (TunnelManager.AUTOSTART_PROJECT.equalsIgnoreCase(autoStartMode)) {
+            toggleAutostart.check(R.id.btn_autostart_project);
+        } else {
+            toggleAutostart.check(R.id.btn_autostart_off);
+        }
+
         tm.getOrCreateBearerKeyDecrypted(this);
     }
 
@@ -209,6 +226,12 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
             if (isChecked) {
                 boolean isNgrok = checkedId == R.id.btn_provider_ngrok;
                 cardNgrok.setVisibility(isNgrok ? View.VISIBLE : View.GONE);
+                saveCurrentSettings();
+            }
+        });
+
+        toggleAutostart.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
+            if (isChecked) {
                 saveCurrentSettings();
             }
         });
@@ -310,12 +333,23 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
         return true;
     }
 
+    private String getSelectedAutoStartMode() {
+        int checkedId = toggleAutostart.getCheckedButtonId();
+        if (checkedId == R.id.btn_autostart_app) {
+            return TunnelManager.AUTOSTART_APP;
+        } else if (checkedId == R.id.btn_autostart_project) {
+            return TunnelManager.AUTOSTART_PROJECT;
+        }
+        return TunnelManager.AUTOSTART_OFF;
+    }
+
     private void saveCurrentSettings() {
         String provider = isNgrokSelected() ? "ngrok" : "cloudflare";
         String token = etNgrokToken.getText() != null ? etNgrokToken.getText().toString().trim() : "";
         String rawDomain = etNgrokDomain.getText() != null ? etNgrokDomain.getText().toString() : "";
         String domain = TunnelManager.cleanDomain(rawDomain);
-        TunnelManager.getInstance().saveSettings(this, provider, token, domain);
+        String autoStartMode = getSelectedAutoStartMode();
+        TunnelManager.getInstance().saveSettings(this, provider, token, domain, autoStartMode);
     }
 
     private void handleToggleTunnelClick() {

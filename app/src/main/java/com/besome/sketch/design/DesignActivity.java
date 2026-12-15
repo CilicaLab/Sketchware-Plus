@@ -168,6 +168,9 @@ import java.lang.ref.WeakReference;
 
 import sketchware.plus.utility.ThemeUtils;
 import sketchware.plus.utility.apk.ApkSignatures;
+import sketchware.plus.ai.mcp.McpServer;
+import sketchware.plus.ai.mcp.McpService;
+import sketchware.plus.ai.mcp.TunnelManager;
 
 public class DesignActivity extends BaseAppCompatActivity implements View.OnClickListener {
     public static String sc_id;
@@ -669,6 +672,43 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         projectSaver.execute();
     }
 
+    public static void saveActiveProject() {
+        DesignActivity activity = activeInstance != null ? activeInstance.get() : null;
+        if (activity != null) {
+            activity.runOnUiThread(activity::saveProject);
+        }
+    }
+
+    public static void saveAndCloseActiveProject() {
+        DesignActivity activity = activeInstance != null ? activeInstance.get() : null;
+        if (activity != null) {
+            activity.runOnUiThread(activity::saveChangesAndCloseProject);
+        }
+    }
+
+    public static void closeActiveProject() {
+        DesignActivity activity = activeInstance != null ? activeInstance.get() : null;
+        if (activity != null) {
+            activity.runOnUiThread(activity::finish);
+        }
+    }
+
+    private void checkAndStartAutoStartNgrok() {
+        if (TunnelManager.getInstance().shouldAutoStartNgrok(this, TunnelManager.AUTOSTART_PROJECT)) {
+            Intent serviceIntent = new Intent(this, McpService.class);
+            serviceIntent.setAction(McpService.ACTION_START);
+            serviceIntent.putExtra(McpService.EXTRA_SC_ID, sc_id);
+            serviceIntent.putExtra(McpService.EXTRA_PORT, McpServer.DEFAULT_PORT);
+            String key = TunnelManager.getInstance().getOrCreateBearerKeyDecrypted(this);
+            serviceIntent.putExtra(McpService.EXTRA_API_KEY, key);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(serviceIntent);
+            } else {
+                startService(serviceIntent);
+            }
+        }
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         if (FirebaseUtil.isFirebaseInitialized(this)) {
@@ -686,6 +726,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         } else {
             sc_id = savedInstanceState.getString("sc_id");
         }
+        checkAndStartAutoStartNgrok();
 
         r = new DB(getApplicationContext(), "P1");
         t = new DB(getApplicationContext(), "P12");

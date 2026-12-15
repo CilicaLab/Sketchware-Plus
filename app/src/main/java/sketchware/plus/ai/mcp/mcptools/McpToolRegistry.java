@@ -35,11 +35,45 @@ public final class McpToolRegistry {
         t.put(createTool("get_current_project", "Get details of the currently selected/active project for MCP tools.",
                 new ParameterBuilder().build()));
 
+        t.put(createTool("save_project", "Save all unsaved changes for the currently open or active project.",
+                new ParameterBuilder().build()));
+
+        t.put(createTool("close_project", "Close the active project editor screen (DesignActivity). Optionally save before closing.",
+                new ParameterBuilder()
+                        .addProperty("save", "boolean", "Optional: whether to save project before closing (default true)")
+                        .build()));
+
+        t.put(createTool("save_and_close_project", "Save all unsaved project changes and close the active project editor.",
+                new ParameterBuilder().build()));
+
         t.put(createTool("list_files", "List project Java/Kotlin/XML files",
                 new ParameterBuilder().build()));
 
         t.put(createTool("find_files", "Find files by name",
                 new ParameterBuilder().addProperty("query", "string", "name or part").setRequired("query").build()));
+
+        t.put(createTool("list_java_commands", "List all registered Java commands in the Java Command Manager for the active project.",
+                new ParameterBuilder().build()));
+
+        t.put(createTool("edit_java_command", "Edit an existing Java command in the Java Command Manager by 0-based index.",
+                new ParameterBuilder()
+                        .addProperty("index", "integer", "REQUIRED 0-based index of command to edit")
+                        .addProperty("javaName", "string", "Target Java file, e.g. 'MainActivity.java'")
+                        .addProperty("reference", "string", "EXACT anchor line in source code")
+                        .addProperty("command", "string", "insert|add|replace|find-replace")
+                        .addProperty("inputCode", "string", "Code to insert or replace")
+                        .addProperty("distance", "integer", "Optional offset distance from anchor line (default 0)")
+                        .addProperty("front", "integer", "Optional lines to delete before anchor line (default 0)")
+                        .addProperty("back", "integer", "Optional lines to delete after anchor line (default 0)")
+                        .setRequired("index", "javaName", "reference", "command", "inputCode").build()));
+
+        t.put(createTool("delete_java_command", "Delete a Java command from the Java Command Manager by 0-based index.",
+                new ParameterBuilder()
+                        .addProperty("index", "integer", "REQUIRED 0-based index of command to delete")
+                        .setRequired("index").build()));
+
+        t.put(createTool("clear_java_commands", "Clear all commands from the Java Command Manager for the active project.",
+                new ParameterBuilder().build()));
 
         t.put(createTool("get_layout_xml", "Read layout XML (full or section by viewId, query, or line range)",
                 new ParameterBuilder()

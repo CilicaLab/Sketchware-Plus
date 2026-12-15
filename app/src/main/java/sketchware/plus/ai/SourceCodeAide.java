@@ -531,4 +531,164 @@ public class SourceCodeAide {
 
         return result;
     }
+
+    /**
+     * Retrieves all Java commands registered in Java Command Manager.
+     */
+    public static JSONObject getJavaCommands(Context context, String scId) {
+        JSONObject result = new JSONObject();
+        try {
+            String commandPath = wq.b(scId) + "/java_command";
+            ArrayList<HashMap<String, Object>> commands = new ArrayList<>();
+            if (FileUtil.isExistFile(commandPath)) {
+                String content = FileUtil.readFile(commandPath);
+                if (!content.isEmpty() && !content.equals("[]")) {
+                    commands = GsonUtils.getGson().fromJson(content, Helper.TYPE_MAP_LIST);
+                }
+            }
+
+            JSONArray list = new JSONArray();
+            if (commands != null) {
+                for (int i = 0; i < commands.size(); i++) {
+                    HashMap<String, Object> map = commands.get(i);
+                    if (map == null) continue;
+
+                    JSONObject item = new JSONObject();
+                    item.put("index", i);
+                    item.put("reference", map.get("reference") != null ? map.get("reference").toString() : "");
+                    item.put("command", map.get("command") != null ? map.get("command").toString() : "");
+                    item.put("distance", map.get("distance") != null ? ((Number) map.get("distance")).intValue() : 0);
+                    item.put("after", map.get("after") != null ? ((Number) map.get("after")).intValue() : 0);
+                    item.put("before", map.get("before") != null ? ((Number) map.get("before")).intValue() : 0);
+
+                    String input = map.get("input") != null ? map.get("input").toString() : "";
+                    String targetName = "";
+                    String code = input;
+                    if (input.startsWith(">")) {
+                        int nl = input.indexOf("\n");
+                        if (nl > 1) {
+                            targetName = input.substring(1, nl).trim();
+                            code = input.substring(nl + 1);
+                        } else {
+                            targetName = input.substring(1).trim();
+                            code = "";
+                        }
+                    }
+                    item.put("javaName", targetName);
+                    item.put("inputCode", code);
+
+                    list.put(item);
+                }
+            }
+
+            result.put("status", "success");
+            result.put("count", list.length());
+            result.put("commands", list);
+        } catch (Exception e) {
+            try {
+                result.put("status", "error");
+                result.put("message", e.getMessage());
+            } catch (Exception ignored) {}
+        }
+        return result;
+    }
+
+    /**
+     * Edits an existing Java command at the specified index.
+     */
+    public static JSONObject editJavaCommandInManager(Context context, String scId, int index, String javaName,
+                                                     String reference, int distance, int front, int back,
+                                                     String command, String inputCode) {
+        JSONObject result = new JSONObject();
+        try {
+            String commandPath = wq.b(scId) + "/java_command";
+            ArrayList<HashMap<String, Object>> commands = new ArrayList<>();
+            if (FileUtil.isExistFile(commandPath)) {
+                String content = FileUtil.readFile(commandPath);
+                if (!content.isEmpty() && !content.equals("[]")) {
+                    commands = GsonUtils.getGson().fromJson(content, Helper.TYPE_MAP_LIST);
+                }
+            }
+
+            if (commands == null || index < 0 || index >= commands.size()) {
+                result.put("status", "error");
+                result.put("message", "Invalid command index: " + index + ". Total commands: " + (commands != null ? commands.size() : 0));
+                return result;
+            }
+
+            HashMap<String, Object> map = new HashMap<>();
+            map.put("reference", reference != null ? reference : "");
+            map.put("distance", distance);
+            map.put("after", front);
+            map.put("before", back);
+            map.put("command", command != null ? command : "insert");
+            map.put("input", ">" + (javaName != null ? javaName : "") + "\n" + (inputCode != null ? inputCode : ""));
+
+            commands.set(index, map);
+            FileUtil.writeFile(commandPath, GsonUtils.getGson().toJson(commands));
+
+            result.put("status", "success");
+            result.put("message", "Successfully updated Java command at index " + index);
+        } catch (Exception e) {
+            try {
+                result.put("status", "error");
+                result.put("message", e.getMessage());
+            } catch (Exception ignored) {}
+        }
+        return result;
+    }
+
+    /**
+     * Deletes a Java command by index.
+     */
+    public static JSONObject deleteJavaCommandFromManager(Context context, String scId, int index) {
+        JSONObject result = new JSONObject();
+        try {
+            String commandPath = wq.b(scId) + "/java_command";
+            ArrayList<HashMap<String, Object>> commands = new ArrayList<>();
+            if (FileUtil.isExistFile(commandPath)) {
+                String content = FileUtil.readFile(commandPath);
+                if (!content.isEmpty() && !content.equals("[]")) {
+                    commands = GsonUtils.getGson().fromJson(content, Helper.TYPE_MAP_LIST);
+                }
+            }
+
+            if (commands == null || index < 0 || index >= commands.size()) {
+                result.put("status", "error");
+                result.put("message", "Invalid command index: " + index + ". Total commands: " + (commands != null ? commands.size() : 0));
+                return result;
+            }
+
+            commands.remove(index);
+            FileUtil.writeFile(commandPath, GsonUtils.getGson().toJson(commands));
+
+            result.put("status", "success");
+            result.put("message", "Successfully deleted Java command at index " + index);
+        } catch (Exception e) {
+            try {
+                result.put("status", "error");
+                result.put("message", e.getMessage());
+            } catch (Exception ignored) {}
+        }
+        return result;
+    }
+
+    /**
+     * Clears all Java commands in the Java Command Manager for the project.
+     */
+    public static JSONObject clearJavaCommandsInManager(Context context, String scId) {
+        JSONObject result = new JSONObject();
+        try {
+            String commandPath = wq.b(scId) + "/java_command";
+            FileUtil.writeFile(commandPath, "[]");
+            result.put("status", "success");
+            result.put("message", "Successfully cleared all Java commands.");
+        } catch (Exception e) {
+            try {
+                result.put("status", "error");
+                result.put("message", e.getMessage());
+            } catch (Exception ignored) {}
+        }
+        return result;
+    }
 }

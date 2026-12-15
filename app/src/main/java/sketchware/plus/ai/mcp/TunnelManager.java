@@ -59,6 +59,10 @@ public final class TunnelManager {
         void onTunnelStateChanged(boolean running, String statusText, String publicBaseUrl);
     }
 
+    public static final String AUTOSTART_OFF = "off";
+    public static final String AUTOSTART_APP = "app_open";
+    public static final String AUTOSTART_PROJECT = "project_open";
+
     private static final String TAG_CLOUDFLARE = "Sketchware-Cloudflare";
     private static final String TAG_NGROK = "Sketchware-Ngrok";
 
@@ -66,6 +70,7 @@ public final class TunnelManager {
     private static final String KEY_PROVIDER = "tunnel_provider";
     private static final String KEY_NGROK_TOKEN_ENC = "ngrok_token_enc";
     private static final String KEY_NGROK_DOMAIN = "ngrok_domain";
+    private static final String KEY_NGROK_AUTO_START = "ngrok_auto_start_mode";
     private static final String KEY_BEARER_KEY_ENC = "bearer_key_enc";
 
     private static final String KEY_TUNNEL_ID = "cf_tunnel_id";
@@ -169,13 +174,54 @@ public final class TunnelManager {
     }
 
     public void saveSettings(Context ctx, String provider, String ngrokToken, String ngrokDomain) {
+        saveSettings(ctx, provider, ngrokToken, ngrokDomain, getNgrokAutoStartMode(ctx));
+    }
+
+    public void saveSettings(Context ctx, String provider, String ngrokToken, String ngrokDomain, String autoStartMode) {
         SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE);
         String encToken = TunnelKeyStoreHelper.encrypt(ngrokToken);
         sp.edit()
                 .putString(KEY_PROVIDER, provider != null ? provider : "cloudflare")
                 .putString(KEY_NGROK_TOKEN_ENC, encToken)
                 .putString(KEY_NGROK_DOMAIN, cleanDomain(ngrokDomain))
+                .putString(KEY_NGROK_AUTO_START, autoStartMode != null ? autoStartMode : AUTOSTART_OFF)
                 .apply();
+    }
+
+    public String getNgrokAutoStartMode(Context ctx) {
+        SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE);
+        return sp.getString(KEY_NGROK_AUTO_START, AUTOSTART_OFF);
+    }
+
+    public boolean shouldAutoStartNgrok(Context ctx, String trigger) {
+        if (ctx == null) return false;
+        String provider = getProvider(ctx);
+        if (!"ngrok".equalsIgnoreCase(provider)) {
+            return false;
+        }
+
+        String autoStartMode = getNgrokAutoStartMode(ctx);
+        if (AUTOSTART_OFF.equalsIgnoreCase(autoStartMode)) {
+            return false;
+        }
+
+        if (!trigger.equalsIgnoreCase(autoStartMode)) {
+            return false;
+        }
+
+        if (isRunning() || "Starting...".equals(getStatusText()) || getStatusText().startsWith("Connecting")) {
+            return false;
+        }
+
+        String abis = java.util.Arrays.toString(android.os.Build.SUPPORTED_ABIS);
+        boolean is64Bit = abis.contains("arm64-v8a") || abis.contains("x86_64");
+        if (!is64Bit) {
+            return false;
+        }
+
+        String token = getNgrokTokenDecrypted(ctx);
+        String domain = getNgrokDomain(ctx);
+        return token != null && !token.trim().isEmpty() && domain != null && !domain.trim().isEmpty();
     }
 
     public String getNgrokTokenDecrypted(Context ctx) {

@@ -93,6 +93,15 @@ public class McpService extends Service implements TunnelManager.Listener {
     }
 
     @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        TunnelManager.getInstance().stop();
+        McpServer.getInstance().stop();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+    }
+
+    @Override
     public void onDestroy() {
         TunnelManager.getInstance().removeListener(this);
         TunnelManager.getInstance().stop();

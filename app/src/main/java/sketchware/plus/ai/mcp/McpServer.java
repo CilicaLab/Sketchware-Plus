@@ -589,7 +589,7 @@ public final class McpServer {
                     JsonObject serverInfo = new JsonObject();
                     serverInfo.addProperty("name", "sketchware-plus-mcp");
                     serverInfo.addProperty("version", "1.1.0");
-                    serverInfo.addProperty("instructions", "You are connected to Sketchware Plus, an advanced on-device Android development environment. Rules: 1. Whenever you modify any activity, you MUST explicitly specify the target activity (javaName). 2. After you are completely finished with your tasks and code modifications, you MUST call the 'run_project' tool to compile and verify that everything builds successfully.");
+                    serverInfo.addProperty("instructions", "You are connected to Sketchware Plus, an advanced on-device Android development environment. Rules: 1. Whenever you modify any activity, you MUST explicitly specify the target activity (javaName). 2. After you are completely finished with your tasks and code modifications, you MUST call the 'run_project' tool to compile and verify that everything builds successfully. 3. View Binding Rule: Check 'is_view_binding_enabled' for the target project via 'get_current_project' or 'list_projects'. If View Binding is ENABLED, reference UI views in code and events using 'binding.viewId' (e.g. binding.btnSave, binding.tvTitle, binding.Drawer) and 'binding.getRoot()'. If DISABLED, reference UI views directly or using findViewById.");
                     result.add("serverInfo", serverInfo);
                     break;
                 }
@@ -638,7 +638,7 @@ public final class McpServer {
                     message.addProperty("role", "user");
                     JsonObject content = new JsonObject();
                     content.addProperty("type", "text");
-                    content.addProperty("text", "You are interacting with Sketchware Plus, an advanced on-device Android development platform. Rules:\n1. Whenever you modify an activity (layouts, source code, components, variables, lists, more blocks, events), you MUST explicitly specify the target activity (javaName).\n2. After you are completely finished with your tasks and code modifications, you MUST call the `run_project` tool to compile and verify that the build succeeds without errors.");
+                    content.addProperty("text", "You are interacting with Sketchware Plus, an advanced on-device Android development platform. Rules:\n1. Whenever you modify an activity (layouts, source code, components, variables, lists, more blocks, events), you MUST explicitly specify the target activity (javaName).\n2. After you are completely finished with your tasks and code modifications, you MUST call the `run_project` tool to compile and verify that the build succeeds without errors.\n3. View Binding Rule: Check `is_view_binding_enabled` for the target project. If View Binding is ENABLED, reference UI views in code and events using `binding.viewId` (e.g. `binding.btnSave`, `binding.tvTitle`, `binding.Drawer`) and `binding.getRoot()`. If DISABLED, reference UI views directly using view IDs / `_drawer` / `findViewById`.");
                     message.add("content", content);
                     messages.add(message);
                     result.add("messages", messages);

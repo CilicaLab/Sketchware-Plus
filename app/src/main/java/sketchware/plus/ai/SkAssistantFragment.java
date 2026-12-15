@@ -1705,6 +1705,10 @@ public class SkAssistantFragment extends Fragment {
 
                         sb.append("Project ID: ").append(scId).append("\n");
                         sb.append("Current View: ").append(projectFile.getXmlName()).append("\n");
+                        boolean isViewBindingEnabled = mod.hey.studios.project.ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(
+                                new mod.hey.studios.project.ProjectSettings(scId).getValue(mod.hey.studios.project.ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false")
+                        );
+                        sb.append("View Binding: ").append(isViewBindingEnabled ? "ENABLED (Reference UI views as 'binding.viewId' or 'binding.Drawer' in Java/Kotlin code and events)" : "DISABLED (Reference UI views using standard view ID or _drawer or findViewById)").append("\n");
 
                         // Generated XML
                         sb.append("Current Layout XML:\n")

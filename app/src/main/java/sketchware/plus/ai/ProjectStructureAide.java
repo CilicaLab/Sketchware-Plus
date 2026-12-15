@@ -530,6 +530,10 @@ public class ProjectStructureAide {
 
         // Default compact summary with limits per section to avoid hitting LLM token limits
         sb.append("=== Project Structure Summary (Target: ").append(javaName).append(") ===\n");
+        boolean isViewBindingEnabled = mod.hey.studios.project.ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(
+                new mod.hey.studios.project.ProjectSettings(scId).getValue(mod.hey.studios.project.ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false")
+        );
+        sb.append("View Binding: ").append(isViewBindingEnabled ? "ENABLED (Reference UI views in code/events as 'binding.viewId' or 'binding.Drawer')" : "DISABLED (Reference UI views directly / findViewById)").append("\n");
 
         if (fileManager != null) {
             sb.append("Activities: ");

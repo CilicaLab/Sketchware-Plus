@@ -280,6 +280,13 @@ public class ToolOrchestrator {
                     "Only use given tools, never repeat a successful call, end with a short summary.\n" +
                     "Always keep the 'package <name>;' line at the top of Java/Kotlin files.";
         }
+        boolean isViewBindingEnabled = mod.hey.studios.project.ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(
+                new mod.hey.studios.project.ProjectSettings(fragment.scId).getValue(mod.hey.studios.project.ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false")
+        );
+        String vbRule = isViewBindingEnabled
+                ? "- View Binding is ENABLED for this project: in Java/Kotlin code and events, reference UI views as 'binding.viewId' (e.g. binding.btnSave, binding.tvTitle, binding.Drawer) instead of direct findViewById or _drawer.\n"
+                : "- View Binding is DISABLED for this project: in Java/Kotlin code and events, reference UI views using standard view IDs / _drawer / findViewById.\n";
+
         return "You're SK Assistant, helping with Sketchware Plus project " + fragment.scId +
                 " (" + fragment.projectFile.getJavaName() + ").\n\n" +
                 "If the user is just chatting or asking advice, reply normally. " +
@@ -287,6 +294,7 @@ public class ToolOrchestrator {
                 "reuse what you found. " +
                 "search_chat_history only if you need earlier context. Only use given tools.\n\n" +
                 "Rules:\n" +
+                vbRule +
                 "- Layout: read with get_layout_xml (optionally use viewId, query, or line range to read specific layout sections). Small edits: update_layout_xml with an exact, unique find + replacement. Structural rewrites: full xml. Keep existing IDs.\n" +
                 "- Manifest: read with find_manifest_entries, edit with modify_manifest_xml (find + replacement).\n" +
                 "- UI widgets/views (TextView, Button, EditText, LinearLayout, RecyclerView, CardView, custom views) = Layout XML only. " +
@@ -847,6 +855,44 @@ public class ToolOrchestrator {
                 );
                 runOnMainSync(() -> fragment.refreshDesigner());
                 return patch.toString();
+
+            case "list_java_commands": {
+                return SourceCodeAide.getJavaCommands(context, fragment.scId).toString();
+            }
+
+            case "edit_java_command": {
+                fragment.undoSnapshot = new ProjectSnapshot(fragment.scId, fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml");
+                fragment.setUndoVisible(true);
+                JSONObject res = SourceCodeAide.editJavaCommandInManager(
+                        context, fragment.scId,
+                        args.getInt("index"),
+                        args.getString("javaName"),
+                        args.getString("reference"),
+                        args.optInt("distance", 0),
+                        args.optInt("front", 0),
+                        args.optInt("back", 0),
+                        args.getString("command"),
+                        args.getString("inputCode")
+                );
+                runOnMainSync(() -> fragment.refreshDesigner());
+                return res.toString();
+            }
+
+            case "delete_java_command": {
+                fragment.undoSnapshot = new ProjectSnapshot(fragment.scId, fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml");
+                fragment.setUndoVisible(true);
+                JSONObject res = SourceCodeAide.deleteJavaCommandFromManager(context, fragment.scId, args.getInt("index"));
+                runOnMainSync(() -> fragment.refreshDesigner());
+                return res.toString();
+            }
+
+            case "clear_java_commands": {
+                fragment.undoSnapshot = new ProjectSnapshot(fragment.scId, fragment.projectFile != null ? fragment.projectFile.getXmlName() : "main.xml");
+                fragment.setUndoVisible(true);
+                JSONObject res = SourceCodeAide.clearJavaCommandsInManager(context, fragment.scId);
+                runOnMainSync(() -> fragment.refreshDesigner());
+                return res.toString();
+            }
 
             case "toggle_local_library":
             case "manage_local_library":

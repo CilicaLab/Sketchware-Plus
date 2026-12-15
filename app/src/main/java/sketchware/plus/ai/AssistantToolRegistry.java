@@ -102,6 +102,29 @@ public class AssistantToolRegistry {
                         .addProperty("back", "integer", "lines to delete after anchor")
                         .setRequired("javaName", "reference", "command", "inputCode").build()));
 
+        t.put(createTool("list_java_commands", "List all registered Java commands in the Java Command Manager for this project.",
+                new ParameterBuilder().build()));
+
+        t.put(createTool("edit_java_command", "Edit an existing Java command in the Java Command Manager by 0-based index.",
+                new ParameterBuilder()
+                        .addProperty("index", "integer", "REQUIRED 0-based index of the Java command to edit")
+                        .addProperty("javaName", "string", "Target Java file, e.g. 'MainActivity.java'")
+                        .addProperty("reference", "string", "EXACT anchor line in source code")
+                        .addPropertyEnum("command", "string", "Command type", new String[]{"insert", "add", "replace", "find-replace", "find-replace-first", "find-replace-all"})
+                        .addProperty("inputCode", "string", "Code to insert or replace")
+                        .addProperty("distance", "integer", "Optional offset distance from anchor line (default 0)")
+                        .addProperty("front", "integer", "Optional lines to delete before anchor line (default 0)")
+                        .addProperty("back", "integer", "Optional lines to delete after anchor line (default 0)")
+                        .setRequired("index", "javaName", "reference", "command", "inputCode").build()));
+
+        t.put(createTool("delete_java_command", "Delete a Java command from the Java Command Manager by 0-based index.",
+                new ParameterBuilder()
+                        .addProperty("index", "integer", "REQUIRED 0-based index of command to delete")
+                        .setRequired("index").build()));
+
+        t.put(createTool("clear_java_commands", "Clear all commands from the Java Command Manager for this project.",
+                new ParameterBuilder().build()));
+
         t.put(createTool("modify_manifest_xml", "Change an exact snippet in AndroidManifest.xml. The complete result is validated before saving.",
                 new ParameterBuilder()
                         .addProperty("find", "string", "Unique literal XML from the current manifest, including whitespace")

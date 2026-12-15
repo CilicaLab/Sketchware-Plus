@@ -97,6 +97,10 @@ public final class McpToolOrchestrator {
                         item.put("version_name", verName);
                         item.put("is_currently_open", isEditorActive && pScId.equals(currentDesignScId));
                         item.put("is_mcp_selected", pScId.equals(McpServer.getInstance().getActiveScId()));
+                        boolean isVbEnabled = mod.hey.studios.project.ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(
+                                new mod.hey.studios.project.ProjectSettings(pScId).getValue(mod.hey.studios.project.ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false")
+                        );
+                        item.put("is_view_binding_enabled", isVbEnabled);
                         projList.put(item);
                     }
                 }
@@ -131,6 +135,10 @@ public final class McpToolOrchestrator {
 
                 McpServer.getInstance().setActiveScId(targetScId);
 
+                boolean isVbEnabled = mod.hey.studios.project.ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(
+                        new mod.hey.studios.project.ProjectSettings(targetScId).getValue(mod.hey.studios.project.ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false")
+                );
+
                 boolean openInEditor = args.optBoolean("openInEditor", true);
                 if (openInEditor) {
                     try {
@@ -139,11 +147,11 @@ public final class McpToolOrchestrator {
                         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                         context.startActivity(intent);
                     } catch (Exception e) {
-                        return "Selected project '" + appName + "' (sc_id: " + targetScId + ") for MCP tools, but failed to open DesignActivity: " + e.getMessage();
+                        return "Selected project '" + appName + "' (sc_id: " + targetScId + ", View Binding: " + (isVbEnabled ? "ENABLED" : "DISABLED") + ") for MCP tools, but failed to open DesignActivity: " + e.getMessage();
                     }
                 }
 
-                return "Successfully selected and opened project '" + appName + "' (sc_id: " + targetScId + ") for MCP tools.";
+                return "Successfully selected and opened project '" + appName + "' (sc_id: " + targetScId + ", View Binding: " + (isVbEnabled ? "ENABLED" : "DISABLED") + ") for MCP tools.";
             }
             case "get_current_project": {
                 String activeScId = McpToolExecutor.resolveActiveScId(scId);
@@ -171,10 +179,35 @@ public final class McpToolOrchestrator {
                     res.put("package_name", a.a.a.yB.c(targetMap, "my_sc_pkg_name"));
                     res.put("version_name", a.a.a.yB.c(targetMap, "sc_ver_name"));
                 }
+                boolean isVbEnabled = mod.hey.studios.project.ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(
+                        new mod.hey.studios.project.ProjectSettings(activeScId).getValue(mod.hey.studios.project.ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false")
+                );
+                res.put("is_view_binding_enabled", isVbEnabled);
+                res.put("view_binding_usage", isVbEnabled
+                        ? "ENABLED: Reference UI views in code and events as 'binding.viewId' (or 'binding.Drawer' for drawer layout) and use 'binding.getRoot()' for root view."
+                        : "DISABLED: Reference UI views directly using view ID, '_drawer', or 'findViewById'.");
                 res.put("is_editor_open", com.besome.sketch.design.DesignActivity.activeInstance != null
                         && com.besome.sketch.design.DesignActivity.activeInstance.get() != null
                         && activeScId.equals(com.besome.sketch.design.DesignActivity.sc_id));
                 return res.toString(2);
+            }
+            case "save_project": {
+                com.besome.sketch.design.DesignActivity.saveActiveProject();
+                return "Successfully triggered save for project (sc_id: " + scId + ").";
+            }
+            case "close_project": {
+                boolean saveFirst = args.optBoolean("save", true);
+                if (saveFirst) {
+                    com.besome.sketch.design.DesignActivity.saveAndCloseActiveProject();
+                    return "Successfully saved and closed active project (sc_id: " + scId + ").";
+                } else {
+                    com.besome.sketch.design.DesignActivity.closeActiveProject();
+                    return "Closed active project editor (sc_id: " + scId + ").";
+                }
+            }
+            case "save_and_close_project": {
+                com.besome.sketch.design.DesignActivity.saveAndCloseActiveProject();
+                return "Successfully saved and closed active project (sc_id: " + scId + ").";
             }
             case "web_search": {
                 String query = args.optString("query", "");
@@ -362,6 +395,31 @@ public final class McpToolOrchestrator {
                     args.getString("command"), args.getString("inputCode")
                 );
                 return patch.toString();
+            }
+            case "list_java_commands": {
+                return SourceCodeAide.getJavaCommands(context, scId).toString();
+            }
+            case "edit_java_command": {
+                JSONObject res = SourceCodeAide.editJavaCommandInManager(
+                        context, scId,
+                        args.getInt("index"),
+                        args.getString("javaName"),
+                        args.getString("reference"),
+                        args.optInt("distance", 0),
+                        args.optInt("front", 0),
+                        args.optInt("back", 0),
+                        args.getString("command"),
+                        args.getString("inputCode")
+                );
+                return res.toString();
+            }
+            case "delete_java_command": {
+                JSONObject res = SourceCodeAide.deleteJavaCommandFromManager(context, scId, args.getInt("index"));
+                return res.toString();
+            }
+            case "clear_java_commands": {
+                JSONObject res = SourceCodeAide.clearJavaCommandsInManager(context, scId);
+                return res.toString();
             }
             case "modify_manifest_xml":
             case "patch_manifest_xml": {
