@@ -2,6 +2,7 @@ package sketchware.plus.activities.resourceseditor.components.fragments;
 
 import static sketchware.plus.utility.UI.animateLayoutChanges;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -51,9 +52,39 @@ public class ColorsEditor extends Fragment {
     private HashMap<Integer, String> notesMap = new HashMap<>();
 
     @Override
+    public void onAttach(@NonNull Context context) {
+        super.onAttach(context);
+        if (context instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) context;
+        }
+    }
+
+    public void setEditorActivity(ResourcesEditorActivity activity) {
+        this.activity = activity;
+    }
+
+    public ResourcesEditorActivity getEditorActivity() {
+        if (activity != null) {
+            return activity;
+        }
+        if (getActivity() instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) getActivity();
+            return activity;
+        }
+        if (getContext() instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) getContext();
+            return activity;
+        }
+        return null;
+    }
+
+    @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        activity = (ResourcesEditorActivity) getActivity();
+        ResourcesEditorActivity act = getEditorActivity();
+        if (act != null) {
+            activity = act;
+        }
     }
 
     @Nullable
@@ -61,6 +92,10 @@ public class ColorsEditor extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         binding = ResourcesEditorFragmentBinding.inflate(inflater, container, false);
         initialize();
+        if (adapter != null) {
+            binding.recyclerView.setAdapter(adapter);
+        }
+        updateNoContentLayout();
         return binding.getRoot();
     }
 
@@ -71,13 +106,16 @@ public class ColorsEditor extends Fragment {
 
         boolean isSkippingMode = updateMode == 1;
         boolean isMergeAndReplace = updateMode == 2;
-        colorsEditorManager.isDefaultVariant = activity.variant.isEmpty();
-        isNightVariant = activity.variant.contains("night");
+        ResourcesEditorActivity act = getEditorActivity();
+        if (act == null) return;
+
+        colorsEditorManager.isDefaultVariant = act.variant == null || act.variant.isEmpty();
+        isNightVariant = act.variant != null && act.variant.contains("night");
 
         ArrayList<ColorModel> defaultColors = new ArrayList<>();
 
-        if ((activity.variant.isEmpty() || hasUnsavedChanges) && !FileUtil.isExistFile(contentPath)) {
-            String generatedContent = activity.yq.getXMLColor();
+        if ((act.variant == null || act.variant.isEmpty() || hasUnsavedChanges) && !FileUtil.isExistFile(contentPath)) {
+            String generatedContent = act.yq.getXMLColor();
             colorsEditorManager.parseColorsXML(defaultColors, generatedContent);
         } else {
             colorsEditorManager.parseColorsXML(defaultColors, FileUtil.readFileIfExist(contentPath));
@@ -109,13 +147,15 @@ public class ColorsEditor extends Fragment {
             colorList.addAll(defaultColors);
         }
 
-        activity.runOnUiThread(() -> {
-            adapter = new ColorsAdapter(colorsEditorManager, colorList, activity, notesMap);
-            binding.recyclerView.setAdapter(adapter);
-            activity.checkForInvalidResources();
-            updateNoContentLayout();
+        act.runOnUiThread(() -> {
+            adapter = new ColorsAdapter(colorsEditorManager, colorList, act, notesMap);
+            if (binding != null) {
+                binding.recyclerView.setAdapter(adapter);
+                updateNoContentLayout();
+            }
+            act.checkForInvalidResources();
             if (hasUnsavedChanges) {
-                contentPath = activity.colorsFilePath;
+                contentPath = act.colorsFilePath;
             }
         });
     }

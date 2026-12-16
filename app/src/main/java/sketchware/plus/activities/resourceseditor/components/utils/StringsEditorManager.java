@@ -19,6 +19,7 @@ import a.a.a.lC;
 import a.a.a.wq;
 import a.a.a.yB;
 import sketchware.plus.activities.resourceseditor.ResourcesEditorActivity;
+import sketchware.plus.utility.ProjectAppNameSyncManager;
 import sketchware.plus.utility.XmlUtil;
 
 public class StringsEditorManager {
@@ -83,6 +84,9 @@ public class StringsEditorManager {
         if (key.equals("app_name")) {
             hasAppNameKey = true;
             list.add(0, map);
+            if (isDefaultVariant && sc_id != null && !value.isEmpty()) {
+                ProjectAppNameSyncManager.updateMetadataAppName(sc_id, value);
+            }
         } else {
             list.add(map);
         }

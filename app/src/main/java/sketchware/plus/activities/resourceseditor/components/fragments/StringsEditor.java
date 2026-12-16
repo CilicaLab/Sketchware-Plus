@@ -2,6 +2,7 @@ package sketchware.plus.activities.resourceseditor.components.fragments;
 
 import static sketchware.plus.utility.UI.animateLayoutChanges;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -47,16 +48,53 @@ public class StringsEditor extends Fragment {
     public final StringsEditorManager stringsEditorManager = new StringsEditorManager();
 
     @Override
+    public void onAttach(@NonNull Context context) {
+        super.onAttach(context);
+        if (context instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) context;
+        }
+    }
+
+    public void setEditorActivity(ResourcesEditorActivity activity) {
+        this.activity = activity;
+    }
+
+    public ResourcesEditorActivity getEditorActivity() {
+        if (activity != null) {
+            return activity;
+        }
+        if (getActivity() instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) getActivity();
+            return activity;
+        }
+        if (getContext() instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) getContext();
+            return activity;
+        }
+        return null;
+    }
+
+    @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        activity = (ResourcesEditorActivity) getActivity();
+        ResourcesEditorActivity act = getEditorActivity();
+        if (act != null) {
+            activity = act;
+        }
     }
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         binding = ResourcesEditorFragmentBinding.inflate(inflater, container, false);
-        stringsEditorManager.sc_id = activity.sc_id;
+        ResourcesEditorActivity act = getEditorActivity();
+        if (act != null) {
+            stringsEditorManager.sc_id = act.sc_id;
+        }
+        if (adapter != null) {
+            binding.recyclerView.setAdapter(adapter);
+        }
+        updateNoContentLayout();
         return binding.getRoot();
     }
 
@@ -66,11 +104,14 @@ public class StringsEditor extends Fragment {
 
         boolean isSkippingMode = updateMode == 1;
         boolean isMergeAndReplace = updateMode == 2;
-        stringsEditorManager.isDefaultVariant = activity.variant.isEmpty();
+        ResourcesEditorActivity act = getEditorActivity();
+        if (act == null) return;
+
+        stringsEditorManager.isDefaultVariant = act.variant == null || act.variant.isEmpty();
 
         ArrayList<HashMap<String, Object>> defaultStrings = new ArrayList<>();
-        if ((activity.variant.isEmpty() || hasUnsavedChanges) && !FileUtil.isExistFile(filePath)) {
-            String generatedContent = activity.yq.getXMLString();
+        if ((act.variant == null || act.variant.isEmpty() || hasUnsavedChanges) && !FileUtil.isExistFile(filePath)) {
+            String generatedContent = act.yq.getXMLString();
             stringsEditorManager.convertXmlStringsToListMap(generatedContent, defaultStrings);
         } else {
             stringsEditorManager.convertXmlStringsToListMap(FileUtil.readFileIfExist(filePath), defaultStrings);
@@ -103,13 +144,15 @@ public class StringsEditor extends Fragment {
             listmap.addAll(defaultStrings);
         }
 
-        activity.runOnUiThread(() -> {
-            adapter = new StringsAdapter(activity, listmap, notesMap);
-            binding.recyclerView.setAdapter(adapter);
-            activity.checkForInvalidResources();
-            updateNoContentLayout();
+        act.runOnUiThread(() -> {
+            adapter = new StringsAdapter(act, listmap, notesMap);
+            if (binding != null) {
+                binding.recyclerView.setAdapter(adapter);
+                updateNoContentLayout();
+            }
+            act.checkForInvalidResources();
             if (hasUnsavedChanges) {
-                this.filePath = activity.stringsFilePath;
+                this.filePath = act.stringsFilePath;
             }
         });
     }

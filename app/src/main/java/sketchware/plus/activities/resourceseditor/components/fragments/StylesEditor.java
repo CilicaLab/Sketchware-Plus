@@ -1,5 +1,6 @@
 package sketchware.plus.activities.resourceseditor.components.fragments;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -52,15 +53,49 @@ public class StylesEditor extends Fragment {
     private ResourcesEditorActivity activity;
 
     @Override
+    public void onAttach(@NonNull Context context) {
+        super.onAttach(context);
+        if (context instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) context;
+        }
+    }
+
+    public void setEditorActivity(ResourcesEditorActivity activity) {
+        this.activity = activity;
+    }
+
+    public ResourcesEditorActivity getEditorActivity() {
+        if (activity != null) {
+            return activity;
+        }
+        if (getActivity() instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) getActivity();
+            return activity;
+        }
+        if (getContext() instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) getContext();
+            return activity;
+        }
+        return null;
+    }
+
+    @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        activity = (ResourcesEditorActivity) getActivity();
+        ResourcesEditorActivity act = getEditorActivity();
+        if (act != null) {
+            activity = act;
+        }
     }
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         binding = ResourcesEditorFragmentBinding.inflate(inflater, container, false);
+        if (adapter != null) {
+            binding.recyclerView.setAdapter(adapter);
+        }
+        updateNoContentLayout();
         return binding.getRoot();
     }
 
@@ -70,10 +105,13 @@ public class StylesEditor extends Fragment {
         boolean isSkippingMode = updateMode == 1;
         boolean isMergeAndReplace = updateMode == 2;
 
+        ResourcesEditorActivity act = getEditorActivity();
+        if (act == null) return;
+
         ArrayList<StyleModel> defaultStyles;
 
-        if ((activity.variant.isEmpty() || hasUnsavedChanges) && !FileUtil.isExistFile(filePath)) {
-            String generatedContent = activity.yq.getXMLStyle();
+        if ((act.variant == null || act.variant.isEmpty() || hasUnsavedChanges) && !FileUtil.isExistFile(filePath)) {
+            String generatedContent = act.yq.getXMLStyle();
             defaultStyles = stylesEditorManager.parseStylesFile(generatedContent);
         } else {
             defaultStyles = stylesEditorManager.parseStylesFile(FileUtil.readFileIfExist(filePath));
@@ -104,14 +142,16 @@ public class StylesEditor extends Fragment {
             stylesList.addAll(defaultStyles);
         }
 
-        activity.runOnUiThread(() -> {
+        act.runOnUiThread(() -> {
             notesMap = new HashMap<>(stylesEditorManager.notesMap);
             adapter = new StylesAdapter(stylesList, this, notesMap);
-            binding.recyclerView.setAdapter(adapter);
-            activity.checkForInvalidResources();
-            updateNoContentLayout();
+            if (binding != null) {
+                binding.recyclerView.setAdapter(adapter);
+                updateNoContentLayout();
+            }
+            act.checkForInvalidResources();
             if (hasUnsavedChanges) {
-                this.filePath = activity.stylesFilePath;
+                this.filePath = act.stylesFilePath;
             }
         });
     }

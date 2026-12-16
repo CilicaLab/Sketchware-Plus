@@ -38,6 +38,7 @@ import a.a.a.GB;
 import a.a.a.MA;
 import a.a.a.VB;
 import a.a.a.lC;
+import sketchware.plus.utility.ProjectAppNameSyncManager;
 import a.a.a.mB;
 import a.a.a.nB;
 import a.a.a.oB;
@@ -646,15 +647,10 @@ public class MyProjectSettingActivity extends BaseAppCompatActivity implements V
 
         private void updateProjectResourcesContents(MyProjectSettingActivity activity, HashMap<String, Object> data) {
             String baseDir = wq.b(activity.sc_id) + "/files/resource/values/";
-            String stringsFilePath = baseDir + "strings.xml";
             String colorsFilePath = baseDir + "colors.xml";
             String newAppName = Objects.requireNonNull(data.get("my_app_name")).toString();
 
-            if (FileUtil.isExistFile(stringsFilePath)) {
-                String xmlContent = FileUtil.readFile(stringsFilePath);
-                xmlContent = xmlContent.replaceAll("(<string\\s+name=\"app_name\">)(.*?)(</string>)", "$1" + newAppName + "$3");
-                FileUtil.writeFile(stringsFilePath, xmlContent);
-            }
+            ProjectAppNameSyncManager.updateStringsXmlAppName(activity.sc_id, newAppName);
 
             if (FileUtil.isExistFile(colorsFilePath)) {
                 String xmlContent = FileUtil.readFile(colorsFilePath);

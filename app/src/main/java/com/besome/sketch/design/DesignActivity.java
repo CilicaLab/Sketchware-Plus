@@ -43,6 +43,8 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+
+import sketchware.plus.utility.ProjectAppNameSyncManager;
 import androidx.core.content.FileProvider;
 import androidx.core.view.GravityCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -726,6 +728,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         } else {
             sc_id = savedInstanceState.getString("sc_id");
         }
+        ProjectAppNameSyncManager.sync(sc_id);
         checkAndStartAutoStartNgrok();
 
         r = new DB(getApplicationContext(), "P1");

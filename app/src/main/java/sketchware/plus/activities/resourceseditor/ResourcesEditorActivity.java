@@ -32,6 +32,7 @@ import a.a.a.jC;
 import a.a.a.lC;
 import a.a.a.wq;
 import a.a.a.yq;
+import sketchware.plus.utility.ProjectAppNameSyncManager;
 import mod.hey.studios.code.SrcCodeEditor;
 import mod.hey.studios.util.Helper;
 import sketchware.plus.R;
@@ -114,10 +115,15 @@ public class ResourcesEditorActivity extends BaseAppCompatActivity {
 
     private void initializeEditors() {
         stringsEditor = new StringsEditor();
+        stringsEditor.setEditorActivity(this);
         colorsEditor = new ColorsEditor();
+        colorsEditor.setEditorActivity(this);
         stylesEditor = new StylesEditor();
+        stylesEditor.setEditorActivity(this);
         themesEditor = new ThemesEditor();
+        themesEditor.setEditorActivity(this);
         arraysEditor = new ArraysEditor();
+        arraysEditor.setEditorActivity(this);
     }
 
     private void initializeBackgroundTask(String variant) {
@@ -415,11 +421,13 @@ public class ResourcesEditorActivity extends BaseAppCompatActivity {
 
             for (HashMap<String, Object> map : stringsEditor.listmap) {
                 if (Objects.requireNonNull(map.get("key")).toString().equals("app_name")) {
-                    metadata.put("my_app_name", Objects.requireNonNull(map.get("text")).toString());
+                    String appName = Objects.requireNonNull(map.get("text")).toString();
+                    metadata.put("my_app_name", appName);
+                    ProjectAppNameSyncManager.updateMetadataAppName(sc_id, appName);
                 }
             }
 
-            lC.a(sc_id, metadata);
+            lC.b(sc_id, metadata);
         }
     }
 

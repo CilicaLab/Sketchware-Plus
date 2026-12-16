@@ -33,6 +33,7 @@ import mod.hey.studios.project.ProjectSettingsDialog;
 import mod.hey.studios.project.backup.BackupRestoreManager;
 import mod.hey.studios.util.Helper;
 import sketchware.plus.R;
+import sketchware.plus.utility.ProjectAppNameSyncManager;
 import sketchware.plus.activities.main.fragments.projects.ProjectsFragment;
 import sketchware.plus.databinding.BottomSheetProjectOptionsBinding;
 import sketchware.plus.databinding.MyprojectsItemBinding;
@@ -135,6 +136,12 @@ public class ProjectsAdapter extends RecyclerView.Adapter<ProjectsAdapter.Projec
         holder.itemView.setBackgroundResource(getShapedBackgroundForList(shownProjects, position));
         HashMap<String, Object> projectMap = shownProjects.get(position);
         String scId = yB.c(projectMap, "sc_id");
+
+        ProjectAppNameSyncManager.sync(scId);
+        HashMap<String, Object> updatedMap = lC.b(scId);
+        if (updatedMap != null && updatedMap.containsKey("my_app_name")) {
+            projectMap.put("my_app_name", updatedMap.get("my_app_name"));
+        }
 
         holder.binding.imgIcon.setImageResource(R.drawable.default_icon);
 

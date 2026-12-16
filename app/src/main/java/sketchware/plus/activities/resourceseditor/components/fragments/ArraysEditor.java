@@ -1,5 +1,6 @@
 package sketchware.plus.activities.resourceseditor.components.fragments;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.LayoutInflater;
@@ -53,9 +54,39 @@ public class ArraysEditor extends Fragment {
     private ResourcesEditorActivity activity;
 
     @Override
+    public void onAttach(@NonNull Context context) {
+        super.onAttach(context);
+        if (context instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) context;
+        }
+    }
+
+    public void setEditorActivity(ResourcesEditorActivity activity) {
+        this.activity = activity;
+    }
+
+    public ResourcesEditorActivity getEditorActivity() {
+        if (activity != null) {
+            return activity;
+        }
+        if (getActivity() instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) getActivity();
+            return activity;
+        }
+        if (getContext() instanceof ResourcesEditorActivity) {
+            activity = (ResourcesEditorActivity) getContext();
+            return activity;
+        }
+        return null;
+    }
+
+    @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        activity = (ResourcesEditorActivity) getActivity();
+        ResourcesEditorActivity act = getEditorActivity();
+        if (act != null) {
+            activity = act;
+        }
         arraysEditorManager = new ArraysEditorManager();
     }
 
@@ -67,6 +98,10 @@ public class ArraysEditor extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         binding = ResourcesEditorFragmentBinding.inflate(inflater, container, false);
+        if (adapter != null) {
+            binding.recyclerView.setAdapter(adapter);
+        }
+        updateNoContentLayout();
         return binding.getRoot();
     }
 
@@ -75,6 +110,9 @@ public class ArraysEditor extends Fragment {
         this.filePath = filePath;
         boolean isSkippingMode = updateMode == 1;
         boolean isMergeAndReplace = updateMode == 2;
+
+        ResourcesEditorActivity act = getEditorActivity();
+        if (act == null) return;
 
         ArrayList<ArrayModel> defaultArrays = arraysEditorManager.parseArraysFile(FileUtil.readFileIfExist(filePath));
 
@@ -103,14 +141,16 @@ public class ArraysEditor extends Fragment {
             arraysList.addAll(defaultArrays);
         }
 
-        activity.runOnUiThread(() -> {
+        act.runOnUiThread(() -> {
             notesMap = new HashMap<>(arraysEditorManager.notesMap);
             adapter = new ArraysAdapter(arraysList, this, notesMap);
-            binding.recyclerView.setAdapter(adapter);
-            activity.checkForInvalidResources();
-            updateNoContentLayout();
+            if (binding != null) {
+                binding.recyclerView.setAdapter(adapter);
+                updateNoContentLayout();
+            }
+            act.checkForInvalidResources();
             if (hasUnsavedChangesStatus) {
-                this.filePath = activity.arrayFilePath;
+                this.filePath = act.arrayFilePath;
             }
         });
     }
