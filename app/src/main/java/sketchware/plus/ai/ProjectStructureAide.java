@@ -24,7 +24,9 @@ import a.a.a.eC;
 import a.a.a.hC;
 import a.a.a.jC;
 import a.a.a.uq;
+import mod.hey.studios.build.BuildSettings;
 import mod.hey.studios.moreblock.ReturnMoreblockManager;
+import mod.hey.studios.project.ProjectSettings;
 
 /**
  * Static helper utilities for SK Assistant project structure operations.
@@ -853,6 +855,145 @@ public class ProjectStructureAide {
         return res.toString();
     }
 
+    private static List<String> extractNamesFromInput(Object input) {
+        List<String> result = new ArrayList<>();
+        if (input == null) return result;
+        if (input instanceof JSONArray arr) {
+            for (int i = 0; i < arr.length(); i++) {
+                Object obj = arr.opt(i);
+                if (obj instanceof JSONObject jsonObj) {
+                    String name = jsonObj.optString("name", jsonObj.optString("variableName", jsonObj.optString("listName", ""))).trim();
+                    if (!name.isEmpty()) result.add(name);
+                } else if (obj != null) {
+                    String name = obj.toString().trim();
+                    if (!name.isEmpty()) result.add(name);
+                }
+            }
+        } else if (input instanceof String str) {
+            for (String s : str.split(",")) {
+                String name = s.trim();
+                if (!name.isEmpty()) result.add(name);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Removes variables from the specified activity by name.
+     */
+    public static String removeVariables(Context context, String scId, String rawJavaName, Object itemsOrNames) {
+        String defaultJava = getDefaultJavaName(scId);
+        String javaName = findActivityJavaName(scId, rawJavaName, defaultJava);
+        if (javaName == null) {
+            return "Error: Unknown activity '" + rawJavaName + "'. Available activities: " + getAvailableActivitiesList(scId);
+        }
+
+        eC dataManager = jC.a(scId);
+        if (dataManager == null) {
+            return "Error: Project data manager not found for scId: " + scId;
+        }
+
+        List<String> namesToRemove = extractNamesFromInput(itemsOrNames);
+        if (namesToRemove.isEmpty()) {
+            return "Error: No variable names provided to remove.";
+        }
+
+        List<String> removed = new ArrayList<>();
+        List<String> notFound = new ArrayList<>();
+
+        synchronized (dataManager) {
+            ArrayList<Pair<Integer, String>> currentVars = dataManager.k(javaName);
+            Set<String> existingVarNames = new HashSet<>();
+            if (currentVars != null) {
+                for (Pair<Integer, String> pair : currentVars) {
+                    if (pair != null && pair.second != null) {
+                        existingVarNames.add(pair.second);
+                    }
+                }
+            }
+
+            for (String varName : namesToRemove) {
+                if (existingVarNames.contains(varName)) {
+                    dataManager.p(javaName, varName);
+                    removed.add(varName);
+                } else {
+                    notFound.add(varName);
+                }
+            }
+
+            if (!removed.isEmpty()) {
+                dataManager.k();
+            }
+        }
+
+        StringBuilder res = new StringBuilder();
+        if (!removed.isEmpty()) {
+            res.append("Successfully removed variables from ").append(javaName).append(": ").append(String.join(", ", removed)).append(". ");
+        }
+        if (!notFound.isEmpty()) {
+            res.append("Variables not found in ").append(javaName).append(" (skipped): ").append(String.join(", ", notFound)).append(".");
+        }
+        return res.toString();
+    }
+
+    /**
+     * Removes lists from the specified activity by name.
+     */
+    public static String removeLists(Context context, String scId, String rawJavaName, Object itemsOrNames) {
+        String defaultJava = getDefaultJavaName(scId);
+        String javaName = findActivityJavaName(scId, rawJavaName, defaultJava);
+        if (javaName == null) {
+            return "Error: Unknown activity '" + rawJavaName + "'. Available activities: " + getAvailableActivitiesList(scId);
+        }
+
+        eC dataManager = jC.a(scId);
+        if (dataManager == null) {
+            return "Error: Project data manager not found for scId: " + scId;
+        }
+
+        List<String> namesToRemove = extractNamesFromInput(itemsOrNames);
+        if (namesToRemove.isEmpty()) {
+            return "Error: No list names provided to remove.";
+        }
+
+        List<String> removed = new ArrayList<>();
+        List<String> notFound = new ArrayList<>();
+
+        synchronized (dataManager) {
+            ArrayList<Pair<Integer, String>> currentLists = dataManager.j(javaName);
+            Set<String> existingListNames = new HashSet<>();
+            if (currentLists != null) {
+                for (Pair<Integer, String> pair : currentLists) {
+                    if (pair != null && pair.second != null) {
+                        existingListNames.add(pair.second);
+                    }
+                }
+            }
+
+            for (String listName : namesToRemove) {
+                if (existingListNames.contains(listName)) {
+                    dataManager.o(javaName, listName);
+                    removed.add(listName);
+                } else {
+                    notFound.add(listName);
+                }
+            }
+
+            if (!removed.isEmpty()) {
+                dataManager.k();
+            }
+        }
+
+        StringBuilder res = new StringBuilder();
+        if (!removed.isEmpty()) {
+            res.append("Successfully removed lists from ").append(javaName).append(": ").append(String.join(", ", removed)).append(". ");
+        }
+        if (!notFound.isEmpty()) {
+            res.append("Lists not found in ").append(javaName).append(" (skipped): ").append(String.join(", ", notFound)).append(".");
+        }
+        return res.toString();
+    }
+
     public static String addMoreBlock(Context context, String scId, String rawJavaName, String name, JSONArray params, String returnType, String bodyJava) {
         return addMoreBlock(context, scId, rawJavaName, name, params, returnType, bodyJava, false, null);
     }
@@ -1108,6 +1249,58 @@ public class ProjectStructureAide {
         }
     }
 
+    /**
+     * Removes a custom function (More Block) from the specified activity by name.
+     */
+    public static String removeMoreBlock(Context context, String scId, String rawJavaName, String rawMbName) {
+        String defaultJava = getDefaultJavaName(scId);
+        String javaName = findActivityJavaName(scId, rawJavaName, defaultJava);
+        if (javaName == null) {
+            return "Error: Unknown activity '" + rawJavaName + "'. Available activities: " + getAvailableActivitiesList(scId);
+        }
+
+        eC dataManager = jC.a(scId);
+        if (dataManager == null) {
+            return "Error: Project data manager not found for scId: " + scId;
+        }
+
+        if (rawMbName == null || rawMbName.trim().isEmpty()) {
+            return "Error: More Block name is required.";
+        }
+
+        String targetClean = rawMbName.startsWith("_") ? rawMbName.substring(1).trim() : rawMbName.trim();
+        if (targetClean.isEmpty()) {
+            return "Error: Invalid More Block name.";
+        }
+
+        String matchedRawMbName = null;
+        synchronized (dataManager) {
+            ArrayList<Pair<String, String>> existingMbs = dataManager.i(javaName);
+            if (existingMbs != null) {
+                for (Pair<String, String> mb : existingMbs) {
+                    if (mb == null || mb.first == null) continue;
+                    String rawName = mb.first;
+                    String cleanName = ReturnMoreblockManager.getMbName(rawName);
+                    if (rawName.equalsIgnoreCase(targetClean)
+                            || cleanName.equalsIgnoreCase(targetClean)
+                            || ("_" + cleanName).equalsIgnoreCase(targetClean)) {
+                        matchedRawMbName = rawName;
+                        break;
+                    }
+                }
+            }
+
+            if (matchedRawMbName == null) {
+                return "Error: More Block '" + rawMbName + "' not found in " + javaName + ".";
+            }
+
+            dataManager.n(javaName, matchedRawMbName);
+            dataManager.k();
+        }
+
+        return "Successfully removed More Block '" + ReturnMoreblockManager.getMbName(matchedRawMbName) + "' from " + javaName + ".";
+    }
+
     public static String registerEvent(Context context, String scId, String rawJavaName, String targetKind, String targetId, String eventName) {
         String defaultJava = getDefaultJavaName(scId);
         String javaName = findActivityJavaName(scId, rawJavaName, defaultJava);
@@ -1293,5 +1486,184 @@ public class ProjectStructureAide {
         rootBean.layout.orientation = 1;
         views.add(rootBean);
         dataManager.c.put(xmlName, views);
+    }
+
+    /**
+     * Reads all current build settings and project settings for the specified project.
+     */
+    public static String getBuildSettings(String scId) {
+        if (scId == null || scId.trim().isEmpty()) {
+            return "Error: scId is required.";
+        }
+
+        try {
+            BuildSettings buildSettings = new BuildSettings(scId);
+            ProjectSettings projectSettings = new ProjectSettings(scId);
+
+            JSONObject res = new JSONObject();
+            res.put("sc_id", scId);
+
+            // Build Settings
+            JSONObject buildConfig = new JSONObject();
+            buildConfig.put(BuildSettings.SETTING_DEXER, buildSettings.getValue(BuildSettings.SETTING_DEXER, BuildSettings.SETTING_DEXER_DX));
+            buildConfig.put(BuildSettings.SETTING_JAVA_VERSION, buildSettings.getValue(BuildSettings.SETTING_JAVA_VERSION, BuildSettings.SETTING_JAVA_VERSION_1_7));
+            buildConfig.put(BuildSettings.SETTING_NO_WARNINGS, buildSettings.getValue(BuildSettings.SETTING_NO_WARNINGS, "true"));
+            buildConfig.put(BuildSettings.SETTING_NO_HTTP_LEGACY, buildSettings.getValue(BuildSettings.SETTING_NO_HTTP_LEGACY, "false"));
+            buildConfig.put(BuildSettings.SETTING_ENABLE_LOGCAT, buildSettings.getValue(BuildSettings.SETTING_ENABLE_LOGCAT, "true"));
+            buildConfig.put(BuildSettings.SETTING_ANDROID_JAR_PATH, buildSettings.getValue(BuildSettings.SETTING_ANDROID_JAR_PATH, ""));
+            buildConfig.put(BuildSettings.SETTING_CLASSPATH, buildSettings.getValue(BuildSettings.SETTING_CLASSPATH, ""));
+            res.put("build_settings", buildConfig);
+
+            // Project Settings
+            JSONObject projectConfig = new JSONObject();
+            projectConfig.put(ProjectSettings.SETTING_MINIMUM_SDK_VERSION, projectSettings.getValue(ProjectSettings.SETTING_MINIMUM_SDK_VERSION, "21"));
+            projectConfig.put(ProjectSettings.SETTING_TARGET_SDK_VERSION, projectSettings.getValue(ProjectSettings.SETTING_TARGET_SDK_VERSION, "34"));
+            projectConfig.put(ProjectSettings.SETTING_ENABLE_VIEWBINDING, projectSettings.getValue(ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false"));
+            projectConfig.put(ProjectSettings.SETTING_DISABLE_OLD_METHODS, projectSettings.getValue(ProjectSettings.SETTING_DISABLE_OLD_METHODS, "true"));
+            projectConfig.put(ProjectSettings.SETTING_ENABLE_BRIDGELESS_THEMES, projectSettings.getValue(ProjectSettings.SETTING_ENABLE_BRIDGELESS_THEMES, "false"));
+            projectConfig.put(ProjectSettings.SETTING_APPLICATION_CLASS, projectSettings.getValue(ProjectSettings.SETTING_APPLICATION_CLASS, ".CoreManager"));
+            res.put("project_settings", projectConfig);
+
+            return res.toString(2);
+        } catch (Exception e) {
+            return "Error reading build settings: " + e.getMessage();
+        }
+    }
+
+    /**
+     * Updates build settings and project settings for the specified project.
+     */
+    public static String updateBuildSettings(Context context, String scId, JSONObject args) {
+        if (scId == null || scId.trim().isEmpty()) {
+            return "Error: scId is required.";
+        }
+        if (args == null) args = new JSONObject();
+
+        try {
+            BuildSettings buildSettings = new BuildSettings(scId);
+            ProjectSettings projectSettings = new ProjectSettings(scId);
+
+            List<String> updatedKeys = new ArrayList<>();
+            List<String> notes = new ArrayList<>();
+
+            // 1. Dexer (D8 or Dx)
+            String dexer = args.optString("dexer", args.optString("SETTING_DEXER", "")).trim();
+            if (!dexer.isEmpty()) {
+                if ("d8".equalsIgnoreCase(dexer)) dexer = BuildSettings.SETTING_DEXER_D8;
+                else if ("dx".equalsIgnoreCase(dexer)) dexer = BuildSettings.SETTING_DEXER_DX;
+
+                if (BuildSettings.SETTING_DEXER_D8.equals(dexer) || BuildSettings.SETTING_DEXER_DX.equals(dexer)) {
+                    buildSettings.setValue(BuildSettings.SETTING_DEXER, dexer);
+                    updatedKeys.add("dexer=" + dexer);
+                } else {
+                    return "Error: Invalid dexer '" + dexer + "'. Valid options: 'D8' or 'Dx'.";
+                }
+            }
+
+            // 2. Java Version (1.7, 1.8, 1.9, 10, 11, 17)
+            String javaVer = args.optString("javaVersion", args.optString("java_ver", args.optString("java_version", ""))).trim();
+            if (!javaVer.isEmpty()) {
+                List<String> validVers = Arrays.asList(
+                        BuildSettings.SETTING_JAVA_VERSION_1_7,
+                        BuildSettings.SETTING_JAVA_VERSION_1_8,
+                        BuildSettings.SETTING_JAVA_VERSION_1_9,
+                        BuildSettings.SETTING_JAVA_VERSION_10,
+                        BuildSettings.SETTING_JAVA_VERSION_11,
+                        BuildSettings.SETTING_JAVA_VERSION_17
+                );
+                if (validVers.contains(javaVer)) {
+                    buildSettings.setValue(BuildSettings.SETTING_JAVA_VERSION, javaVer);
+                    updatedKeys.add("java_ver=" + javaVer);
+
+                    // If Java 8 or higher is selected, ensure Dexer is set to D8
+                    if (!BuildSettings.SETTING_JAVA_VERSION_1_7.equals(javaVer)) {
+                        String currentDexer = buildSettings.getValue(BuildSettings.SETTING_DEXER, BuildSettings.SETTING_DEXER_DX);
+                        if (!BuildSettings.SETTING_DEXER_D8.equals(currentDexer)) {
+                            buildSettings.setValue(BuildSettings.SETTING_DEXER, BuildSettings.SETTING_DEXER_D8);
+                            updatedKeys.add("dexer=D8 (auto-enabled for Java " + javaVer + ")");
+                            notes.add("Automatically set dexer to D8 required for Java " + javaVer + " desugaring.");
+                        }
+                    }
+                } else {
+                    return "Error: Invalid Java version '" + javaVer + "'. Valid versions: 1.7, 1.8, 1.9, 10, 11, 17.";
+                }
+            }
+
+            // 3. Min SDK Version
+            if (args.has("minSdkVersion") || args.has("min_sdk")) {
+                String minSdk = args.optString("minSdkVersion", args.optString("min_sdk", "")).trim();
+                if (!minSdk.isEmpty()) {
+                    projectSettings.setValue(ProjectSettings.SETTING_MINIMUM_SDK_VERSION, minSdk);
+                    updatedKeys.add("min_sdk=" + minSdk);
+                }
+            }
+
+            // 4. Target SDK Version
+            if (args.has("targetSdkVersion") || args.has("target_sdk")) {
+                String targetSdk = args.optString("targetSdkVersion", args.optString("target_sdk", "")).trim();
+                if (!targetSdk.isEmpty()) {
+                    projectSettings.setValue(ProjectSettings.SETTING_TARGET_SDK_VERSION, targetSdk);
+                    updatedKeys.add("target_sdk=" + targetSdk);
+                }
+            }
+
+            // 5. View Binding
+            if (args.has("enableViewBinding") || args.has("enable_viewbinding")) {
+                boolean enableVb = args.optBoolean("enableViewBinding", args.optBoolean("enable_viewbinding", false));
+                String vbVal = enableVb ? ProjectSettings.SETTING_GENERIC_VALUE_TRUE : ProjectSettings.SETTING_GENERIC_VALUE_FALSE;
+                projectSettings.setValue(ProjectSettings.SETTING_ENABLE_VIEWBINDING, vbVal);
+                updatedKeys.add("enable_viewbinding=" + vbVal);
+            }
+
+            // 6. Compiler warnings
+            if (args.has("noWarnings") || args.has("no_warn")) {
+                boolean noWarn = args.optBoolean("noWarnings", args.optBoolean("no_warn", true));
+                buildSettings.setValue(BuildSettings.SETTING_NO_WARNINGS, String.valueOf(noWarn));
+                updatedKeys.add("no_warn=" + noWarn);
+            }
+
+            // 7. No HTTP Legacy
+            if (args.has("noHttpLegacy") || args.has("no_http_legacy")) {
+                boolean noHttp = args.optBoolean("noHttpLegacy", args.optBoolean("no_http_legacy", false));
+                buildSettings.setValue(BuildSettings.SETTING_NO_HTTP_LEGACY, String.valueOf(noHttp));
+                updatedKeys.add("no_http_legacy=" + noHttp);
+            }
+
+            // 8. Enable Logcat
+            if (args.has("enableLogcat") || args.has("enable_logcat")) {
+                boolean logcat = args.optBoolean("enableLogcat", args.optBoolean("enable_logcat", true));
+                buildSettings.setValue(BuildSettings.SETTING_ENABLE_LOGCAT, String.valueOf(logcat));
+                updatedKeys.add("enable_logcat=" + logcat);
+            }
+
+            // 9. Android Jar Path
+            if (args.has("androidJar") || args.has("android_jar")) {
+                String jarPath = args.optString("androidJar", args.optString("android_jar", "")).trim();
+                buildSettings.setValue(BuildSettings.SETTING_ANDROID_JAR_PATH, jarPath);
+                updatedKeys.add("android_jar=" + jarPath);
+            }
+
+            // 10. Classpath
+            if (args.has("classpath")) {
+                String cp = args.optString("classpath", "").trim();
+                buildSettings.setValue(BuildSettings.SETTING_CLASSPATH, cp);
+                updatedKeys.add("classpath=" + cp);
+            }
+
+            if (updatedKeys.isEmpty()) {
+                return "No build settings updated. Supply parameters such as 'dexer' (D8/Dx), 'javaVersion' (1.7, 1.8, 11, 17), 'minSdkVersion', 'targetSdkVersion', or 'enableViewBinding'. Current config:\n" + getBuildSettings(scId);
+            }
+
+            JSONObject resJson = new JSONObject();
+            resJson.put("sc_id", scId);
+            resJson.put("updated", new JSONArray(updatedKeys));
+            if (!notes.isEmpty()) {
+                resJson.put("notes", new JSONArray(notes));
+            }
+            resJson.put("current_settings", new JSONObject(getBuildSettings(scId)));
+            return resJson.toString(2);
+        } catch (Exception e) {
+            return "Error updating build settings: " + e.getMessage();
+        }
     }
 }

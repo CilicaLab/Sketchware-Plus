@@ -313,7 +313,45 @@ public class AssistantImportInjector {
                 return result.put("blocks", sources);
             }
 
-            if ("edit_source_block".equals(tool)) {
+            if ("remove_source_block".equals(tool) || "delete_source_block".equals(tool)) {
+                String id = args.optString("blockId", args.optString("id", "")).trim();
+                String findSnippet = args.optString("find", args.optString("query", args.optString("code", ""))).trim();
+                BlockBean target = null;
+                for (BlockBean b : blocks) {
+                    if (!"addSourceDirectly".equals(b.opCode)) continue;
+                    if (!id.isEmpty() && id.equals(b.id)) {
+                        target = b;
+                        break;
+                    }
+                    if (id.isEmpty() && !findSnippet.isEmpty()) {
+                        String st = sourceText(b);
+                        if (st.equalsIgnoreCase(findSnippet) || st.contains(findSnippet)) {
+                            target = b;
+                            break;
+                        }
+                    }
+                }
+                if (target == null) {
+                    throw new IllegalArgumentException("No matching source block found to remove in event/moreBlock '" + (key != null ? key : "all") + "'.");
+                }
+                int targetIntId = -1;
+                try {
+                    targetIntId = Integer.parseInt(target.id);
+                } catch (Exception ignored) {}
+                int nextIntId = target.nextBlock;
+
+                if (targetIntId != -1) {
+                    for (BlockBean b : blocks) {
+                        if (b != null && b.nextBlock == targetIntId) {
+                            b.nextBlock = nextIntId;
+                        }
+                    }
+                }
+                blocks.remove(target);
+                result.put("removedBlockId", target.id);
+                result.put("removedCode", sourceText(target));
+                result.put("success", true);
+            } else if ("edit_source_block".equals(tool)) {
                 String id = args.getString("blockId");
                 BlockBean target = null;
                 for (BlockBean b : blocks) {

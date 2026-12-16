@@ -116,6 +116,10 @@ public final class McpToolRegistry {
                 .addProperty("find", "string", "Exact unique text, or the complete current block text")
                 .addProperty("replacement", "string", "Replacement Java, or empty to remove the matched text")
                 .setRequired("javaName", "blockId", "find", "replacement").build()));
+        t.put(createTool("remove_source_block", "Remove one specific source block from an event or More Block by blockId or snippet match. Must point at target activity (javaName).", sourceTargetWrite()
+                .addProperty("blockId", "string", "ID from read_source_blocks for the block to remove")
+                .addProperty("find", "string", "Optional: unique text snippet or full code of the block to remove if blockId is not provided")
+                .setRequired("javaName").build()));
 
         t.put(createTool("read_method", "Read method source",
                 new ParameterBuilder()
@@ -234,6 +238,22 @@ public final class McpToolRegistry {
                         .addProperty("items", "array", "e.g. [{\"name\":\"userList\",\"type\":\"string\"}]")
                         .setRequired("javaName", "items").build()));
 
+        t.put(createTool("remove_variables", "Remove variables from activity by name. Must explicitly point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("items", "array", "Variable names to remove, e.g. [\"count\", \"userName\"] or [{\"name\":\"count\"}]", "string")
+                        .addProperty("names", "array", "Alias for items", "string")
+                        .addProperty("variableNames", "array", "Alias for items", "string")
+                        .setRequired("javaName").build()));
+
+        t.put(createTool("remove_lists", "Remove lists from activity by name. Must explicitly point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("items", "array", "List names to remove, e.g. [\"userList\", \"scores\"] or [{\"name\":\"userList\"}]", "string")
+                        .addProperty("names", "array", "Alias for items", "string")
+                        .addProperty("listNames", "array", "Alias for items", "string")
+                        .setRequired("javaName").build()));
+
         t.put(createTool("add_more_block", "Create More Block (custom function). Must explicitly point at target activity (javaName).",
                 new ParameterBuilder()
                         .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
@@ -243,6 +263,13 @@ public final class McpToolRegistry {
                         .addProperty("body_java", "string", "Java statements only.")
                         .addProperty("allow_empty_on_body_error", "boolean", "optional")
                         .setRequired("javaName", "name").build()));
+
+        t.put(createTool("remove_more_block", "Remove a custom function (More Block) from an activity by name. Must point at target activity (javaName).",
+                new ParameterBuilder()
+                        .addProperty("javaName", "string", "REQUIRED target activity, e.g. MainActivity.java")
+                        .addProperty("name", "string", "REQUIRED More Block name to remove")
+                        .addProperty("moreBlockName", "string", "Alias for name")
+                        .setRequired("javaName").build()));
 
         t.put(createTool("register_event", "Register event listener. Must explicitly point at target activity (javaName).",
                 new ParameterBuilder()
@@ -263,6 +290,40 @@ public final class McpToolRegistry {
 
         t.put(createTool("run_project", "Compile and build the Sketchware project. MANDATORY: Call this tool when you are finished with your task to compile and verify that everything builds successfully.",
                 new ParameterBuilder().build()));
+
+        t.put(createTool("manage_build_settings", "Get or update project build configuration (Dexer, Java version, min/target SDK, View Binding, compiler flags).",
+                new ParameterBuilder()
+                        .addPropertyEnum("action", "string", "Optional action: 'get' or 'update' (default 'update' if settings are passed)", new String[]{"get", "update"})
+                        .addPropertyEnum("dexer", "string", "Dexer compiler option ('D8' or 'Dx'). Note: D8 is required for Java 8+ features.", new String[]{"D8", "Dx"})
+                        .addPropertyEnum("javaVersion", "string", "Java language version ('1.7', '1.8', '1.9', '10', '11', '17')", new String[]{"1.7", "1.8", "1.9", "10", "11", "17"})
+                        .addProperty("java_ver", "string", "Alias for javaVersion")
+                        .addProperty("minSdkVersion", "string", "Minimum Android SDK version (e.g. '21')")
+                        .addProperty("targetSdkVersion", "string", "Target Android SDK version (e.g. '34')")
+                        .addProperty("enableViewBinding", "boolean", "Enable or disable View Binding")
+                        .addProperty("noWarnings", "boolean", "Suppress compiler warnings")
+                        .addProperty("noHttpLegacy", "boolean", "Disable HTTP legacy library")
+                        .addProperty("enableLogcat", "boolean", "Enable Logcat integration")
+                        .addProperty("androidJar", "string", "Custom Android jar path")
+                        .addProperty("classpath", "string", "Custom classpath")
+                        .build()));
+
+        t.put(createTool("get_build_settings", "Get current project build settings (Dexer, Java version, min/target SDK, View Binding, compiler flags).",
+                new ParameterBuilder().build()));
+
+        t.put(createTool("update_build_settings", "Update project build settings (Dexer, Java version, min/target SDK, View Binding, compiler flags).",
+                new ParameterBuilder()
+                        .addPropertyEnum("dexer", "string", "Dexer compiler option ('D8' or 'Dx'). Note: D8 is required for Java 8+ features.", new String[]{"D8", "Dx"})
+                        .addPropertyEnum("javaVersion", "string", "Java language version ('1.7', '1.8', '1.9', '10', '11', '17')", new String[]{"1.7", "1.8", "1.9", "10", "11", "17"})
+                        .addProperty("java_ver", "string", "Alias for javaVersion")
+                        .addProperty("minSdkVersion", "string", "Minimum Android SDK version (e.g. '21')")
+                        .addProperty("targetSdkVersion", "string", "Target Android SDK version (e.g. '34')")
+                        .addProperty("enableViewBinding", "boolean", "Enable or disable View Binding")
+                        .addProperty("noWarnings", "boolean", "Suppress compiler warnings")
+                        .addProperty("noHttpLegacy", "boolean", "Disable HTTP legacy library")
+                        .addProperty("enableLogcat", "boolean", "Enable Logcat integration")
+                        .addProperty("androidJar", "string", "Custom Android jar path")
+                        .addProperty("classpath", "string", "Custom classpath")
+                        .build()));
 
         t.put(createTool("manage_resources", "Full control of project Resource Manager: list, create folders, write/read files, modify XML, rename, or delete files/folders in res directory.",
                 new ParameterBuilder()

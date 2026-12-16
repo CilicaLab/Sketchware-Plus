@@ -349,7 +349,9 @@ public final class McpToolOrchestrator {
                 return res != null ? res.toString() : "{}";
             }
             case "add_source_code":
-            case "edit_source_block": {
+            case "edit_source_block":
+            case "remove_source_block":
+            case "delete_source_block": {
                 validateActivityMutationArgs(args);
                 String javaName = args.optString("javaName", "");
                 String eventKey = args.optString("eventKey", "onCreate_initializeLogic");
@@ -598,6 +600,22 @@ public final class McpToolOrchestrator {
                 JSONArray items = args.optJSONArray("items");
                 return ProjectStructureAide.addLists(context, scId, javaName, items);
             }
+            case "remove_variables": {
+                validateActivityMutationArgs(args);
+                String javaName = args.optString("javaName", "");
+                Object items = args.opt("items");
+                if (items == null) items = args.opt("names");
+                if (items == null) items = args.opt("variableNames");
+                return ProjectStructureAide.removeVariables(context, scId, javaName, items);
+            }
+            case "remove_lists": {
+                validateActivityMutationArgs(args);
+                String javaName = args.optString("javaName", "");
+                Object items = args.opt("items");
+                if (items == null) items = args.opt("names");
+                if (items == null) items = args.opt("listNames");
+                return ProjectStructureAide.removeLists(context, scId, javaName, items);
+            }
             case "add_more_block": {
                 validateActivityMutationArgs(args);
                 String rawMbName = args.optString("name", null);
@@ -617,6 +635,13 @@ public final class McpToolOrchestrator {
                 return ProjectStructureAide.addMoreBlock(context, scId, resolvedJavaName,
                         finalMbName, params, returnType, bodyJava, allowEmpty, null);
             }
+            case "remove_more_block":
+            case "delete_more_block": {
+                validateActivityMutationArgs(args);
+                String javaName = args.optString("javaName", "");
+                String mbName = args.optString("name", args.optString("moreBlockName", ""));
+                return ProjectStructureAide.removeMoreBlock(context, scId, javaName, mbName);
+            }
             case "register_event": {
                 validateActivityMutationArgs(args);
                 String javaName = args.optString("javaName", "");
@@ -635,6 +660,21 @@ public final class McpToolOrchestrator {
             }
             case "run_project": {
                 return ProjectRunnerAide.runProject(context, scId);
+            }
+            case "manage_build_settings": {
+                String action = args.optString("action", "").toLowerCase().trim();
+                boolean isGetOnly = "get".equals(action) || (action.isEmpty() && !hasSettingParameters(args));
+                if (isGetOnly) {
+                    return ProjectStructureAide.getBuildSettings(scId);
+                } else {
+                    return ProjectStructureAide.updateBuildSettings(context, scId, args);
+                }
+            }
+            case "get_build_settings": {
+                return ProjectStructureAide.getBuildSettings(scId);
+            }
+            case "update_build_settings": {
+                return ProjectStructureAide.updateBuildSettings(context, scId, args);
             }
             case "get_device_info": {
                 JSONObject devInfo = DeviceInfoAide.getDeviceInfo(context, args);
@@ -837,5 +877,16 @@ public final class McpToolOrchestrator {
             idx++;
         }
         return candidate;
+    }
+
+    private static boolean hasSettingParameters(JSONObject args) {
+        if (args == null) return false;
+        return args.has("dexer") || args.has("javaVersion") || args.has("java_ver")
+                || args.has("java_version") || args.has("minSdkVersion") || args.has("min_sdk")
+                || args.has("targetSdkVersion") || args.has("target_sdk") || args.has("enableViewBinding")
+                || args.has("enable_viewbinding") || args.has("noWarnings") || args.has("no_warn")
+                || args.has("noHttpLegacy") || args.has("no_http_legacy") || args.has("enableLogcat")
+                || args.has("enable_logcat") || args.has("androidJar") || args.has("android_jar")
+                || args.has("classpath");
     }
 }

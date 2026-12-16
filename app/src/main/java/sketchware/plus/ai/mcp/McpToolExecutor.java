@@ -145,6 +145,11 @@ public final class McpToolExecutor {
                     itemProps.add("type", typeProp);
                     itemSchema.add("properties", itemProps);
                     prop.add("items", itemSchema);
+                } else if (("remove_variables".equals(toolName) || "remove_lists".equals(toolName))
+                        && ("items".equals(key) || "names".equals(key) || "variableNames".equals(key) || "listNames".equals(key))) {
+                    JsonObject fallbackItem = new JsonObject();
+                    fallbackItem.addProperty("type", "string");
+                    prop.add("items", fallbackItem);
                 } else if ("add_more_block".equals(toolName) && "params".equals(key)) {
                     JsonObject itemSchema = new JsonObject();
                     itemSchema.addProperty("type", "object");
