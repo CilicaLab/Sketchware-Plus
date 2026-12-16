@@ -29,6 +29,7 @@
         android:icon="@drawable/app_icon_plus"
         android:label="@string/app_name"
         android:largeHeap="true"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:requestLegacyExternalStorage="true"
         android:theme="@style/Theme.SketchwarePro"
         android:usesCleartextTraffic="true"
@@ -51,70 +52,95 @@
 
         <activity
             android:name="com.besome.sketch.common.SrcViewerActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="sketchware.plus.activities.importicon.ImportIconActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="stateHidden" />
         <activity
             android:name="sketchware.plus.store.activities.StoreActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:label="Blocks &amp; Components Store"
             android:theme="@style/Theme.SketchwarePro" />
         <activity
             android:name="sketchware.plus.store.activities.ItemDetailActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:label="Pack Details"
             android:theme="@style/Theme.SketchwarePro" />
         <activity
             android:name="sketchware.plus.store.activities.UploadActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:label="Upload Pack"
             android:theme="@style/Theme.SketchwarePro" />
         <activity
             android:name="sketchware.plus.store.activities.LoginActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:label="Store Account"
             android:theme="@style/Theme.SketchwarePro" />
         <activity
             android:name="sketchware.plus.store.activities.ProfileActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:label="User Profile"
             android:theme="@style/Theme.SketchwarePro" />
-        <activity android:name="com.besome.sketch.help.LicenseActivity" />
-        <activity android:name="com.besome.sketch.help.ProgramInfoActivity" />
+        <activity
+            android:name="com.besome.sketch.help.LicenseActivity"
+            android:exported="false" />
+        <activity
+            android:name="com.besome.sketch.help.ProgramInfoActivity"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.help.SystemSettingActivity"
-            android:configChanges="orientation|screenSize" />
-        <activity android:name="com.besome.sketch.help.SystemInfoActivity" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
+        <activity
+            android:name="com.besome.sketch.help.SystemInfoActivity"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.LogicEditorActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:hardwareAccelerated="false"
             android:theme="@style/Theme.SketchwarePro.SmallToolbar"
             android:windowSoftInputMode="adjustPan|stateAlwaysHidden" />
         <activity
             android:name="com.besome.sketch.editor.PropertyActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.makeblock.MakeBlockActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name="com.besome.sketch.projects.MyProjectSettingActivity"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize|stateHidden" />
 
-        <activity android:name="com.besome.sketch.tools.CompileLogActivity" />
-        <activity android:name="com.besome.sketch.tools.CollectErrorActivity" />
+        <activity
+            android:name="com.besome.sketch.tools.CompileLogActivity"
+            android:exported="false" />
+        <activity
+            android:name="com.besome.sketch.tools.CollectErrorActivity"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.tools.NewKeyStoreActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.export.ExportProjectActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.design.DesignActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize|stateHidden"
             android:theme="@style/Theme.SketchwarePro.SmallToolbar" />
         <activity
@@ -284,227 +310,292 @@
         </activity-alias>
         <activity
             android:name="com.besome.sketch.editor.manage.view.ManageViewActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.sound.ManageSoundActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.sound.ManageSoundImportActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.image.ManageImageActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.image.ManageImageImportActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.font.ManageFontActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.font.ManageFontImportActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.library.ManageLibraryActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.ManageCollectionActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.ShowWidgetCollectionActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="adjustPan|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.event.AddEventActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name="com.besome.sketch.editor.manage.ViewSelectorActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.manage.view.AddViewActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.manage.view.AddCustomViewActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.manage.image.AddImageActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.manage.sound.AddSoundActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.manage.font.AddFontActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.manage.ShowBlockCollectionActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:hardwareAccelerated="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustPan|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.manage.ShowMoreBlockCollectionActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:hardwareAccelerated="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustPan|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.manage.image.AddImageCollectionActivity"
+            android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.manage.sound.AddSoundCollectionActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.manage.font.AddFontCollectionActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name="com.besome.sketch.editor.manage.library.admob.AdmobActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.library.firebase.FirebaseActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.library.firebase.ManageFirebaseActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.library.admob.ManageAdmobActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.library.compat.ManageCompatActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.library.googlemap.ManageGoogleMapActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="dev.aldi.sayuti.editor.manage.ManageLocalLibraryActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="mod.agus.jcoderz.editor.manage.permission.ManagePermissionActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
             android:windowSoftInputMode="stateHidden" />
         <activity
             android:name="mod.agus.jcoderz.editor.manage.resource.ManageResourceActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="mod.hey.studios.activity.managers.assets.ManageAssetsActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="mod.hey.studios.activity.managers.java.ManageJavaActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="mod.hey.studios.activity.managers.nativelib.ManageNativelibsActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="mod.hey.studios.code.SrcCodeEditor"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name="mod.hilal.saif.asd.AsdCodeEditorActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name="mod.hey.studios.project.proguard.ManageProguardActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="mod.hilal.saif.activities.android_manifest.AndroidManifestInjection"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="mod.hilal.saif.activities.android_manifest.AndroidManifestInjectionDetails"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="stateAlwaysHidden" />
         <activity
             android:name="mod.hilal.saif.activities.tools.BlocksManager"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="mod.hilal.saif.activities.tools.BlocksManagerCreatorActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="mod.hilal.saif.activities.tools.BlocksManagerDetailsActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="mod.hilal.saif.activities.tools.ConfigActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="mod.hilal.saif.activities.tools.AppSettings"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
         <activity
             android:name="sketchware.plus.activities.about.AboutActivity"
-            android:configChanges="orientation|screenSize" />
-        <activity android:name="mod.jbk.editor.manage.library.ExcludeBuiltInLibrariesActivity" />
-        <activity android:name="mod.jbk.editor.manage.library.IncludeBuiltInLibrariesActivity" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
+        <activity
+            android:name="mod.jbk.editor.manage.library.ExcludeBuiltInLibrariesActivity"
+            android:exported="false" />
+        <activity
+            android:name="mod.jbk.editor.manage.library.IncludeBuiltInLibrariesActivity"
+            android:exported="false" />
         <activity
             android:name="com.besome.sketch.editor.manage.view.PresetSettingActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar.Translucent"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
             android:name="mod.khaled.logcat.LogReaderActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="false" />
 
         <activity
             android:name="sketchware.plus.activities.main.fragments.projects_store.ProjectPreviewActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:theme="@style/Theme.SketchwarePro.ProjectPreview" />
 
-        <activity android:name="sketchware.plus.activities.settings.SettingsActivity" />
+        <activity
+            android:name="sketchware.plus.activities.settings.SettingsActivity"
+            android:exported="false" />
 
-        <activity android:name="sketchware.plus.activities.resourceseditor.ResourcesEditorActivity" />
+        <activity
+            android:name="sketchware.plus.activities.resourceseditor.ResourcesEditorActivity"
+            android:exported="false" />
 
         <activity
             android:name="com.besome.sketch.editor.manage.library.material3.Material3LibraryActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
 
         <activity
             android:name=".activities.appcompat.ManageAppCompatActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
 
         <activity
             android:name=".activities.editor.command.ManageXMLCommandActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".activities.editor.command.ManageJavaCommandActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".activities.editor.component.ManageCustomComponentActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="stateAlwaysHidden" />
 
         <activity
             android:name=".activities.editor.component.AddCustomComponentActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".activities.editor.view.ViewCodeEditorActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".activities.editor.view.CodeViewerActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
 
         <activity
             android:name=".activities.preview.LayoutPreviewActivity"
-            android:configChanges="orientation|screenSize" />
+            android:configChanges="orientation|screenSize"
+            android:exported="false" />
 
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"
@@ -527,27 +618,32 @@
         <activity
             android:name="sketchware.plus.ai.mcp.McpManagerActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:label="@string/mcp_manager_title" />
 
         <activity
             android:name="sketchware.plus.activities.settings.TunnelSettingsActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:label="MCP Tunnel" />
 
         <activity
             android:name="sketchware.plus.git.ui.GitHubAuthActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:label="GitHub Account Settings" />
 
         <activity
             android:name="sketchware.plus.git.ui.GitControlActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:label="Git Version Control"
             android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name="sketchware.plus.git.ui.GitToolsActivity"
             android:configChanges="orientation|screenSize"
+            android:exported="false"
             android:label="Git Tools &amp; Remote"
             android:windowSoftInputMode="adjustResize" />
 

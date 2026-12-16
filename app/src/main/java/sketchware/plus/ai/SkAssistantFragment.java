@@ -708,7 +708,6 @@ public class SkAssistantFragment extends Fragment {
 
         setStatus(model +" is reasoning...");
         jC.projectOperationsExecutor.execute(() -> {
-            try { Thread.sleep(600); } catch (Exception ignored) {}
             if (getActivity() != null && !isRequestCanceled) {
                 getActivity().runOnUiThread(() -> routeRequest(prompt));
             } else {

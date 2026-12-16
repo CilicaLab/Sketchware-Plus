@@ -68,8 +68,7 @@ public class AudioMetadata {
                     .load(getEmbeddedPicture())
                     .into(imageView);
         } else {
-            imageView.setImageResource(R.drawable.default_album_art_200dp);
-            imageView.setBackgroundResource(R.drawable.bg_outline_album);
+            imageView.setImageResource(R.drawable.ic_mtrl_sound_preview);
         }
     }
 }

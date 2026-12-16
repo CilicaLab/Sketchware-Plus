@@ -370,10 +370,10 @@ public class AddSoundActivity extends BaseDialogActivity implements View.OnClick
             if (mediaMetadataRetriever.getEmbeddedPicture() != null) {
                 Glide.with(this).load(mediaMetadataRetriever.getEmbeddedPicture()).centerCrop().into(albumCover);
             } else {
-                Glide.with(this).load(R.drawable.default_album_art_200dp).centerCrop().into(albumCover);
+                albumCover.setImageResource(R.drawable.ic_mtrl_sound_preview);
             }
         } catch (IllegalArgumentException e) {
-            Glide.with(this).load(R.drawable.default_album_art_200dp).centerCrop().into(albumCover);
+            albumCover.setImageResource(R.drawable.ic_mtrl_sound_preview);
         }
         mediaMetadataRetriever.release();
     }

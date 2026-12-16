@@ -790,7 +790,7 @@ public class ExportProjectActivity extends BaseAppCompatActivity {
             activity.get().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
 
-        @Override // android.os.AsyncTask
+        @Override
         public void onProgressUpdate(String... strArr) {
             super.onProgressUpdate(strArr);
             // Update the ProgressDialog's text

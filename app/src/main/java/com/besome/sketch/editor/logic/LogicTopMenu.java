@@ -70,7 +70,7 @@ public class LogicTopMenu extends LinearLayout {
 
     public void setFavoriteActive(boolean active) {
         isFavoriteActive = active;
-        updateLayoutAppearance(binding.layoutFavorite, active, R.color.scolor_blue_01, binding.tvFavorite, binding.ivBookmark);
+        updateLayoutAppearance(binding.layoutFavorite, active, R.color.scolor_dark_yellow_01, binding.tvFavorite, binding.ivBookmark);
     }
 
     public boolean isInsideCopyArea(float x, float y) {

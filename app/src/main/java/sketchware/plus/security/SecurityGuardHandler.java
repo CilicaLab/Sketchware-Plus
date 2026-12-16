@@ -75,8 +75,5 @@ public class SecurityGuardHandler {
 
     private void reportWithDelay(BuildProgressReceiver receiver, String message, int progressStep) {
         receiver.onProgress(message, progressStep);
-        try {
-            Thread.sleep(400);
-        } catch (InterruptedException ignored) {}
     }
 }

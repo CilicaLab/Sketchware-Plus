@@ -59,7 +59,6 @@ public class ManifestSpecialist extends BaseSpecialist {
         }
 
         jC.projectOperationsExecutor.execute(() -> {
-            try { Thread.sleep(800); } catch (Exception ignored) {}
             String contextStr = fragment.gatherScopedContext(androidContext, "SYSTEM_MANIFEST", prompt);
             log("[ManifestSpecialist.process] Gathered Context Length: " + (contextStr != null ? contextStr.length() : 0) + " chars.");
 

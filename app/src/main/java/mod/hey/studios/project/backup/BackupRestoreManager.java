@@ -1,7 +1,6 @@
 package mod.hey.studios.project.backup;
 
 import android.app.Activity;
-import android.os.AsyncTask;
 import android.view.LayoutInflater;
 import android.widget.CheckBox;
 import android.widget.CompoundButton;
@@ -187,7 +186,9 @@ public class BackupRestoreManager {
         }
     }
 
-    private static class BackupAsyncTask extends AsyncTask<String, BackupProgress, String> {
+    private static class BackupAsyncTask {
+        private static final java.util.concurrent.ExecutorService EXECUTOR = java.util.concurrent.Executors.newSingleThreadExecutor();
+        private static final android.os.Handler MAIN_HANDLER = new android.os.Handler(android.os.Looper.getMainLooper());
 
         private final String sc_id;
         private final String project_name;
@@ -204,9 +205,19 @@ public class BackupRestoreManager {
             this.options = options;
         }
 
-        @Override
-        protected void onPreExecute() {
-            loadingDialogBinding = ProgressMsgBoxBinding.inflate(LayoutInflater.from(activityWeakReference.get()));
+        public void execute(String... params) {
+            onPreExecute();
+            EXECUTOR.execute(() -> {
+                doInBackground();
+                MAIN_HANDLER.post(this::onPostExecute);
+            });
+        }
+
+        private void onPreExecute() {
+            Activity activity = activityWeakReference.get();
+            if (activity == null || activity.isFinishing()) return;
+
+            loadingDialogBinding = ProgressMsgBoxBinding.inflate(LayoutInflater.from(activity));
             loadingDialogBinding.tvProgress.setText("Initializing backup...");
             if (loadingDialogBinding.tvPercent != null) {
                 loadingDialogBinding.tvPercent.setText("0%");
@@ -221,7 +232,7 @@ public class BackupRestoreManager {
                 loadingDialogBinding.progressBar.setMax(100);
                 loadingDialogBinding.progressBar.setProgress(0);
             }
-            dlg = new MaterialAlertDialogBuilder(activityWeakReference.get())
+            dlg = new MaterialAlertDialogBuilder(activity)
                     .setTitle("Backing up Project")
                     .setCancelable(false)
                     .setView(loadingDialogBinding.getRoot())
@@ -229,23 +240,18 @@ public class BackupRestoreManager {
             dlg.show();
         }
 
-        @Override
-        protected String doInBackground(String... params) {
+        private void doInBackground() {
             bm = new BackupFactory(sc_id);
             bm.setBackupLocalLibs(options.get(0));
             bm.setBackupCustomBlocks(options.get(1));
             bm.setProgressListener((progressPercent, currentTask) ->
-                    publishProgress(new BackupProgress(progressPercent, currentTask)));
+                    MAIN_HANDLER.post(() -> onProgressUpdate(new BackupProgress(progressPercent, currentTask))));
 
             bm.backup(activityWeakReference.get(), project_name);
-
-            return "";
         }
 
-        @Override
-        protected void onProgressUpdate(BackupProgress... values) {
-            if (values != null && values.length > 0 && loadingDialogBinding != null) {
-                BackupProgress progress = values[0];
+        private void onProgressUpdate(BackupProgress progress) {
+            if (progress != null && loadingDialogBinding != null) {
                 loadingDialogBinding.tvProgress.setText(progress.message);
                 if (loadingDialogBinding.tvPercent != null) {
                     loadingDialogBinding.tvPercent.setText(progress.percent + "%");
@@ -261,8 +267,7 @@ public class BackupRestoreManager {
             }
         }
 
-        @Override
-        protected void onPostExecute(String _result) {
+        private void onPostExecute() {
             if (dlg != null && dlg.isShowing()) {
                 dlg.dismiss();
             }
@@ -275,7 +280,9 @@ public class BackupRestoreManager {
         }
     }
 
-    private static class RestoreAsyncTask extends AsyncTask<String, BackupProgress, String> {
+    private static class RestoreAsyncTask {
+        private static final java.util.concurrent.ExecutorService EXECUTOR = java.util.concurrent.Executors.newSingleThreadExecutor();
+        private static final android.os.Handler MAIN_HANDLER = new android.os.Handler(android.os.Looper.getMainLooper());
 
         private final WeakReference<Activity> activityWeakReference;
         private final String file;
@@ -299,8 +306,15 @@ public class BackupRestoreManager {
             this.forceRestore = forceRestore;
         }
 
-        @Override
-        protected void onPreExecute() {
+        public void execute(String... params) {
+            onPreExecute();
+            EXECUTOR.execute(() -> {
+                doInBackground();
+                MAIN_HANDLER.post(this::onPostExecute);
+            });
+        }
+
+        private void onPreExecute() {
             Activity activity = activityWeakReference.get();
             if (activity == null || activity.isFinishing()) return;
 
@@ -327,12 +341,11 @@ public class BackupRestoreManager {
             dlg.show();
         }
 
-        @Override
-        protected String doInBackground(String... params) {
+        private void doInBackground() {
             bm = new BackupFactory(lC.b());
             bm.setBackupLocalLibs(restoreLocalLibs);
             bm.setProgressListener((progressPercent, currentTask) ->
-                    publishProgress(new BackupProgress(progressPercent, currentTask)));
+                    MAIN_HANDLER.post(() -> onProgressUpdate(new BackupProgress(progressPercent, currentTask))));
 
             try {
                 bm.restore(new File(file), forceRestore);
@@ -340,14 +353,10 @@ public class BackupRestoreManager {
                 bm.error = e.getMessage();
                 error = true;
             }
-
-            return "";
         }
 
-        @Override
-        protected void onProgressUpdate(BackupProgress... values) {
-            if (values != null && values.length > 0 && loadingDialogBinding != null) {
-                BackupProgress progress = values[0];
+        private void onProgressUpdate(BackupProgress progress) {
+            if (progress != null && loadingDialogBinding != null) {
                 loadingDialogBinding.tvProgress.setText(progress.message);
                 if (loadingDialogBinding.tvPercent != null) {
                     loadingDialogBinding.tvPercent.setText(progress.percent + "%");
@@ -363,8 +372,7 @@ public class BackupRestoreManager {
             }
         }
 
-        @Override
-        protected void onPostExecute(String _result) {
+        private void onPostExecute() {
             if (dlg != null && dlg.isShowing()) {
                 dlg.dismiss();
             }

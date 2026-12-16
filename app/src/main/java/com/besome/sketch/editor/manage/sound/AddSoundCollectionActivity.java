@@ -360,11 +360,11 @@ public class AddSoundCollectionActivity extends BaseDialogActivity implements Vi
             if (mediaMetadataRetriever.getEmbeddedPicture() != null) {
                 Glide.with(this).load(mediaMetadataRetriever.getEmbeddedPicture()).centerCrop().into(imageView);
             } else {
-                imageView.setImageResource(R.drawable.default_album_art_200dp);
+                imageView.setImageResource(R.drawable.ic_mtrl_sound_preview);
             }
             mediaMetadataRetriever.release();
         } catch (Exception ignored) {
-            imageView.setImageResource(R.drawable.default_album_art_200dp);
+            imageView.setImageResource(R.drawable.ic_mtrl_sound_preview);
         }
     }
 

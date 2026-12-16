@@ -35,7 +35,6 @@ public class ComponentSpecialist extends BaseSpecialist {
         if (androidContext == null) return;
 
         jC.projectOperationsExecutor.execute(() -> {
-            try { Thread.sleep(1000); } catch (Exception ignored) {}
             String contextStr = fragment.gatherScopedContext(androidContext, "COMPONENT_ARCHITECT", prompt);
             String systemPrompt =
                     "COMPONENT EXPERT AGENT\n" +

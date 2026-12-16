@@ -611,7 +611,6 @@ public class GitControlActivity extends AppCompatActivity {
 
                             // Stage 3: Reload canvas and UI state
                             mainHandler.post(() -> tvStatus.setText("Stage 3/3: Refreshing project data & canvas..."));
-                            Thread.sleep(300);
 
                             mainHandler.post(() -> {
                                 if (progressDialog.isShowing()) progressDialog.dismiss();
@@ -668,7 +667,6 @@ public class GitControlActivity extends AppCompatActivity {
 
                             // Stage 3: Reload canvas and UI state
                             mainHandler.post(() -> tvStatus.setText("Stage 3/3: Refreshing project data & canvas..."));
-                            Thread.sleep(300);
 
                             mainHandler.post(() -> {
                                 if (progressDialog.isShowing()) progressDialog.dismiss();

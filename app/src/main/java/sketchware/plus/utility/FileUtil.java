@@ -894,4 +894,92 @@ public class FileUtil {
         String mimeType = URLConnection.guessContentTypeFromName(path);
         return mimeType != null && mimeType.startsWith("image");
     }
+
+    /**
+     * Gets the app-specific external storage directory (e.g., /Android/data/sketchware.plus/files).
+     * This location does not require MANAGE_EXTERNAL_STORAGE or runtime permissions on API 19+.
+     */
+    public static String getAppSpecificStorageDir(Context context) {
+        File filesDir = context.getExternalFilesDir(null);
+        if (filesDir != null) {
+            return filesDir.getAbsolutePath();
+        }
+        return context.getFilesDir().getAbsolutePath();
+    }
+
+    /**
+     * Creates an Intent to open a document picker via Storage Access Framework (SAF).
+     */
+    public static Intent getOpenDocumentIntent(String[] mimeTypes) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        if (mimeTypes != null && mimeTypes.length > 0) {
+            intent.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes);
+        }
+        return intent;
+    }
+
+    /**
+     * Creates an Intent to choose a directory via Storage Access Framework (SAF).
+     */
+    public static Intent getOpenDocumentTreeIntent() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        return intent;
+    }
+
+    /**
+     * Creates an Intent to export/create a document via Storage Access Framework (SAF).
+     */
+    public static Intent getCreateDocumentIntent(String mimeType, String defaultFileName) {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType(mimeType != null ? mimeType : "*/*");
+        intent.putExtra(Intent.EXTRA_TITLE, defaultFileName);
+        return intent;
+    }
+
+    /**
+     * Copies data from a Content Uri (SAF/Document) into a destination file path.
+     */
+    public static boolean copyUriToFile(Context context, Uri srcUri, String destFilePath) {
+        try (InputStream in = context.getContentResolver().openInputStream(srcUri)) {
+            if (in == null) return false;
+            File destFile = new File(destFilePath);
+            if (!destFile.exists()) {
+                File parent = destFile.getParentFile();
+                if (parent != null) parent.mkdirs();
+            }
+            writeBytes(destFile, readFromInputStream(in));
+            return true;
+        } catch (IOException e) {
+            Log.e("FileUtil", "Failed to copy URI (" + srcUri + ") to file (" + destFilePath + "): " + e.getMessage(), e);
+            return false;
+        }
+    }
+
+    /**
+     * Copies data from a local file path to a target Content Uri (SAF/Document).
+     */
+    public static boolean copyFileToUri(Context context, String srcFilePath, Uri destUri) {
+        File srcFile = new File(srcFilePath);
+        if (!srcFile.exists()) return false;
+        try (InputStream in = new FileInputStream(srcFile);
+             OutputStream out = context.getContentResolver().openOutputStream(destUri)) {
+            if (out == null) return false;
+            byte[] buffer = new byte[8192];
+            int len;
+            while ((len = in.read(buffer)) != -1) {
+                out.write(buffer, 0, len);
+            }
+            out.flush();
+            return true;
+        } catch (IOException e) {
+            Log.e("FileUtil", "Failed to copy file (" + srcFilePath + ") to URI (" + destUri + "): " + e.getMessage(), e);
+            return false;
+        }
+    }
 }

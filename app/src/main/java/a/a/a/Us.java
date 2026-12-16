@@ -193,7 +193,7 @@ public class Us extends Rs {
 
         this.ta = this.createTextView(this.T);
         this.addView(this.ta);
-        this.e = ContextCompat.getColor(getContext(), sketchware.plus.R.color.scolor_red_02);
+        this.e = ContextCompat.getColor(getContext(), sketchware.plus.R.color.scolor_dark_yellow_01);
         this.k();
     }
 }

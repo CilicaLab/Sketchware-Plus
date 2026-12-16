@@ -291,16 +291,10 @@ public class ManageSoundImportActivity extends BaseAppCompatActivity implements 
             if (mediaMetadataRetriever.getEmbeddedPicture() != null) {
                 Glide.with(getApplicationContext()).load(mediaMetadataRetriever.getEmbeddedPicture()).centerCrop().into(target);
             } else {
-                target.setImageResource(R.drawable.default_album_art_200dp);
-                if (position != -1 && selectedItem != position) {
-                    target.setBackgroundResource(R.drawable.bg_outline_album);
-                }
+                target.setImageResource(R.drawable.ic_mtrl_sound_preview);
             }
         } catch (IllegalArgumentException unused) {
-            target.setImageResource(R.drawable.default_album_art_200dp);
-            if (position != -1 && selectedItem != position) {
-                target.setBackgroundResource(R.drawable.bg_outline_album);
-            }
+            target.setImageResource(R.drawable.ic_mtrl_sound_preview);
         }
         mediaMetadataRetriever.release();
     }
