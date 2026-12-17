@@ -316,7 +316,9 @@ public final class TunnelManager {
         }
 
         parallelPool.execute(() -> refreshEdgeIpsInBackground(appCtx));
-        File existingBin = new File(appCtx.getFilesDir(), "cloudflared");
+        File oldBin = new File(appCtx.getFilesDir(), "cloudflared");
+        if (oldBin.exists()) oldBin.delete();
+        File existingBin = new File(appCtx.getCodeCacheDir(), "cloudflared");
         if (!existingBin.exists() || existingBin.length() <= 1_000_000L) {
             getOrStartBinaryFuture(appCtx, false);
         }
@@ -977,7 +979,7 @@ public final class TunnelManager {
     }
 
     private File ensureBinaryInternal(Context ctx, boolean emitProgress) throws Exception {
-        File bin = new File(ctx.getFilesDir(), "cloudflared");
+        File bin = new File(ctx.getCodeCacheDir(), "cloudflared");
         if (bin.exists() && bin.length() > 1_000_000L) {
             makeExecutable(bin);
             return bin;
@@ -1002,7 +1004,7 @@ public final class TunnelManager {
                 if (emitProgress && running) {
                     emit(true, "Extracting bundled AI Bridge engine...", "");
                 }
-                File tmpBin = new File(ctx.getFilesDir(), "cloudflared.tmp");
+                File tmpBin = new File(ctx.getCodeCacheDir(), "cloudflared.tmp");
                 if (tmpBin.exists()) tmpBin.delete();
 
                 try (FileOutputStream fos = new FileOutputStream(tmpBin)) {
@@ -1033,7 +1035,7 @@ public final class TunnelManager {
             emit(true, "Setting up AI Bridge engine...", "");
         }
 
-        File tmp = new File(ctx.getFilesDir(), "cloudflared.tmp");
+        File tmp = new File(ctx.getCodeCacheDir(), "cloudflared.tmp");
         IOException lastError = null;
         boolean downloadSuccess = false;
 
@@ -1093,6 +1095,12 @@ public final class TunnelManager {
     }
 
     private File ensureNgrokBinaryInternal(Context ctx, boolean emitProgress) throws Exception {
+        File nativeNgrok = new File(ctx.getApplicationInfo().nativeLibraryDir, "libngrok.so");
+        if (nativeNgrok.exists() && nativeNgrok.length() > 1_000_000L) {
+            makeExecutable(nativeNgrok);
+            return nativeNgrok;
+        }
+
         File bin = new File(ctx.getFilesDir(), "ngrok");
         File marker = new File(ctx.getFilesDir(), "ngrok_v3_39_installed");
         File oldMarker = new File(ctx.getFilesDir(), "ngrok_v3_installed");
