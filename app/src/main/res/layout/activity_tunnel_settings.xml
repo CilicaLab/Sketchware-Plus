@@ -189,11 +189,19 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_get_ngrok_dashboard"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="start"
+                        android:layout_marginBottom="8dp"
                         android:text="Get these from ngrok dashboard" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_ngrok_tutorial"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="12dp"
+                        android:text="How to get ngrok credentials" />
 
                     <TextView
                         android:layout_width="wrap_content"

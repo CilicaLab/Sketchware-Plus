@@ -64,6 +64,7 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
     private TextInputLayout tilNgrokDomain;
     private TextInputEditText etNgrokDomain;
     private MaterialButton btnGetNgrokDashboard;
+    private MaterialButton btnNgrokTutorial;
     private MaterialButtonToggleGroup toggleAutostart;
     private MaterialButton btnAutostartOff;
     private MaterialButton btnAutostartApp;
@@ -136,6 +137,7 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
         tilNgrokDomain = findViewById(R.id.til_ngrok_domain);
         etNgrokDomain = findViewById(R.id.et_ngrok_domain);
         btnGetNgrokDashboard = findViewById(R.id.btn_get_ngrok_dashboard);
+        btnNgrokTutorial = findViewById(R.id.btn_ngrok_tutorial);
         toggleAutostart = findViewById(R.id.toggle_autostart);
         btnAutostartOff = findViewById(R.id.btn_autostart_off);
         btnAutostartApp = findViewById(R.id.btn_autostart_app);
@@ -269,6 +271,8 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
                 Toast.makeText(this, "Unable to open browser", Toast.LENGTH_SHORT).show();
             }
         });
+
+        btnNgrokTutorial.setOnClickListener(v -> showNgrokTutorialDialog());
 
         btnCopyUrl.setOnClickListener(v -> {
             String url = tvMcpUrl.getText().toString();
@@ -405,13 +409,80 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
                 .setIcon(R.drawable.ic_mtrl_warning)
                 .setTitle("Cloudflare Unavailable")
                 .setMessage("Cloudflare Quick Tunnels cannot currently run natively on Android because the official `cloudflared` binary is built for standard Linux (glibc/musl) and is incompatible with Android's Bionic runtime and SELinux security policies.\n\nPlease use **ngrok**, which is fully supported via a native Android binary.")
-                .setPositiveButton("Got it", (dialog, which) -> {
-                    toggleProvider.check(R.id.btn_provider_ngrok);
-                })
-                .setOnCancelListener(dialog -> {
-                    toggleProvider.check(R.id.btn_provider_ngrok);
-                })
+                .setPositiveButton("Got it", (dialog, which) -> toggleProvider.check(R.id.btn_provider_ngrok))
+                .setOnCancelListener(dialog -> toggleProvider.check(R.id.btn_provider_ngrok))
                 .show();
+    }
+
+    private void showNgrokTutorialDialog() {
+        String[] imageFiles = new String[]{
+                "ngrok_tutorial/one.jpg",
+                "ngrok_tutorial/two.jpg",
+                "ngrok_tutorial/three.jpg",
+                "ngrok_tutorial/four.jpg",
+                "ngrok_tutorial/five.jpg"
+        };
+        final int[] step = {0};
+
+        View view = android.view.LayoutInflater.from(this).inflate(R.layout.dialog_ngrok_tutorial, null, false);
+        TextView tvStep = view.findViewById(R.id.tv_step_indicator);
+        ImageView ivImage = view.findViewById(R.id.iv_tutorial_image);
+        MaterialButton btnPrev = view.findViewById(R.id.btn_prev);
+        MaterialButton btnNext = view.findViewById(R.id.btn_next);
+        MaterialButton btnOpenDashboard = view.findViewById(R.id.btn_open_dashboard);
+
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
+                .setView(view)
+                .setPositiveButton("Close", null)
+                .create();
+
+        dialog.setOnShowListener(d -> {
+            android.view.Window window = dialog.getWindow();
+            if (window != null) {
+                window.setLayout(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                );
+            }
+        });
+
+        Runnable updateStep = () -> {
+            tvStep.setText("Step " + (step[0] + 1) + " of " + imageFiles.length);
+            btnPrev.setEnabled(step[0] > 0);
+            btnNext.setEnabled(step[0] < imageFiles.length - 1);
+            try (java.io.InputStream is = getAssets().open(imageFiles[step[0]])) {
+                android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeStream(is);
+                ivImage.setImageBitmap(bmp);
+            } catch (Exception e) {
+                ivImage.setImageDrawable(null);
+            }
+        };
+
+        btnPrev.setOnClickListener(v -> {
+            if (step[0] > 0) {
+                step[0]--;
+                updateStep.run();
+            }
+        });
+
+        btnNext.setOnClickListener(v -> {
+            if (step[0] < imageFiles.length - 1) {
+                step[0]++;
+                updateStep.run();
+            }
+        });
+
+        btnOpenDashboard.setOnClickListener(v -> {
+            try {
+                Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(NGROK_DASHBOARD_URL));
+                startActivity(browserIntent);
+            } catch (Exception e) {
+                Toast.makeText(this, "Unable to open browser", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        updateStep.run();
+        dialog.show();
     }
 
     private void showRegenerateKeyConfirmation() {
