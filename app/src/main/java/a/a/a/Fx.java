@@ -155,10 +155,10 @@ public class Fx {
         } else if (type == 2) {
             return "\"" + escapeString(param) + "\"";
         } else if (type == 1) {
-            /**
-             * Ideally, a.a.a.Fx#a(BlockBean, String) should be responsible for parsing the input properly.
-             * However, upon decompiling this class, it seems to completely ignore this case.
-             * This is the solution for now to prevent errors during code generation.
+            /*
+              Ideally, a.a.a.Fx#a(BlockBean, String) should be responsible for parsing the input properly.
+              However, upon decompiling this class, it seems to completely ignore this case.
+              This is the solution for now to prevent errors during code generation.
              */
             try {
                 if (param.isEmpty()) {

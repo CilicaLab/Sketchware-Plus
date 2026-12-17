@@ -71,7 +71,7 @@ public final class Prototype implements Comparable<Prototype> {
 
     /**
      * Returns a prototype for a method descriptor.
-     *
+     * <p>
      * The {@code Prototype} returned will be the interned value if present,
      * or a new instance otherwise. If a new instance is created, it is not
      * placed in the intern table.

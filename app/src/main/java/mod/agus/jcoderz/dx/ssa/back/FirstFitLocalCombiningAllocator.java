@@ -548,9 +548,9 @@ public class FirstFitLocalCombiningAllocator extends RegisterAllocator {
                     ssaMeth.getBlocks().get(predBlocks.nextSetBit(0));
             ArrayList<SsaInsn> insnList = predBlock.getInsns();
 
-            /**
-             * If the predecessor block has a check-cast, it will be the last
-             * instruction
+            /*
+              If the predecessor block has a check-cast, it will be the last
+              instruction
              */
             SsaInsn checkCastInsn = insnList.get(insnList.size() - 1);
             if (checkCastInsn.getOpcode().getOpcode() != mod.agus.jcoderz.dx.rop.code.RegOps.CHECK_CAST) {
@@ -560,10 +560,10 @@ public class FirstFitLocalCombiningAllocator extends RegisterAllocator {
             mod.agus.jcoderz.dx.rop.code.RegisterSpec checkRegSpec = checkCastInsn.getSources().get(0);
             int checkReg = checkRegSpec.getReg();
 
-            /**
-             * See if either register is already mapped. Most likely the move
-             * result will be mapped already since the cast result is stored
-             * in a local variable.
+            /*
+              See if either register is already mapped. Most likely the move
+              result will be mapped already since the cast result is stored
+              in a local variable.
              */
             int category = checkRegSpec.getCategory();
             boolean moveMapped = ssaRegsMapped.get(moveReg);
@@ -718,7 +718,7 @@ public class FirstFitLocalCombiningAllocator extends RegisterAllocator {
 
             /**
              * This method collects three types of instructions:
-             *
+             * <p>
              * 1) Adds a local variable assignment to the
              *    {@code localVariables} map.
              * 2) Add move-result-pseudo to the

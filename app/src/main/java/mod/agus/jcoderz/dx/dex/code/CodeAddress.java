@@ -74,12 +74,12 @@ public final class CodeAddress extends ZeroSizeInsn {
     /**
      * Gets whether this address binds closely to the following "real"
      * (non-zero-length) instruction.
-     *
+     * <p>
      * When a prefix is added to an instruction (for example, to move a value
      * from a high register to a low register), this determines whether this
      * {@code CodeAddress} will point to the prefix, or to the instruction
      * itself.
-     *
+     * <p>
      * If bindsClosely is true, the address will point to the instruction
      * itself, otherwise it will point to the prefix (if any)
      *

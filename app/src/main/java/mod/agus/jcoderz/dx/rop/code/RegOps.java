@@ -305,7 +305,7 @@ public final class RegOps {
     public static final int INVOKE_POLYMORPHIC = 58;
 
     /**
-     * {@Code Tr, T0, T1...: any types; r: Tr; m: method spec;
+     * {{@code @Code} Tr, T0, T1...: any types; r: Tr; m: method spec;
      * y0: T0; y1: T1 ... :: r = m(y0, y1, ...)
      * <b>Note:</b> The signature of the invoked target is determined by the
      * dynamic invocation call site information.

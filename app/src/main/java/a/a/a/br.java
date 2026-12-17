@@ -133,7 +133,7 @@ public class br extends qA implements View.OnClickListener {
         binding.componentList.setAdapter(adapter);
         binding.fab.setOnClickListener(this);
         binding.fab.setOnLongClickListener(v -> {
-            /***if (!mB.a()) {
+            /**if (!mB.a()) {
                 showCustomImportsDialog();
                 return true;
             }***/

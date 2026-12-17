@@ -140,7 +140,7 @@ import javax.crypto.spec.SecretKeySpec;
  * href="http://metastatic.org/source/JKS.java">JKS.java</a>.
  *
  * @author Casey Marshall (rsdio@metastatic.org)
- *
+ * <p>
  * Changes by Ken Ellinwood:
  * ** Fixed a NullPointerException in engineLoad(). This method must return gracefully if the keystore input stream is null.
  * ** engineGetCertificateEntry() was updated to return the first cert in the chain for private key entries.

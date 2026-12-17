@@ -23,16 +23,16 @@ import java.util.HashSet;
 /**
  * This class computes dominator and post-dominator information using the
  * Lengauer-Tarjan method.
- *
+ * <p>
  * See A Fast Algorithm for Finding Dominators in a Flowgraph
  * T. Lengauer &amp; R. Tarjan, ACM TOPLAS July 1979, pgs 121-141.
- *
+ * <p>
  * This implementation runs in time O(n log n).  The time bound
  * could be changed to O(n * ack(n)) with a small change to the link and eval,
  * and an addition of a child field to the DFS info. In reality, the constant
  * overheads are high enough that the current method is faster in all but the
  * strangest artificially constructed examples.
- *
+ * <p>
  * The basic idea behind this algorithm is to perform a DFS walk, keeping track
  * of various info about parents.  We then use this info to calculate the
  * dominators, using union-find structures to link together the DFS info,
@@ -165,7 +165,6 @@ public final class Dominators {
      * Performs dominator/post-dominator calculation for the control
      * flow graph.
      *
-     * @param meth {@code non-null;} method to analyze
      */
     private void run() {
         mod.agus.jcoderz.dx.ssa.SsaBasicBlock root = postdom

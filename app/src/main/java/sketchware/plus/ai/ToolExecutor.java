@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Optimized tool execution with parallel read operations, result caching, and adaptive rate limiting.
- * 
+ * <p>
  * Strategy:
  * - Read-only tools (list_*, get_*, search_*, read_*, web_*) execute in parallel
  * - Write tools (add_*, apply_*, inject_*, etc.) execute sequentially to prevent conflicts

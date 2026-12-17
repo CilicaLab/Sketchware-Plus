@@ -665,7 +665,7 @@ public final class DexMerger {
 
     /**
      * Copy annotation sets from each input to the output.
-     *
+     * <p>
      * TODO: this may write multiple copies of the same annotation set.
      * We should shrink the output by merging rather than unioning
      */

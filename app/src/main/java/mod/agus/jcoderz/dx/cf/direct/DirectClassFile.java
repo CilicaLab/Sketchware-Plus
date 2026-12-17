@@ -48,10 +48,10 @@ public class DirectClassFile implements ClassFile {
 
     /**
      * minimum {@code .class} file major version
-     *
+     * <p>
      * See http://en.wikipedia.org/wiki/Java_class_file for an up-to-date
      * list of version numbers. Currently known (taken from that table) are:
-     *
+     * <p>
      *     Java SE 9 = 53 (0x35 hex),
      *     Java SE 8 = 52 (0x34 hex),
      *     Java SE 7 = 51 (0x33 hex),
@@ -61,7 +61,7 @@ public class DirectClassFile implements ClassFile {
      *     JDK 1.3 = 47 (0x2F hex),
      *     JDK 1.2 = 46 (0x2E hex),
      *     JDK 1.1 = 45 (0x2D hex).
-     *
+     * <p>
      * Valid ranges are typically of the form
      * "A.0 through B.C inclusive" where A <= B and C >= 0,
      * which is why we don't have a CLASS_FILE_MIN_MINOR_VERSION.
@@ -70,7 +70,7 @@ public class DirectClassFile implements ClassFile {
 
     /**
      * maximum {@code .class} file major version
-     *
+     * <p>
      * Note: if you change this, please change "java.class.version" in System.java.
      */
     private static final int CLASS_FILE_MAX_MAJOR_VERSION = 53;

@@ -680,7 +680,7 @@ public final class SsaBasicBlock {
      * Ensures that all move operations in this block occur such that
      * reads of any register happen before writes to that register.
      * NOTE: caller is expected to returnSpareRegisters()!
-     *
+     * <p>
      * TODO: See Briggs, et al "Practical Improvements to the Construction and
      * Destruction of Static Single Assignment Form" section 5. a) This can
      * be done in three passes.

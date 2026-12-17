@@ -170,7 +170,7 @@ public abstract class SsaInsn implements ToHuman, Cloneable {
 
     /**
      * Returns the Rop opcode for this insn, or null if this is a phi insn.
-     *
+     * <p>
      * TODO: Move this up into NormalSsaInsn.
      *
      * @return {@code null-ok;} Rop opcode if there is one.
@@ -180,7 +180,7 @@ public abstract class SsaInsn implements ToHuman, Cloneable {
     /**
      * Returns the original Rop insn for this insn, or null if this is
      * a phi insn.
-     *
+     * <p>
      * TODO: Move this up into NormalSsaInsn.
      *
      * @return {@code null-ok;} Rop insn if there is one.
@@ -218,7 +218,7 @@ public abstract class SsaInsn implements ToHuman, Cloneable {
 
     /**
      * Transform back to ROP form.
-     *
+     * <p>
      * TODO: Move this up into NormalSsaInsn.
      *
      * @return {@code non-null;} a ROP representation of this instruction, with

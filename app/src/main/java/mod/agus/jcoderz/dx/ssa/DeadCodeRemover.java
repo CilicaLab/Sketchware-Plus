@@ -25,7 +25,7 @@ import mod.agus.jcoderz.dx.rop.code.RegisterSpecList;
 
 /**
  * A variation on Appel Algorithm 19.12 "Dead code elimination in SSA form".
- *
+ * <p>
  * TODO this algorithm is more efficient if run in reverse from exit
  * block to entry block.
  */

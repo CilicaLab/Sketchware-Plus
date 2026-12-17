@@ -31,7 +31,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *  - Google Gemini Web & Mobile App (Connected Apps / Custom apps / Developer Mode)
  *  - Google Gemini Enterprise & Gemini CLI
  *  - Claude Web / Claude Desktop / ChatGPT / Cursor / Windsurf
- *
+ * <p>
  * Implements:
  *  - RFC 9728 Protected Resource Metadata (/.well-known/oauth-protected-resource[/mcp])
  *  - RFC 8414 Authorization Server Metadata (/.well-known/oauth-authorization-server)

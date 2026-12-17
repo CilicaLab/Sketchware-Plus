@@ -119,7 +119,7 @@ public class SsaConverter {
 
     /**
      * See Appel section 19.1:
-     *
+     * <p>
      * Converts CFG into "edge-split" form, such that each node either a
      * unique successor or unique predecessor.<p>
      *
@@ -288,7 +288,7 @@ public class SsaConverter {
 
     /**
      * See Appel algorithm 19.6:
-     *
+     * <p>
      * Place Phi functions in appropriate locations.
      *
      * @param ssaMeth {@code non-null;} method to process.

@@ -28,7 +28,7 @@ import mod.agus.jcoderz.dx.rop.code.RegisterSpecSet;
  * Code to figure out which local variables are active at which points in
  * a method. Stolen and retrofitted from
  * LocalVariableExtractor
- *
+ * <p>
  * TODO remove this. Allow Rop-form LocalVariableInfo to be passed in,
  * converted, and adapted through edge-splitting.
  */

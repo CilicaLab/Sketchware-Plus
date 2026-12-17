@@ -463,7 +463,7 @@ public abstract class DalvInsn {
     /**
      * Helper which returns the string form of the associated constants
      * for inclusion in a human oriented listing dump.
-     *
+     * <p>
      * This method is only implemented for instructions with one or more
      * constants.
      *
@@ -476,7 +476,7 @@ public abstract class DalvInsn {
     /**
      * Helper which returns the comment form of the associated constants
      * for inclusion in a human oriented listing dump.
-     *
+     * <p>
      * This method is only implemented for instructions with one or more
      * constants.
      *

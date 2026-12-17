@@ -85,7 +85,7 @@ public final class SsaMethod {
      * "back-convert mode". Set during back-conversion when registers
      * are about to be mapped into a non-SSA namespace. When true,
      * use and def lists are unavailable.
-     *
+     * <p>
      * TODO: Remove this mode, and place the functionality elsewhere
      */
     private boolean backMode;

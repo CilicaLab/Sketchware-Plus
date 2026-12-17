@@ -31,7 +31,7 @@ import sketchware.plus.utility.SketchwareUtil;
 /**
  * The core engine of the autonomous SK Assistant.
  * Handles the "Thought -> Tool Call -> Execution -> Result" loop with optimized execution.
- * 
+ * <p>
  * Improvements:
  * - ToolExecutor runs read-only tools in parallel for speed
  * - Tool results are cached to avoid redundant API calls
@@ -255,7 +255,7 @@ public class ToolOrchestrator {
                 mainHandler.post(() -> {
                     fragment.updateCurrentModelBadge();
 
-                   /** fragment.addSystemMessage("Rate limit reached (>10s). Switched active model to " + newModel);***/
+                   /* fragment.addSystemMessage("Rate limit reached (>10s). Switched active model to " + newModel);***/
                 });
             }
 

@@ -27,7 +27,7 @@ import mod.agus.jcoderz.dx.ssa.back.InterferenceGraph;
 /**
  * A register mapper that keeps track of the accumulated interference
  * information for the registers in the new namespace.
- *
+ * <p>
  * Please note that this mapper requires that the old namespace does not
  * have variable register widths/categories, and the new namespace does.
  */
@@ -36,7 +36,7 @@ public class InterferenceRegisterMapper extends BasicRegisterMapper {
      * Array of interference sets. ArrayList is indexed by new namespace
      * and BitIntSet's are indexed by old namespace.  The list expands
      * as needed and missing items are assumed to interfere with nothing.
-     *
+     * <p>
      * Bit sets are always used here, unlike elsewhere, because the max
      * size of this matrix will be (countSsaRegs * countRopRegs), which may
      * grow to hundreds of K but not megabytes.

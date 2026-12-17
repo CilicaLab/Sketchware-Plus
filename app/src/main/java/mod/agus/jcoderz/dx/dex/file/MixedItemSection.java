@@ -33,7 +33,7 @@ import java.util.TreeMap;
  * A section of a {@code .dex} file which consists of a sequence of
  * {@link mod.agus.jcoderz.dx.dex.file.OffsettedItem} objects, which may each be of a different concrete
  * class and/or size.
- *
+ * <p>
  * <b>Note:</b> It is invalid for an item in an instance of this class to
  * have a larger alignment requirement than the alignment of this instance.
  */

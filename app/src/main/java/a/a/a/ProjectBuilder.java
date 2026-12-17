@@ -1175,10 +1175,10 @@ public class ProjectBuilder {
      * @throws By If anything goes wrong while extracting
      */
     public void maybeExtractAapt2() throws By {
-        if (aapt2Binary != null && aapt2Binary.exists() && aapt2Binary.getName().equals("libaapt2.so")) {
+        if (aapt2Binary != null && aapt2Binary.exists()) {
             boolean executableSet = aapt2Binary.setExecutable(true, false);
             if (!executableSet) {
-                LogUtil.w(TAG, "File.setExecutable returned false for native lib " + aapt2Binary.getAbsolutePath());
+                LogUtil.w(TAG, "File.setExecutable returned false for aapt2 binary " + aapt2Binary.getAbsolutePath());
             }
             try {
                 Os.chmod(aapt2Binary.getAbsolutePath(), 0755);

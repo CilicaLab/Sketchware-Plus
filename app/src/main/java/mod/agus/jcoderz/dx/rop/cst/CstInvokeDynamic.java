@@ -174,7 +174,7 @@ public final class CstInvokeDynamic extends Constant {
 
     /**
      * Sets the declaring class of this instance.
-     *
+     * <p>
      * This is a set-once property.
      *
      * @param declaringClass {@code non-null;} the declaring class
@@ -199,7 +199,7 @@ public final class CstInvokeDynamic extends Constant {
 
     /**
      * Sets the call site associated with this instance.
-     *
+     * <p>
      * This is set-once property.
      *
      * @param callSite {@code non-null;} the call site created for this instance

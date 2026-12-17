@@ -30,7 +30,7 @@ public class LocalItem implements Comparable<LocalItem> {
 
     /**
      * Make a new item. If both name and signature are null, null is returned.
-     *
+     * <p>
      * TODO: intern these
      *
      * @param name {@code null-ok;} local variable name

@@ -74,7 +74,7 @@ public final class CallSiteIdsSection extends UniformItemSection {
 
     /**
      * Interns a call site into this instance.
-     *
+     * <p>
      * This method is synchronized as it is called during class file translation which runs
      * concurrently on a per class basis.
      *
@@ -96,7 +96,7 @@ public final class CallSiteIdsSection extends UniformItemSection {
 
     /**
      * Adds an association between call site constant and its DEX file representation.
-     *
+     * <p>
      * This method is not synchronized as it is called during DEX file writing which happens
      * concurrently on a per DEX file basis and this information per DEX file.
      *
@@ -115,7 +115,7 @@ public final class CallSiteIdsSection extends UniformItemSection {
 
     /**
      * Gets the DEX file representation of a call site associated with a call site constant.
-     *
+     * <p>
      * This method is not synchronized as it is called during DEX file writing which happens
      * concurrently on a per DEX file basis and this information per DEX file.
      *

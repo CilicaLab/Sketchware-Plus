@@ -24,7 +24,7 @@ import java.util.Arrays;
 /**
  * Wrapper for a {@code byte[]}, which provides read-only access and
  * can "reveal" a partial slice of the underlying array.
- *
+ * <p>
  * <b>Note:</b> Multibyte accessors all use big-endian order.
  */
 public final class ByteArray {

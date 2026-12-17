@@ -85,7 +85,7 @@ public class EscapeAnalysis {
     /**
      * Lattice values used to indicate escape state for an object. Analysis can
      * only raise escape state values, not lower them.
-     *
+     * <p>
      * TOP - Used for objects that haven't been analyzed yet
      * NONE - Object does not escape, and is eligible for scalar replacement.
      * METHOD - Object remains local to method, but can't be scalar replaced.
