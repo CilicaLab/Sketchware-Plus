@@ -62,7 +62,7 @@ public class McpManagerActivity extends BaseAppCompatActivity
             getSupportActionBar().setTitle(R.string.mcp_manager_title);
             getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         }
-        binding.toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        binding.toolbar.setNavigationOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
 
         adapter = new ActionLogAdapter(this::confirmAndUndo);
         binding.actionLogRecycler.setLayoutManager(new LinearLayoutManager(this));

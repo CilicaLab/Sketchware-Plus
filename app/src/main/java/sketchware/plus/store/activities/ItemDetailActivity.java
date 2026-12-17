@@ -9,6 +9,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.IntentCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -94,7 +95,7 @@ public class ItemDetailActivity extends AppCompatActivity {
         repository = RepositoryProvider.getRepository(this);
 
         if (getIntent().hasExtra(EXTRA_STORE_ITEM)) {
-            currentItem = (StoreItem) getIntent().getSerializableExtra(EXTRA_STORE_ITEM);
+            currentItem = IntentCompat.getSerializableExtra(getIntent(), EXTRA_STORE_ITEM, StoreItem.class);
         }
         if (getIntent().hasExtra(EXTRA_ITEM_ID)) {
             itemId = getIntent().getStringExtra(EXTRA_ITEM_ID);

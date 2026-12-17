@@ -11,6 +11,7 @@ import android.view.View;
 import android.widget.Toast;
 
 import com.besome.sketch.beans.ProjectResourceBean;
+import androidx.core.content.IntentCompat;
 import com.besome.sketch.lib.base.BaseDialogActivity;
 
 import a.a.a.Np;
@@ -62,7 +63,10 @@ public class AddFontActivity extends BaseDialogActivity implements View.OnClickL
         fontNameValidator = new FontNameValidator(this, binding.tiInput, uq.b, intent.getStringArrayListExtra("font_names"));
         if (intent.getIntExtra("request_code", -1) == 272) {
             e(Helper.getResString(R.string.design_manager_font_title_edit_font));
-            binding.edInput.setText(((ProjectResourceBean) intent.getParcelableExtra("resource_bean")).resName);
+            ProjectResourceBean resBean = IntentCompat.getParcelableExtra(intent, "resource_bean", ProjectResourceBean.class);
+            if (resBean != null) {
+                binding.edInput.setText(resBean.resName);
+            }
             binding.addToCollectionCheckbox.setEnabled(false);
         }
         addBasicTextChangedListener(binding.edInput, str -> {

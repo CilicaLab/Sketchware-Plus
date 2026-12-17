@@ -4,9 +4,11 @@ import android.app.Activity;
 import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
@@ -58,15 +60,7 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
 
     @Override
     public void onBackPressed() {
-        if (projectImagesFragment.isSelecting) {
-            projectImagesFragment.a(false);
-        } else if (collectionImagesFragment.isSelecting()) {
-            collectionImagesFragment.unselectAll();
-            binding.layoutBtnImport.setVisibility(View.GONE);
-        } else {
-            k();
-            new Handler().postDelayed(() -> new SaveImagesAsyncTask(this).execute(), 500L);
-        }
+        getOnBackPressedDispatcher().onBackPressed();
     }
 
     @Override
@@ -74,6 +68,21 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
         super.onCreate(savedInstanceState);
         binding = ManageImageBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (projectImagesFragment != null && projectImagesFragment.isSelecting) {
+                    projectImagesFragment.a(false);
+                } else if (collectionImagesFragment != null && collectionImagesFragment.isSelecting()) {
+                    collectionImagesFragment.unselectAll();
+                    binding.layoutBtnImport.setVisibility(View.GONE);
+                } else {
+                    k();
+                    new Handler(Looper.getMainLooper()).postDelayed(() -> new SaveImagesAsyncTask(ManageImageActivity.this).execute(), 500L);
+                }
+            }
+        });
 
         if (!super.isStoragePermissionGranted()) {
             finish();

@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.view.View;
 
 import com.besome.sketch.beans.ProjectResourceBean;
+import androidx.core.content.IntentCompat;
 import com.besome.sketch.lib.base.BaseDialogActivity;
 
 import java.io.File;
@@ -40,9 +41,9 @@ public class AddFontCollectionActivity extends BaseDialogActivity implements Vie
         b(getString(R.string.common_word_cancel));
 
         Intent intent = getIntent();
-        projectResourceBeanArrayList = intent.getParcelableArrayListExtra("fonts");
+        projectResourceBeanArrayList = IntentCompat.getParcelableArrayListExtra(intent, "fonts", ProjectResourceBean.class);
         requestCode = intent.getIntExtra("request_code", -1);
-        projectResourceBean = intent.getParcelableExtra("edit_target");
+        projectResourceBean = IntentCompat.getParcelableExtra(intent, "edit_target", ProjectResourceBean.class);
 
         binding.addToCollectionCheckbox.setVisibility(View.GONE);
         binding.buttonsHolder.setVisibility(View.GONE);

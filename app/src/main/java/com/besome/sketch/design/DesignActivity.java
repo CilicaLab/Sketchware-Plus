@@ -35,6 +35,7 @@ import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -43,6 +44,7 @@ import androidx.appcompat.widget.Toolbar;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.IntentCompat;
 
 import sketchware.plus.utility.ProjectAppNameSyncManager;
 import androidx.core.content.FileProvider;
@@ -264,7 +266,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
     public final ActivityResultLauncher<Intent> changeOpenFile = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
         if (result.getResultCode() == Activity.RESULT_OK) {
             assert result.getData() != null;
-            projectFile = result.getData().getParcelableExtra("project_file");
+            projectFile = IntentCompat.getParcelableExtra(result.getData(), "project_file", ProjectFileBean.class);
             refresh();
         }
     });
@@ -639,6 +641,10 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
 
     @Override
     public void onBackPressed() {
+        handleDesignActivityBackPressed();
+    }
+
+    public void handleDesignActivityBackPressed() {
         if (drawer.isDrawerOpen(GravityCompat.END)) {
             drawer.closeDrawer(GravityCompat.END);
         } else if (viewTabAdapter != null && viewTabAdapter.isPropertyViewVisible()) {
@@ -908,6 +914,13 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         } else {
             registerReceiver(buildCancelReceiver, filter);
         }
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleDesignActivityBackPressed();
+            }
+        });
     }
 
     public boolean isBuildingActive() {

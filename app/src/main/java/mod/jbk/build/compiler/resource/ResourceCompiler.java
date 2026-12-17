@@ -3,7 +3,9 @@ package mod.jbk.build.compiler.resource;
 import static com.besome.sketch.Config.VAR_DEFAULT_TARGET_SDK_VERSION;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.os.Build;
 
 import java.io.File;
 import java.io.IOException;
@@ -368,8 +370,13 @@ public class ResourceCompiler {
             if (cachedCompiledResources.exists()) {
                 try {
                     Context context = SketchApplication.getContext();
-                    return context.getPackageManager().getPackageInfo(context.getPackageName(), 0)
-                            .lastUpdateTime > cachedCompiledResources.lastModified();
+                    PackageInfo info;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        info = context.getPackageManager().getPackageInfo(context.getPackageName(), PackageManager.PackageInfoFlags.of(0));
+                    } else {
+                        info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+                    }
+                    return info.lastUpdateTime > cachedCompiledResources.lastModified();
                 } catch (PackageManager.NameNotFoundException e) {
                     LogUtil.e(TAG + ":iBILRN", "Couldn't get package info about ourselves: " + e.getMessage(), e);
                 }

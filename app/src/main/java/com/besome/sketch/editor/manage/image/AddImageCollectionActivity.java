@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.view.View;
 import android.view.animation.AnimationUtils;
@@ -15,6 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.besome.sketch.beans.ProjectResourceBean;
+import androidx.core.content.IntentCompat;
 import com.besome.sketch.lib.base.BaseDialogActivity;
 import com.besome.sketch.lib.ui.EasyDeleteEditText;
 
@@ -132,9 +134,9 @@ public class AddImageCollectionActivity extends BaseDialogActivity implements Vi
         d(getString(R.string.common_word_save));
         setContentView(R.layout.manage_image_add);
         Intent intent = getIntent();
-        images = intent.getParcelableArrayListExtra("images");
+        images = IntentCompat.getParcelableArrayListExtra(intent, "images", ProjectResourceBean.class);
         sc_id = intent.getStringExtra("sc_id");
-        editTarget = intent.getParcelableExtra("edit_target");
+        editTarget = IntentCompat.getParcelableExtra(intent, "edit_target", ProjectResourceBean.class);
         if (editTarget != null) {
             editing = true;
         }
@@ -209,7 +211,7 @@ public class AddImageCollectionActivity extends BaseDialogActivity implements Vi
 
     private void save() {
         if (a(imageNameValidator)) {
-            new Handler().postDelayed(() -> {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 k();
                 new SaveAsyncTask(this).execute();
             }, 500L);

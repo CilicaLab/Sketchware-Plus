@@ -16,6 +16,7 @@ import android.widget.NumberPicker;
 import android.widget.TextView;
 
 import androidx.core.content.FileProvider;
+import androidx.core.content.IntentCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.transition.AutoTransition;
 import androidx.transition.TransitionManager;
@@ -215,8 +216,9 @@ public class MyProjectSettingActivity extends BaseAppCompatActivity implements V
         super.onActivityResult(requestCode, resultCode, data);
 
         if (requestCode == REQUEST_CODE_CREATE_ICON && resultCode == RESULT_OK && data != null) {
-            if (data.getParcelableExtra("appIco") != null) {
-                icon = data.getParcelableExtra("appIco");
+            Bitmap appIcon = IntentCompat.getParcelableExtra(data, "appIco", Bitmap.class);
+            if (appIcon != null) {
+                icon = appIcon;
 
                 isIconAdaptive = data.getBooleanExtra("isIconAdaptive", false);
                 binding.appIcon.setImageBitmap(icon);

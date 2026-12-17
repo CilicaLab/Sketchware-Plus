@@ -6,10 +6,12 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.widget.LinearLayout;
 
 import androidx.annotation.Nullable;
+import androidx.core.content.IntentCompat;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -221,9 +223,9 @@ public class ManageLibraryActivity extends BaseAppCompatActivity implements View
         if (resultCode == RESULT_OK) {
             switch (requestCode) {
                 case REQUEST_CODE_FIREBASE_ACTIVITY:
-                    ProjectLibraryBean libraryBean = data.getParcelableExtra("firebase");
+                    ProjectLibraryBean libraryBean = IntentCompat.getParcelableExtra(data, "firebase", ProjectLibraryBean.class);
                     initializeLibrary(libraryBean);
-                    if (libraryBean.useYn.equals("Y") && !compatLibraryBean.useYn.equals("Y")) {
+                    if (libraryBean != null && libraryBean.useYn.equals("Y") && !compatLibraryBean.useYn.equals("Y")) {
                         libraryBean = compatLibraryBean;
                         libraryBean.useYn = "Y";
                         initializeLibrary(libraryBean);
@@ -232,15 +234,15 @@ public class ManageLibraryActivity extends BaseAppCompatActivity implements View
                     break;
 
                 case REQUEST_CODE_APPCOMPAT_ACTIVITY, REQUEST_CODE_MATERIAL3_ACTIVITY:
-                    initializeLibrary(data.getParcelableExtra("compat"));
+                    initializeLibrary(IntentCompat.getParcelableExtra(data, "compat", ProjectLibraryBean.class));
                     break;
 
                 case REQUEST_CODE_ADMOB_ACTIVITY:
-                    initializeLibrary(data.getParcelableExtra("admob"));
+                    initializeLibrary(IntentCompat.getParcelableExtra(data, "admob", ProjectLibraryBean.class));
                     break;
 
                 case REQUEST_CODE_GOOGLE_MAPS_ACTIVITY:
-                    initializeLibrary(data.getParcelableExtra("google_map"));
+                    initializeLibrary(IntentCompat.getParcelableExtra(data, "google_map", ProjectLibraryBean.class));
                     break;
 
                 case REQUEST_CODE_CUSTOM_ITEM_LIBRARY_ACTIVITY:
@@ -257,7 +259,7 @@ public class ManageLibraryActivity extends BaseAppCompatActivity implements View
     public void onBackPressed() {
         k();
         try {
-            new Handler().postDelayed(() -> new SaveLibraryTask(this).execute(), 500L);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> new SaveLibraryTask(this).execute(), 500L);
         } catch (Exception e) {
             e.printStackTrace();
             h();

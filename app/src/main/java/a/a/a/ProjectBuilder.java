@@ -138,7 +138,12 @@ public class ProjectBuilder {
         SystemLogPrinter.start();
 
         try {
-            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            PackageInfo info;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                info = context.getPackageManager().getPackageInfo(context.getPackageName(), PackageManager.PackageInfoFlags.of(0));
+            } else {
+                info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            }
 
             LogUtil.d(TAG, "Running Sketchware Plus " + info.versionName + " (" + info.versionCode + ")");
 
@@ -186,7 +191,12 @@ public class ProjectBuilder {
 
             long lastAppUpdate = 0;
             try {
-                PackageInfo pInfo = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+                PackageInfo pInfo;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pInfo = context.getPackageManager().getPackageInfo(context.getPackageName(), PackageManager.PackageInfoFlags.of(0));
+                } else {
+                    pInfo = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+                }
                 lastAppUpdate = pInfo.lastUpdateTime;
             } catch (Throwable ignored) {
             }

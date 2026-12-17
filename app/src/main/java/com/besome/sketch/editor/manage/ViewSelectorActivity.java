@@ -8,6 +8,7 @@ import android.view.ViewGroup;
 import android.view.animation.OvershootInterpolator;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.IntentCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.besome.sketch.beans.ProjectFileBean;
@@ -79,13 +80,13 @@ public class ViewSelectorActivity extends BaseAppCompatActivity {
         switch (requestCode) {
             case 264:
                 if (resultCode == RESULT_OK) {
-                    ProjectFileBean projectFile = data.getParcelableExtra("project_file");
+                    ProjectFileBean projectFile = IntentCompat.getParcelableExtra(data, "project_file", ProjectFileBean.class);
                     jC.b(sc_id).a(projectFile);
                     if (projectFile.hasActivityOption(ProjectFileBean.OPTION_ACTIVITY_DRAWER)) {
                         jC.b(sc_id).a(2, projectFile.getDrawerName());
                     }
                     if (data.hasExtra("preset_views")) {
-                        a(projectFile, data.getParcelableArrayListExtra("preset_views"));
+                        a(projectFile, IntentCompat.getParcelableArrayListExtra(data, "preset_views", ViewBean.class));
                     }
                     jC.b(sc_id).j();
                     jC.b(sc_id).l();
@@ -94,7 +95,7 @@ public class ViewSelectorActivity extends BaseAppCompatActivity {
                 break;
             case 265:
                 if (resultCode == RESULT_OK) {
-                    ProjectFileBean projectFile = data.getParcelableExtra("project_file");
+                    ProjectFileBean projectFile = IntentCompat.getParcelableExtra(data, "project_file", ProjectFileBean.class);
                     ProjectFileBean activity = jC.b(sc_id).b().get(viewSelectorAdapter.selectedItem);
                     activity.keyboardSetting = projectFile.keyboardSetting;
                     activity.orientation = projectFile.orientation;
@@ -118,10 +119,10 @@ public class ViewSelectorActivity extends BaseAppCompatActivity {
                 break;
             case 266:
                 if (resultCode == RESULT_OK) {
-                    ProjectFileBean projectFile = data.getParcelableExtra("project_file");
+                    ProjectFileBean projectFile = IntentCompat.getParcelableExtra(data, "project_file", ProjectFileBean.class);
                     jC.b(sc_id).a(projectFile);
                     if (data.hasExtra("preset_views")) {
-                        a(projectFile, data.getParcelableArrayListExtra("preset_views"));
+                        a(projectFile, IntentCompat.getParcelableArrayListExtra(data, "preset_views", ViewBean.class));
                     }
                     jC.b(sc_id).j();
                     jC.b(sc_id).l();
@@ -130,7 +131,7 @@ public class ViewSelectorActivity extends BaseAppCompatActivity {
                 break;
             case 276:
                 if (resultCode == RESULT_OK) {
-                    ProjectFileBean presetData = data.getParcelableExtra("preset_data");
+                    ProjectFileBean presetData = IntentCompat.getParcelableExtra(data, "preset_data", ProjectFileBean.class);
                     ProjectFileBean activity = jC.b(sc_id).b().get(viewSelectorAdapter.selectedItem);
                     activity.keyboardSetting = presetData.keyboardSetting;
                     activity.orientation = presetData.orientation;
@@ -150,7 +151,7 @@ public class ViewSelectorActivity extends BaseAppCompatActivity {
             case 277:
             case 278:
                 if (resultCode == RESULT_OK) {
-                    ProjectFileBean presetData = data.getParcelableExtra("preset_data");
+                    ProjectFileBean presetData = IntentCompat.getParcelableExtra(data, "preset_data", ProjectFileBean.class);
                     ProjectFileBean customView = jC.b(sc_id).c().get(viewSelectorAdapter.selectedItem);
                     a(presetData, customView, requestCode);
                     jC.b(sc_id).j();

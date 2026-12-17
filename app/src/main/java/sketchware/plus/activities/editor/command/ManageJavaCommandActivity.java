@@ -101,7 +101,7 @@ public class ManageJavaCommandActivity extends BaseAppCompatActivity {
         binding.toolbar.setNavigationOnClickListener(
                 v -> {
                     if (!mB.a()) {
-                        onBackPressed();
+                        getOnBackPressedDispatcher().onBackPressed();
                     }
                 });
         binding.fab.setOnClickListener(v -> dialog(false, 0));

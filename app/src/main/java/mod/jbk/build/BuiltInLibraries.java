@@ -2,6 +2,8 @@ package mod.jbk.build;
 
 import android.content.Context;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
 
@@ -929,7 +931,12 @@ public class BuiltInLibraries {
     private static String currentStamp(String archiveName) {
         try {
             Context context = SketchApplication.getContext();
-            PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            PackageInfo info;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                info = context.getPackageManager().getPackageInfo(context.getPackageName(), PackageManager.PackageInfoFlags.of(0));
+            } else {
+                info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            }
             long assetSize = 0;
             try (InputStream is = context.getAssets().open(ASSET_BASE + archiveName)) {
                 assetSize = is.available();

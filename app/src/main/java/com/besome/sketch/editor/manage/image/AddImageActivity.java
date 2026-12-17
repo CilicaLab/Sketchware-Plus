@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.view.View;
 import android.view.animation.AnimationUtils;
@@ -16,6 +17,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.besome.sketch.beans.ProjectResourceBean;
+import androidx.core.content.IntentCompat;
 import com.besome.sketch.lib.base.BaseDialogActivity;
 import com.besome.sketch.lib.ui.EasyDeleteEditText;
 
@@ -140,10 +142,10 @@ public class AddImageActivity extends BaseDialogActivity implements View.OnClick
         d(getString(R.string.common_word_save));
         setContentView(R.layout.manage_image_add);
         Intent intent = getIntent();
-        existingImages = intent.getParcelableArrayListExtra("images");
+        existingImages = IntentCompat.getParcelableArrayListExtra(intent, "images", ProjectResourceBean.class);
         sc_id = intent.getStringExtra("sc_id");
         dir_path = intent.getStringExtra("dir_path");
-        image = intent.getParcelableExtra("edit_target");
+        image = IntentCompat.getParcelableExtra(intent, "edit_target", ProjectResourceBean.class);
         if (image != null) {
             editing = true;
         }
@@ -216,7 +218,7 @@ public class AddImageActivity extends BaseDialogActivity implements View.OnClick
 
     private void save() {
         if (a(O)) {
-            new Handler().postDelayed(() -> {
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 k();
                 new SaveAsyncTask(this).execute();
             }, 500L);

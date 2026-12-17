@@ -15,7 +15,9 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
+import androidx.core.content.IntentCompat;
 import androidx.appcompat.widget.Toolbar;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.ViewPropertyAnimatorCompat;
@@ -157,6 +159,14 @@ public class PropertyActivity extends BaseAppCompatActivity implements Kw {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.property);
 
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                propertyItems.i(viewBean);
+                o();
+            }
+        });
+
         content = findViewById(R.id.content);
         CustomScrollView scrollView = findViewById(R.id.scroll_view);
         RecyclerView propertyGroupList = findViewById(R.id.property_group_list);
@@ -189,8 +199,8 @@ public class PropertyActivity extends BaseAppCompatActivity implements Kw {
             viewBean = savedInstanceState.getParcelable("bean");
         } else {
             sc_id = getIntent().getStringExtra("sc_id");
-            projectFileBean = getIntent().getParcelableExtra("project_file");
-            viewBean = getIntent().getParcelableExtra("bean");
+            projectFileBean = IntentCompat.getParcelableExtra(getIntent(), "project_file", ProjectFileBean.class);
+            viewBean = IntentCompat.getParcelableExtra(getIntent(), "bean", ViewBean.class);
         }
 
         String viewId;

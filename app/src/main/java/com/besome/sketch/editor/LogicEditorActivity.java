@@ -13,6 +13,7 @@ import android.media.SoundPool;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Parcelable;
 import android.os.Vibrator;
 import android.text.Editable;
@@ -47,7 +48,9 @@ import android.widget.TextView;
 import android.widget.Toast;
 import android.os.Build;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.core.content.IntentCompat;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.widget.Toolbar;
@@ -162,7 +165,7 @@ import com.besome.sketch.lib.ui.LoadingDialog;
 @SuppressLint({"ClickableViewAccessibility", "RtlHardcoded", "SetTextI18n", "DefaultLocale"})
 public class LogicEditorActivity extends BaseAppCompatActivity implements View.OnClickListener, Vs, View.OnTouchListener, MoreblockImporterDialog.CallBack {
 
-    private final Handler handler = new Handler();
+    private final Handler handler = new Handler(Looper.getMainLooper());
     private final int[] v = new int[2];
     private FirebaseCrashlytics crashlytics;
     public ProjectFileBean M;
@@ -567,7 +570,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
 
     public void L() {
         try {
-            new Handler().postDelayed(() -> new ProjectSaver(this).execute(), 500L);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> new ProjectSaver(this).execute(), 500L);
         } catch (Exception e) {
             if (crashlytics != null) {
                 crashlytics.recordException(e);
@@ -1959,6 +1962,10 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
 
     @Override
     public void onBackPressed() {
+        handleLogicEditorBackPressed();
+    }
+
+    public void handleLogicEditorBackPressed() {
         if (ia) {
             g(false);
             return;
@@ -2037,7 +2044,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
             scId = getIntent().getStringExtra("sc_id");
             id = getIntent().getStringExtra("id");
             eventName = getIntent().getStringExtra("event");
-            parcelable = getIntent().getParcelableExtra("project_file");
+            parcelable = IntentCompat.getParcelableExtra(getIntent(), "project_file", ProjectFileBean.class);
         } else {
             scId = savedInstanceState.getString("sc_id");
             id = savedInstanceState.getString("id");
@@ -2091,6 +2098,13 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
                 v.setSystemGestureExclusionRects(rects);
             });
         }
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                handleLogicEditorBackPressed();
+            }
+        });
     }
 
     @Override

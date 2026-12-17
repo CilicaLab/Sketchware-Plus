@@ -2,8 +2,10 @@ package com.besome.sketch.editor.manage.sound;
 
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.view.ViewGroup;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
@@ -40,20 +42,7 @@ public class ManageSoundActivity extends BaseAppCompatActivity implements ViewPa
 
     @Override
     public void onBackPressed() {
-        if (projectSounds.isSelecting) {
-            projectSounds.setSelecting(false);
-        } else if (collectionSounds.isSelecting()) {
-            collectionSounds.resetSelection();
-        } else {
-            k();
-            try {
-                projectSounds.stopPlayback();
-                collectionSounds.stopPlayback();
-                new Handler().postDelayed(() -> new SaveAsyncTask(this).execute(), 500L);
-            } catch (Exception e) {
-                h();
-            }
-        }
+        getOnBackPressedDispatcher().onBackPressed();
     }
 
     @Override
@@ -62,6 +51,26 @@ public class ManageSoundActivity extends BaseAppCompatActivity implements ViewPa
         if (!super.isStoragePermissionGranted()) {
             finish();
         }
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (projectSounds != null && projectSounds.isSelecting) {
+                    projectSounds.setSelecting(false);
+                } else if (collectionSounds != null && collectionSounds.isSelecting()) {
+                    collectionSounds.resetSelection();
+                } else {
+                    k();
+                    try {
+                        if (projectSounds != null) projectSounds.stopPlayback();
+                        if (collectionSounds != null) collectionSounds.stopPlayback();
+                        new Handler(Looper.getMainLooper()).postDelayed(() -> new SaveAsyncTask(ManageSoundActivity.this).execute(), 500L);
+                    } catch (Exception e) {
+                        h();
+                    }
+                }
+            }
+        });
 
         binding = ManageSoundBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());

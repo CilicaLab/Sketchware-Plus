@@ -15,6 +15,7 @@ import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.content.res.AppCompatResources;
 
 import com.besome.sketch.lib.base.BaseAppCompatActivity;
@@ -385,6 +386,28 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
 
         binding = CodeEditorHsBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (beforeContent.equals(binding.editor.getText().toString())) {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                } else {
+                    MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(SrcCodeEditor.this);
+                    dialog.setIcon(R.drawable.ic_warning_96dp);
+                    dialog.setTitle(Helper.getResString(R.string.common_word_warning));
+                    dialog.setMessage(Helper.getResString(R.string.src_code_editor_unsaved_changes_dialog_warning_message));
+
+                    dialog.setPositiveButton(Helper.getResString(R.string.common_word_exit), (v, which) -> {
+                        v.dismiss();
+                        finish();
+                    });
+                    dialog.setNegativeButton(Helper.getResString(R.string.common_word_cancel), null);
+                    dialog.show();
+                }
+            }
+        });
 
         fromAndroidManifest = getIntent().getBooleanExtra(FLAG_FROM_ANDROID_MANIFEST, false);
         editProjectManifest = getIntent().getBooleanExtra(FLAG_EDIT_PROJECT_MANIFEST, false);
@@ -803,21 +826,7 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
 
     @Override
     public void onBackPressed() {
-        if (beforeContent.equals(binding.editor.getText().toString())) {
-            super.onBackPressed();
-        } else {
-            MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(this);
-            dialog.setIcon(R.drawable.ic_warning_96dp);
-            dialog.setTitle(Helper.getResString(R.string.common_word_warning));
-            dialog.setMessage(Helper.getResString(R.string.src_code_editor_unsaved_changes_dialog_warning_message));
-
-            dialog.setPositiveButton(Helper.getResString(R.string.common_word_exit), (v, which) -> {
-                v.dismiss();
-                finish();
-            });
-            dialog.setNegativeButton(Helper.getResString(R.string.common_word_cancel), null);
-            dialog.show();
-        }
+        super.onBackPressed();
     }
 
     private void loadToolbar() {

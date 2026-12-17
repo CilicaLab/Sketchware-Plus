@@ -263,7 +263,6 @@ public class CanvasStatusBarView extends LinearLayout {
         }
     }
 
-    @SuppressWarnings("deprecation")
     private void checkNetworkStatus() {
         Context context = getContext();
         if (context == null) return;
@@ -274,20 +273,12 @@ public class CanvasStatusBarView extends LinearLayout {
             boolean isWifi = false;
             boolean isCellular = false;
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                Network activeNet = cm.getActiveNetwork();
-                if (activeNet != null) {
-                    NetworkCapabilities caps = cm.getNetworkCapabilities(activeNet);
-                    if (caps != null) {
-                        isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
-                        isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
-                    }
-                }
-            } else {
-                android.net.NetworkInfo info = cm.getActiveNetworkInfo();
-                if (info != null && info.isConnected()) {
-                    isWifi = info.getType() == ConnectivityManager.TYPE_WIFI;
-                    isCellular = info.getType() == ConnectivityManager.TYPE_MOBILE;
+            Network activeNet = cm.getActiveNetwork();
+            if (activeNet != null) {
+                NetworkCapabilities caps = cm.getNetworkCapabilities(activeNet);
+                if (caps != null) {
+                    isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+                    isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
                 }
             }
 
@@ -300,13 +291,11 @@ public class CanvasStatusBarView extends LinearLayout {
     }
 
     /** Real network generation when permission allows it, otherwise no badge (no fake 5G). */
-    @SuppressWarnings("deprecation")
     private String getCellularBadge(Context context) {
         try {
             TelephonyManager tm = (TelephonyManager) context.getSystemService(Context.TELEPHONY_SERVICE);
             if (tm == null) return "";
-            int type = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                    ? tm.getDataNetworkType() : tm.getNetworkType();
+            int type = tm.getDataNetworkType();
             switch (type) {
                 case 20: return "5G";   // NETWORK_TYPE_NR
                 case 13: return "LTE";  // NETWORK_TYPE_LTE

@@ -2,9 +2,11 @@ package com.besome.sketch.editor.manage.font;
 
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
@@ -31,19 +33,7 @@ public class ManageFontActivity extends BaseAppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        if (projectFontsFragment.isSelecting) {
-            projectFontsFragment.setSelectingMode(false);
-        } else if (collectionFontsFragment.isSelecting()) {
-            collectionFontsFragment.resetSelection();
-        } else {
-            k();
-            try {
-                new Handler().postDelayed(() -> new SaveAsyncTask(this).execute(), 500L);
-            } catch (Exception e) {
-                h();
-            }
-        }
-
+        getOnBackPressedDispatcher().onBackPressed();
     }
 
     @Override
@@ -52,6 +42,24 @@ public class ManageFontActivity extends BaseAppCompatActivity {
 
         binding = ManageFontBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (projectFontsFragment != null && projectFontsFragment.isSelecting) {
+                    projectFontsFragment.setSelectingMode(false);
+                } else if (collectionFontsFragment != null && collectionFontsFragment.isSelecting()) {
+                    collectionFontsFragment.resetSelection();
+                } else {
+                    k();
+                    try {
+                        new Handler(Looper.getMainLooper()).postDelayed(() -> new SaveAsyncTask(ManageFontActivity.this).execute(), 500L);
+                    } catch (Exception e) {
+                        h();
+                    }
+                }
+            }
+        });
 
         if (!isStoragePermissionGranted()) {
             finish();

@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import androidx.activity.OnBackPressedCallback;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -404,9 +405,9 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
             if (hasDeletedWidget) {
                 setResult(RESULT_OK);
                 finish();
+            } else {
+                super.onBackPressed();
             }
-
-            super.onBackPressed();
         }
     }
 
@@ -442,6 +443,23 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
 
         setContentView(R.layout.manage_collection);
         initialize();
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (selectingToBeDeletedItems) {
+                    changeDeletingItemsState(false);
+                } else {
+                    if (hasDeletedWidget) {
+                        setResult(RESULT_OK);
+                        finish();
+                    } else {
+                        setEnabled(false);
+                        getOnBackPressedDispatcher().onBackPressed();
+                    }
+                }
+            }
+        });
     }
 
     @Override
