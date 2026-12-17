@@ -78,6 +78,7 @@ android {
         resources.excludes += "license/*"
         resources.excludes += "META-INF/DEPENDENCIES"
         resources.pickFirsts += "api_database/*"
+        jniLibs.useLegacyPackaging = true
     }
 
     compileOptions {

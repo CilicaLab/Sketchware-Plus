@@ -155,7 +155,14 @@ public class ProjectBuilder {
             LogUtil.e(TAG, "Somehow failed to get package info about us!", e);
         }
 
-        aapt2Binary = new File(context.getCacheDir(), "aapt2");
+        File nativeLibAapt2 = new File(context.getApplicationInfo().nativeLibraryDir, "libaapt2.so");
+        LogUtil.w(TAG, "Native AAPT2 path: " + nativeLibAapt2.getAbsolutePath() + " (exists=" + nativeLibAapt2.exists() + ", length=" + nativeLibAapt2.length() + ")");
+        if (nativeLibAapt2.exists() && nativeLibAapt2.length() > 0) {
+            aapt2Binary = nativeLibAapt2;
+        } else {
+            LogUtil.w(TAG, "Native AAPT2 not found in nativeLibraryDir, using cache directory fallback");
+            aapt2Binary = new File(context.getCacheDir(), "aapt2");
+        }
         build_settings = new BuildSettings(yqVar.sc_id);
         this.context = context;
         yq = yqVar;
@@ -1168,10 +1175,29 @@ public class ProjectBuilder {
      * @throws By If anything goes wrong while extracting
      */
     public void maybeExtractAapt2() throws By {
+        if (aapt2Binary != null && aapt2Binary.exists() && aapt2Binary.getName().equals("libaapt2.so")) {
+            boolean executableSet = aapt2Binary.setExecutable(true, false);
+            if (!executableSet) {
+                LogUtil.w(TAG, "File.setExecutable returned false for native lib " + aapt2Binary.getAbsolutePath());
+            }
+            try {
+                Os.chmod(aapt2Binary.getAbsolutePath(), 0755);
+            } catch (Exception ignored) {
+            }
+            return;
+        }
+        File targetBinary = aapt2Binary != null ? aapt2Binary : new File(context.getCacheDir(), "aapt2");
         var abi = Build.SUPPORTED_ABIS[0];
         try {
-            if (hasFileChanged("aapt/aapt2-" + abi, aapt2Binary.getAbsolutePath())) {
-                Os.chmod(aapt2Binary.getAbsolutePath(), S_IRUSR | S_IWUSR | S_IXUSR);
+            hasFileChanged("aapt/aapt2-" + abi, targetBinary.getAbsolutePath());
+            boolean executableSet = targetBinary.setExecutable(true, false);
+            if (!executableSet) {
+                LogUtil.w(TAG, "File.setExecutable returned false for " + targetBinary.getAbsolutePath());
+            }
+            try {
+                Os.chmod(targetBinary.getAbsolutePath(), 0755);
+            } catch (Exception e) {
+                LogUtil.e(TAG, "Failed to chmod AAPT2 binary", e);
             }
         } catch (Exception e) {
             LogUtil.e(TAG, "Failed to extract AAPT2 binaries", e);

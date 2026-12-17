@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.system.Os;
 
 import java.io.File;
 import java.io.IOException;
@@ -113,8 +114,23 @@ public class ResourceCompiler {
             compiledBuiltInLibraryResourcesDirectory = new File(SketchApplication.getContext().getCacheDir(), "compiledLibs");
         }
 
+        private void ensureAapt2Executable() {
+            if (aapt2 != null && aapt2.exists()) {
+                boolean executableSet = aapt2.setExecutable(true, false);
+                if (!executableSet) {
+                    LogUtil.w(TAG, "File.setExecutable returned false for " + aapt2.getAbsolutePath());
+                }
+                try {
+                    Os.chmod(aapt2.getAbsolutePath(), 0755);
+                } catch (Exception e) {
+                    LogUtil.e(TAG, "Failed to chmod aapt2 binary: " + aapt2.getAbsolutePath(), e);
+                }
+            }
+        }
+
         @Override
         public void compile() throws zy, MissingFileException {
+            ensureAapt2Executable();
             String outputPath = buildHelper.yq.binDirectoryPath + File.separator + "res";
             emptyOrCreateDirectory(outputPath);
 

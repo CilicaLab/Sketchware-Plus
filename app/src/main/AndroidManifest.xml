@@ -23,6 +23,7 @@
         android:name=".SketchApplication"
         android:allowBackup="true"
         android:enableOnBackInvokedCallback="true"
+        android:extractNativeLibs="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:appComponentFactory="androidx.core.app.CoreComponentFactory"
