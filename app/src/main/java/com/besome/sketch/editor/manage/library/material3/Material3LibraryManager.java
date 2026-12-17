@@ -8,6 +8,9 @@ import androidx.annotation.StyleRes;
 
 import com.besome.sketch.beans.ProjectLibraryBean;
 
+import java.util.Objects;
+
+import a.a.a.iC;
 import a.a.a.jC;
 import sketchware.plus.R;
 import sketchware.plus.utility.ThemeUtils;
@@ -21,7 +24,14 @@ public class Material3LibraryManager {
 
     public Material3LibraryManager(String sc_id) {
         isEditingState = false;
-        appCombatLibraryBean = jC.c(sc_id).c();
+        ProjectLibraryBean bean = null;
+        if (sc_id != null && !sc_id.trim().isEmpty()) {
+            iC iCVar = jC.c(sc_id);
+            if (iCVar != null) {
+                bean = iCVar.c();
+            }
+        }
+        appCombatLibraryBean = Objects.requireNonNullElseGet(bean, () -> new ProjectLibraryBean(ProjectLibraryBean.PROJECT_LIB_TYPE_COMPAT));
         isAppCompatEnabled = appCombatLibraryBean.isEnabled();
         context = getContext();
     }
@@ -29,15 +39,22 @@ public class Material3LibraryManager {
     public Material3LibraryManager(Context context, String sc_id) {
         this.context = context;
         isEditingState = false;
-        appCombatLibraryBean = jC.c(sc_id).c();
+        ProjectLibraryBean bean = null;
+        if (sc_id != null && !sc_id.trim().isEmpty()) {
+            iC iCVar = jC.c(sc_id);
+            if (iCVar != null) {
+                bean = iCVar.c();
+            }
+        }
+        appCombatLibraryBean = Objects.requireNonNullElseGet(bean, () -> new ProjectLibraryBean(ProjectLibraryBean.PROJECT_LIB_TYPE_COMPAT));
         isAppCompatEnabled = appCombatLibraryBean.isEnabled();
     }
 
     public Material3LibraryManager(ProjectLibraryBean projectLibraryBean) {
         context = getContext();
         isEditingState = true;
-        appCombatLibraryBean = projectLibraryBean;
-        isAppCompatEnabled = projectLibraryBean.isEnabled();
+        appCombatLibraryBean = Objects.requireNonNullElseGet(projectLibraryBean, () -> new ProjectLibraryBean(ProjectLibraryBean.PROJECT_LIB_TYPE_COMPAT));
+        isAppCompatEnabled = appCombatLibraryBean.isEnabled();
     }
 
     public boolean isAppCompatEnabled() {
@@ -57,7 +74,7 @@ public class Material3LibraryManager {
     }
 
     private String safeGetString(String key) {
-        if (appCombatLibraryBean.configurations != null &&
+        if (appCombatLibraryBean != null && appCombatLibraryBean.configurations != null &&
                 appCombatLibraryBean.configurations.containsKey(key) &&
                 appCombatLibraryBean.configurations.get(key) instanceof String keyValue) {
             return keyValue;
@@ -66,7 +83,7 @@ public class Material3LibraryManager {
     }
 
     private boolean safeGetBoolean(String key) {
-        if (appCombatLibraryBean.configurations != null &&
+        if (appCombatLibraryBean != null && appCombatLibraryBean.configurations != null &&
                 appCombatLibraryBean.configurations.containsKey(key) &&
                 appCombatLibraryBean.configurations.get(key) instanceof Boolean keyValue) {
             return keyValue;
@@ -97,8 +114,8 @@ public class Material3LibraryManager {
             return false;
         }
 
-        return getTheme().equals("Dark") ||
-                !getTheme().equals("Light") && ThemeUtils.isDarkThemeEnabled(context);
+        return Objects.equals(getTheme(), "Dark") ||
+                !Objects.equals(getTheme(), "Light") && ThemeUtils.isDarkThemeEnabled(context);
     }
 
     public ProjectLibraryBean getAppCombatLibraryBean() {

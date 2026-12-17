@@ -103,6 +103,9 @@ public class WidgetsCreatorManager {
         } else {
             createWidgetsFile();
         }
+        if (widgetConfigurationsList == null) {
+            widgetConfigurationsList = new ArrayList<>();
+        }
         initializeCategoriesList();
     }
 
@@ -112,7 +115,11 @@ public class WidgetsCreatorManager {
                     FileUtil.readFile(widgetsJsonFilePath),
                     Helper.TYPE_MAP_LIST
             );
-            widgetConfigurationsList.removeIf(this::isInvalidWidget);
+            if (widgetConfigurationsList == null) {
+                widgetConfigurationsList = new ArrayList<>();
+            } else {
+                widgetConfigurationsList.removeIf(this::isInvalidWidget);
+            }
         } catch (Exception e) {
             SketchwareUtil.toastError("Error loading widgets: " + e.getMessage());
             createWidgetsFile();
@@ -128,7 +135,12 @@ public class WidgetsCreatorManager {
         }
 
         try {
-            int typeId = ((Number) widgetData.get("type")).intValue();
+            Number typeObj = (Number) widgetData.get("type");
+            if (typeObj == null) {
+                SketchwareUtil.toastError("Invalid type format for widget: " + widgetData.get("title"));
+                return true;
+            }
+            int typeId = typeObj.intValue();
             if (!availableWidgetsTypes.contains(String.valueOf(typeId))) {
                 SketchwareUtil.toastError("Invalid widget type: " + widgetData.get("title"));
                 return true;
@@ -150,16 +162,28 @@ public class WidgetsCreatorManager {
     private void initializeCategoriesList() {
         allCategories.clear();
         Objects.requireNonNull(allCategories).addAll(mainCategories);
+        if (widgetConfigurationsList == null) {
+            widgetConfigurationsList = new ArrayList<>();
+        }
         for (HashMap<String, Object> map : widgetConfigurationsList) {
-            String Class = map.get("Class").toString();
-            if (!allCategories.contains(Class)) {
-                allCategories.add(Class);
+            if (map != null && map.get("Class") != null) {
+                Object classObj = map.get("Class");
+                if (classObj != null) {
+                    String Class = classObj.toString();
+                    if (!allCategories.contains(Class)) {
+                        allCategories.add(Class);
+                    }
+                }
             }
         }
     }
 
     private void createWidgetsFile() {
-        if (widgetConfigurationsList != null) widgetConfigurationsList.clear();
+        if (widgetConfigurationsList == null) {
+            widgetConfigurationsList = new ArrayList<>();
+        } else {
+            widgetConfigurationsList.clear();
+        }
         FileUtil.writeFile(widgetsJsonFilePath, getGson().toJson(widgetConfigurationsList));
     }
 
@@ -177,13 +201,15 @@ public class WidgetsCreatorManager {
 
         SyntaxScheme.setXMLHighlighter(binding.injectCode);
 
-        if (isEditing) {
+        if (isEditing && position >= 0 && position < widgetConfigurationsList.size()) {
             HashMap<String, Object> map = widgetConfigurationsList.get(position);
-            binding.widgetType.setText(map.get("type").toString());
-            binding.widgetName.setText(map.get("name").toString());
-            binding.widgetTitle.setText(map.get("title").toString());
-            binding.addWidgetTo.setText(map.get("Class").toString());
-            binding.injectCode.setText(map.get("inject").toString());
+            if (map != null) {
+                if (map.get("type") != null) binding.widgetType.setText(String.valueOf(map.get("type")));
+                if (map.get("name") != null) binding.widgetName.setText(String.valueOf(map.get("name")));
+                if (map.get("title") != null) binding.widgetTitle.setText(String.valueOf(map.get("title")));
+                if (map.get("Class") != null) binding.addWidgetTo.setText(String.valueOf(map.get("Class")));
+                if (map.get("inject") != null) binding.injectCode.setText(String.valueOf(map.get("inject")));
+            }
         } else {
             builder.setNeutralButton(Helper.getResString(R.string.common_word_see_more), null);
         }
@@ -310,18 +336,25 @@ public class WidgetsCreatorManager {
                 }.getType();
                 ArrayList<HashMap<String, Object>> importedWidgets = getGson().fromJson(value, listType);
 
-                if (importedWidgets.isEmpty()) {
+                if (importedWidgets == null || importedWidgets.isEmpty()) {
                     SketchwareUtil.toastError(String.format(ERROR_MESSAGE, i + 1));
                     continue;
                 }
 
+                if (widgetConfigurationsList == null) {
+                    widgetConfigurationsList = new ArrayList<>();
+                }
+
                 for (HashMap<String, Object> widget : importedWidgets) {
-                    if (isInvalidWidget(widget)) return;
+                    if (widget == null || isInvalidWidget(widget)) continue;
                     widget.put("position", widgetConfigurationsList.size());
                     widgetConfigurationsList.add(widget);
-                    String widgetClass = widget.get("Class").toString();
-                    if (!allCategories.contains(widgetClass)) {
-                        allCategories.add(widgetClass);
+                    Object classObj = widget.get("Class");
+                    if (classObj != null) {
+                        String widgetClass = classObj.toString();
+                        if (!allCategories.contains(widgetClass)) {
+                            allCategories.add(widgetClass);
+                        }
                     }
                 }
 
@@ -330,7 +363,7 @@ public class WidgetsCreatorManager {
             }
         }
 
-        if (!widgetConfigurationsList.isEmpty()) {
+        if (widgetConfigurationsList != null && !widgetConfigurationsList.isEmpty()) {
             FileUtil.writeFile(widgetsJsonFilePath, getGson().toJson(widgetConfigurationsList));
             viewEditorFragment.e();
             SketchwareUtil.toast("Imported!");
@@ -440,9 +473,10 @@ public class WidgetsCreatorManager {
     }
 
     public void addWidgetsByTitle(String title) {
+        if (widgetConfigurationsList == null) return;
         for (HashMap<String, Object> map : widgetConfigurationsList) {
             try {
-                if (Objects.requireNonNull(map.get("Class")).toString().equals(title)) {
+                if (map != null && map.get("Class") != null && String.valueOf(map.get("Class")).equals(title)) {
                     Object typeObj = map.get("type");
                     if (typeObj instanceof Double) {
                         map.put("type", ((Double) typeObj).intValue());
@@ -485,6 +519,7 @@ public class WidgetsCreatorManager {
             dialog.dismiss();
         });
         dialogBinding.export.setOnClickListener(v -> {
+            if (widgetConfigurationsList == null || position < 0 || position >= widgetConfigurationsList.size()) return;
             HashMap<String, Object> mapToExport = widgetConfigurationsList.get(position);
             String exportFilePath = widgetExportDirectoryPath + mapToExport.get("title") + ".json";
             FileUtil.writeFile(exportFilePath, "[" + getGson().toJson(mapToExport) + "]");
@@ -507,13 +542,18 @@ public class WidgetsCreatorManager {
         dialog.setIcon(R.drawable.ic_mtrl_delete);
         dialog.setMessage(R.string.view_widget_favorites_delete_message);
         dialog.setPositiveButton(R.string.common_word_delete, (v, which) -> {
-            String Class = Objects.requireNonNull(widgetConfigurationsList.get(position).get("Class")).toString();
-            widgetConfigurationsList.remove(position);
-            if (isClassEmpty(Class) && !mainCategories.contains(Class)) {
-                allCategories.remove(Class);
+            if (widgetConfigurationsList != null && position >= 0 && position < widgetConfigurationsList.size()) {
+                Object classObj = widgetConfigurationsList.get(position).get("Class");
+                if (classObj != null) {
+                    String Class = classObj.toString();
+                    widgetConfigurationsList.remove(position);
+                    if (isClassEmpty(Class) && !mainCategories.contains(Class)) {
+                        allCategories.remove(Class);
+                    }
+                    FileUtil.writeFile(widgetsJsonFilePath, getGson().toJson(widgetConfigurationsList));
+                    viewEditorFragment.e();
+                }
             }
-            FileUtil.writeFile(widgetsJsonFilePath, getGson().toJson(widgetConfigurationsList));
-            viewEditorFragment.e();
             v.dismiss();
         });
         dialog.setNegativeButton(R.string.common_word_cancel, null);
@@ -521,8 +561,10 @@ public class WidgetsCreatorManager {
     }
 
     private int getWidgetPosition(int targetPosition) {
+        if (widgetConfigurationsList == null) return -1;
         for (int i = 0; i < widgetConfigurationsList.size(); i++) {
             HashMap<String, Object> widget = widgetConfigurationsList.get(i);
+            if (widget == null) continue;
             Object positionValue = widget.get("position");
 
             if (positionValue != null) {
@@ -536,11 +578,11 @@ public class WidgetsCreatorManager {
     }
 
     private boolean isClassEmpty(String str) {
-        if (!widgetConfigurationsList.isEmpty()) {
+        if (widgetConfigurationsList != null && !widgetConfigurationsList.isEmpty()) {
             for (HashMap<String, Object> map : widgetConfigurationsList) {
-                if (map.containsKey("Class")) {
-                    String classNameValue = (String) map.get("Class");
-                    if (Objects.requireNonNull(classNameValue).equals(str)) {
+                if (map != null && map.containsKey("Class")) {
+                    Object classNameValue = map.get("Class");
+                    if (classNameValue != null && classNameValue.toString().equals(str)) {
                         return false;
                     }
                 }
