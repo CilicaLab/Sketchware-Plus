@@ -32,11 +32,13 @@ import a.a.a.wq;
 import a.a.a.yB;
 import a.a.a.yq;
 import a.a.a.zy;
+import mod.hey.studios.build.BuildSettings;
 import mod.hey.studios.compiler.kotlin.KotlinCompilerBridge;
 import mod.hey.studios.project.proguard.ProguardHandler;
 import mod.hey.studios.project.stringfog.StringfogHandler;
 import mod.jbk.build.BuildProgressReceiver;
 import mod.jbk.build.BuiltInLibraries;
+import mod.jbk.diagnostic.CompileErrorSaver;
 import mod.jbk.diagnostic.MissingFileException;
 import sketchware.plus.R;
 import sketchware.plus.security.SecurityGuardHandler;
@@ -159,6 +161,7 @@ public class BuildService extends Service implements BuildProgressReceiver {
         BuildStatsManager.setResult("Running");
 
         boolean hasError = false;
+        ProjectBuilder builder = null;
         try {
             onProgress("Deleting temporary files...", 1);
             FileUtil.deleteFile(q.projectMyscPath);
@@ -191,7 +194,7 @@ public class BuildService extends Service implements BuildProgressReceiver {
             kC = jC.d(sc_id);
             kC.a(q.assetsPath + File.separator + "fonts");
 
-            ProjectBuilder builder = new ProjectBuilder(this, getApplicationContext(), q);
+            builder = new ProjectBuilder(this, getApplicationContext(), q);
 
             var fileManager = jC.b(sc_id);
             var dataManager = jC.a(sc_id);
@@ -311,6 +314,34 @@ public class BuildService extends Service implements BuildProgressReceiver {
             isStopping = false;
             BuildStatsManager.setTotalTime(System.currentTimeMillis() - buildStartTime);
             
+            if (!hasError && builder != null) {
+                boolean warningsEnabled = !builder.build_settings.getValue(
+                        BuildSettings.SETTING_NO_WARNINGS,
+                        BuildSettings.SETTING_GENERIC_VALUE_TRUE
+                ).equals(BuildSettings.SETTING_GENERIC_VALUE_TRUE);
+
+                if (warningsEnabled) {
+                    StringBuilder warnings = new StringBuilder();
+                    String javaOut = builder.lastJavaCompilerOutput;
+                    String kotlinOut = builder.lastKotlinCompilerOutput;
+                    if (javaOut != null && !javaOut.trim().isEmpty()) {
+                        warnings.append(javaOut);
+                    }
+                    if (kotlinOut != null && !kotlinOut.trim().isEmpty()) {
+                        if (warnings.length() > 0) warnings.append("\n");
+                        warnings.append(kotlinOut);
+                    }
+                    String warningsText = warnings.toString().trim();
+                    if (!warningsText.isEmpty()) {
+                        new CompileErrorSaver(sc_id).writeLogsToFile(warningsText);
+                    } else {
+                        new CompileErrorSaver(sc_id).deleteSavedLogs();
+                    }
+                } else {
+                    new CompileErrorSaver(sc_id).deleteSavedLogs();
+                }
+            }
+
             if (canceled && resultListener != null) {
                 resultListener.onBuildCanceled();
                 FloatingBuildProgressManager.getInstance(this).dismissOverlay();

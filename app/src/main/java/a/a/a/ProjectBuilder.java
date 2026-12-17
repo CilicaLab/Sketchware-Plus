@@ -113,6 +113,8 @@ public class ProjectBuilder {
     private BuildProgressReceiver progressReceiver;
     private boolean buildAppBundle = false;
     private ArrayList<File> dexesToAddButNotMerge = new ArrayList<>();
+    public String lastJavaCompilerOutput = "";
+    public String lastKotlinCompilerOutput = "";
 
     private static final String DX_HINT =
             "\n\nDx can't dex Java 8+ bytecode (lambdas, invokedynamic, interface default/static methods)."
@@ -764,9 +766,10 @@ public class ProjectBuilder {
             args.add(getJavaSourceLevel());
             args.add("-target");
             args.add(getJavaTargetLevel());
-            args.add("-nowarn");
-            if (!build_settings.getValue(BuildSettings.SETTING_NO_WARNINGS,
+            if (build_settings.getValue(BuildSettings.SETTING_NO_WARNINGS,
                     BuildSettings.SETTING_GENERIC_VALUE_TRUE).equals(BuildSettings.SETTING_GENERIC_VALUE_TRUE)) {
+                args.add("-nowarn");
+            } else {
                 args.add("-deprecation");
             }
             args.add("-d");
@@ -792,6 +795,7 @@ public class ProjectBuilder {
             errWriter.flush();
 
             String errOut = errOutputStream.getOut();
+            lastJavaCompilerOutput = errOut;
             String stdOut = outOutputStream.getOut();
             LogUtil.d(TAG, "System.out of Eclipse compiler: " + stdOut);
             if (!errOut.trim().isEmpty()) {

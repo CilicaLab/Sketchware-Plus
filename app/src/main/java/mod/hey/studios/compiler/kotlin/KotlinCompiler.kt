@@ -69,6 +69,7 @@ class KotlinCompiler(
 
         // Log all diagnostics
         LogUtil.d(TAG, "kotlinc MessageCollector: $collector")
+        builder.lastKotlinCompilerOutput = collector.getDiagnostics(areWarningsEnabled())
 
         // kotlinc generates some .kotlin_module files that make D8 fail,
         // delete them for now (?) TODO
@@ -76,7 +77,7 @@ class KotlinCompiler(
 
         if (collector.hasErrors()) {
             LogUtil.e(TAG, "Failed to compile Kotlin files")
-            throw Exception(collector.getDiagnostics(areWarningsEnabled()))
+            throw Exception(builder.lastKotlinCompilerOutput)
         } else {
             LogUtil.d(
                 TAG,
