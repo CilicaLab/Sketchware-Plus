@@ -223,9 +223,7 @@ public class BackupRestoreManager {
                 loadingDialogBinding.tvPercent.setText("0%");
             }
             if (loadingDialogBinding.linearProgressBar != null) {
-                loadingDialogBinding.linearProgressBar.setIndeterminate(false);
-                loadingDialogBinding.linearProgressBar.setMax(100);
-                loadingDialogBinding.linearProgressBar.setProgress(0);
+                loadingDialogBinding.linearProgressBar.setIndeterminate(true);
             }
             if (loadingDialogBinding.progressBar != null) {
                 loadingDialogBinding.progressBar.setIndeterminate(false);
@@ -257,8 +255,7 @@ public class BackupRestoreManager {
                     loadingDialogBinding.tvPercent.setText(progress.percent + "%");
                 }
                 if (loadingDialogBinding.linearProgressBar != null) {
-                    loadingDialogBinding.linearProgressBar.setIndeterminate(false);
-                    loadingDialogBinding.linearProgressBar.setProgress(progress.percent);
+                    loadingDialogBinding.linearProgressBar.setIndeterminate(true);
                 }
                 if (loadingDialogBinding.progressBar != null) {
                     loadingDialogBinding.progressBar.setIndeterminate(false);
@@ -324,9 +321,7 @@ public class BackupRestoreManager {
                 loadingDialogBinding.tvPercent.setText("0%");
             }
             if (loadingDialogBinding.linearProgressBar != null) {
-                loadingDialogBinding.linearProgressBar.setIndeterminate(false);
-                loadingDialogBinding.linearProgressBar.setMax(100);
-                loadingDialogBinding.linearProgressBar.setProgress(0);
+                loadingDialogBinding.linearProgressBar.setIndeterminate(true);
             }
             if (loadingDialogBinding.progressBar != null) {
                 loadingDialogBinding.progressBar.setIndeterminate(false);
@@ -362,8 +357,7 @@ public class BackupRestoreManager {
                     loadingDialogBinding.tvPercent.setText(progress.percent + "%");
                 }
                 if (loadingDialogBinding.linearProgressBar != null) {
-                    loadingDialogBinding.linearProgressBar.setIndeterminate(false);
-                    loadingDialogBinding.linearProgressBar.setProgress(progress.percent);
+                    loadingDialogBinding.linearProgressBar.setIndeterminate(true);
                 }
                 if (loadingDialogBinding.progressBar != null) {
                     loadingDialogBinding.progressBar.setIndeterminate(false);

@@ -47,8 +47,7 @@ public class ProgressDialog {
     public void setProgress(int progress) {
         binding.progressBar.setIndeterminate(false);
         binding.progressBar.setProgress(progress);
-        binding.linearProgressBar.setIndeterminate(false);
-        binding.linearProgressBar.setProgress(progress);
+        binding.linearProgressBar.setIndeterminate(true);
         binding.tvPercent.setVisibility(View.VISIBLE);
         binding.tvPercent.setText(progress + "%");
     }
