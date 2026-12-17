@@ -170,7 +170,7 @@ public final class TunnelManager {
 
     public String getProvider(Context ctx) {
         SharedPreferences sp = ctx.getApplicationContext().getSharedPreferences(PREFS_TUNNEL, Context.MODE_PRIVATE);
-        return sp.getString(KEY_PROVIDER, "cloudflare");
+        return sp.getString(KEY_PROVIDER, "ngrok");
     }
 
     public void saveSettings(Context ctx, String provider, String ngrokToken, String ngrokDomain) {
@@ -316,9 +316,7 @@ public final class TunnelManager {
         }
 
         parallelPool.execute(() -> refreshEdgeIpsInBackground(appCtx));
-        File oldBin = new File(appCtx.getFilesDir(), "cloudflared");
-        if (oldBin.exists()) oldBin.delete();
-        File existingBin = new File(appCtx.getCodeCacheDir(), "cloudflared");
+        File existingBin = new File(appCtx.getFilesDir(), "cloudflared");
         if (!existingBin.exists() || existingBin.length() <= 1_000_000L) {
             getOrStartBinaryFuture(appCtx, false);
         }
@@ -727,6 +725,7 @@ public final class TunnelManager {
 
                     Process proc = pb.start();
                     this.process = proc;
+                    Log.d(TAG_CLOUDFLARE, "Starting cloudflare process with cmd: " + cmd);
 
                     final AtomicBoolean announcedOnline = new AtomicBoolean(false);
                     final AtomicBoolean fatalErrorHit = new AtomicBoolean(false);
@@ -739,6 +738,7 @@ public final class TunnelManager {
                             while ((line = reader.readLine()) != null) {
                                 String trimmed = line.trim();
                                 String lower = trimmed.toLowerCase(Locale.US);
+                                Log.d(TAG_CLOUDFLARE, "[out] " + trimmed);
                                 if (!announcedOnline.get() && (trimmed.contains("Registered tunnel connection")
                                         || (trimmed.contains("Connection ") && lower.contains("registered"))
                                         || (lower.contains("connected") && lower.contains("tunnel")))) {
@@ -750,6 +750,7 @@ public final class TunnelManager {
                                 }
                                 if (!trimmed.isEmpty() && (trimmed.contains("ERR") || lower.contains("error") || lower.contains("failed"))) {
                                     lastErrorLine.set(trimmed);
+                                    Log.e(TAG_CLOUDFLARE, "[error-line] " + trimmed);
                                     if (!announcedOnline.get() && (lower.contains("unauthorized")
                                             || lower.contains("invalid tunnel")
                                             || lower.contains("tunnel not found")
@@ -762,7 +763,8 @@ public final class TunnelManager {
                                     }
                                 }
                             }
-                        } catch (Exception ignored) {
+                        } catch (Exception e) {
+                            Log.w(TAG_CLOUDFLARE, "Error reading cloudflare process output", e);
                         } finally {
                             readyOrFailLatch.countDown();
                         }
@@ -821,6 +823,7 @@ public final class TunnelManager {
                     }
                 }
             } catch (Exception e) {
+                Log.e(TAG_CLOUDFLARE, "Fatal error in startCloudflare", e);
                 String msg = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
                 emit(false, "Bridge error: " + truncate(msg, 120), "");
             } finally {
@@ -979,7 +982,7 @@ public final class TunnelManager {
     }
 
     private File ensureBinaryInternal(Context ctx, boolean emitProgress) throws Exception {
-        File bin = new File(ctx.getCodeCacheDir(), "cloudflared");
+        File bin = new File(ctx.getFilesDir(), "cloudflared");
         if (bin.exists() && bin.length() > 1_000_000L) {
             makeExecutable(bin);
             return bin;
@@ -1004,7 +1007,7 @@ public final class TunnelManager {
                 if (emitProgress && running) {
                     emit(true, "Extracting bundled AI Bridge engine...", "");
                 }
-                File tmpBin = new File(ctx.getCodeCacheDir(), "cloudflared.tmp");
+                File tmpBin = new File(ctx.getFilesDir(), "cloudflared.tmp");
                 if (tmpBin.exists()) tmpBin.delete();
 
                 try (FileOutputStream fos = new FileOutputStream(tmpBin)) {
@@ -1035,7 +1038,7 @@ public final class TunnelManager {
             emit(true, "Setting up AI Bridge engine...", "");
         }
 
-        File tmp = new File(ctx.getCodeCacheDir(), "cloudflared.tmp");
+        File tmp = new File(ctx.getFilesDir(), "cloudflared.tmp");
         IOException lastError = null;
         boolean downloadSuccess = false;
 

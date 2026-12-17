@@ -195,14 +195,8 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
 
     private void loadSavedSettings() {
         TunnelManager tm = TunnelManager.getInstance();
-        String provider = tm.getProvider(this);
-        if ("ngrok".equalsIgnoreCase(provider)) {
-            toggleProvider.check(R.id.btn_provider_ngrok);
-            cardNgrok.setVisibility(View.VISIBLE);
-        } else {
-            toggleProvider.check(R.id.btn_provider_cloudflare);
-            cardNgrok.setVisibility(View.GONE);
-        }
+        toggleProvider.check(R.id.btn_provider_ngrok);
+        cardNgrok.setVisibility(View.VISIBLE);
 
         String savedToken = tm.getNgrokTokenDecrypted(this);
         String savedDomain = tm.getNgrokDomain(this);
@@ -224,6 +218,10 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
     private void setupListeners() {
         toggleProvider.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
             if (isChecked) {
+                if (checkedId == R.id.btn_provider_cloudflare) {
+                    showCloudflareUnavailableDialog();
+                    return;
+                }
                 boolean isNgrok = checkedId == R.id.btn_provider_ngrok;
                 cardNgrok.setVisibility(isNgrok ? View.VISIBLE : View.GONE);
                 saveCurrentSettings();
@@ -366,7 +364,7 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
                     new MaterialAlertDialogBuilder(this)
                             .setIcon(R.drawable.ic_mtrl_warning)
                             .setTitle("Device Not Supported")
-                            .setMessage("ngrok tunneling requires a 64-bit device (arm64-v8a or x86_64). Please use Cloudflare Quick Tunnel instead.")
+                            .setMessage("ngrok tunneling requires a 64-bit device (arm64-v8a or x86_64).")
                             .setPositiveButton("OK", null)
                             .show();
                     return;
@@ -400,6 +398,20 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
         serviceIntent.setAction(McpService.ACTION_STOP);
         startService(serviceIntent);
         TunnelManager.getInstance().stop();
+    }
+
+    private void showCloudflareUnavailableDialog() {
+        new MaterialAlertDialogBuilder(this)
+                .setIcon(R.drawable.ic_mtrl_warning)
+                .setTitle("Cloudflare Unavailable")
+                .setMessage("Cloudflare Quick Tunnels cannot currently run natively on Android because the official `cloudflared` binary is built for standard Linux (glibc/musl) and is incompatible with Android's Bionic runtime and SELinux security policies.\n\nPlease use **ngrok**, which is fully supported via a native Android binary.")
+                .setPositiveButton("Got it", (dialog, which) -> {
+                    toggleProvider.check(R.id.btn_provider_ngrok);
+                })
+                .setOnCancelListener(dialog -> {
+                    toggleProvider.check(R.id.btn_provider_ngrok);
+                })
+                .show();
     }
 
     private void showRegenerateKeyConfirmation() {

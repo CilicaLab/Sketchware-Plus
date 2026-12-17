@@ -474,10 +474,10 @@ public class MainActivity extends BasePermissionAppCompatActivity {
     @NonNull
     private BottomSheetDialogView getBottomSheetDialogView() {
         BottomSheetDialogView bottomSheetDialog = new BottomSheetDialogView(this);
-        bottomSheetDialog.setTitle("What's New in v7.0.6");
+        bottomSheetDialog.setTitle("What's New in v7.0.7");
         bottomSheetDialog.setDescription("""
-                Meet Sketchware Plus v7.0.6!\
-                Featuring AI Remote Bridge (MCP) integration and stability improvements.""");
+                Meet Sketchware Plus v7.0.7!\
+                Featuring stability improvements and bug fixes.""");
 
         bottomSheetDialog.setPositiveButton("View changes", (dialog, which) -> {
             ConfigActivity.setSetting(ConfigActivity.SETTING_CRITICAL_UPDATE_REMINDER, true);

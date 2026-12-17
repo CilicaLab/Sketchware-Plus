@@ -296,7 +296,7 @@ public class McpManagerActivity extends BaseAppCompatActivity
                 new MaterialAlertDialogBuilder(this)
                         .setIcon(R.drawable.ic_mtrl_warning)
                         .setTitle("Device Not Supported")
-                        .setMessage("ngrok tunneling requires a 64-bit device (arm64-v8a or x86_64). Please switch to Cloudflare Quick Tunnel in Tunnel Settings.")
+                        .setMessage("ngrok tunneling requires a 64-bit device (arm64-v8a or x86_64).")
                         .setPositiveButton("OK", null)
                         .show();
                 return;

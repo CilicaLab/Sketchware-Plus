@@ -39,8 +39,8 @@ android {
         namespace = "sketchware.plus"
         targetSdk = 35
         minSdk = 26
-        versionCode = 157
-        versionName = "v7.0.6"
+        versionCode = 158
+        versionName = "v7.0.7"
         multiDexEnabled = true
 
         buildConfigField("String", "GIT_HASH", "\"${gitCommitHash}\"")
