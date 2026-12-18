@@ -230,6 +230,26 @@ public class ColorPickerDialog extends PopupWindow {
             binding.colorList.setAdapter(colorsAdapter);
         binding.colorList.setItemAnimator(new DefaultItemAnimator());
 
+        int statusBarHeight = getStatusBarHeight(activity);
+        int navBarHeight = getNavigationBarHeight(activity);
+        float density = activity.getResources().getDisplayMetrics().density;
+
+        binding.contentLayout.setPadding(0, statusBarHeight, 0, navBarHeight);
+
+        ViewGroup.MarginLayoutParams fabParams = (ViewGroup.MarginLayoutParams) binding.fab.getLayoutParams();
+        if (fabParams != null) {
+            fabParams.bottomMargin = navBarHeight + (int) (35 * density);
+            fabParams.rightMargin = (int) (24 * density);
+            binding.fab.setLayoutParams(fabParams);
+        }
+
+        binding.colorList.setPadding(
+                binding.colorList.getPaddingLeft(),
+                binding.colorList.getPaddingTop(),
+                binding.colorList.getPaddingRight(),
+                navBarHeight + (int) (88 * density)
+        );
+
         binding.fab.setOnClickListener(view -> {
             if (sc_id != null && l == 2) {
                 showCustomAttrCreatorDialog();
@@ -888,4 +908,36 @@ public class ColorPickerDialog extends PopupWindow {
         }
     }
 
+    private static int getNavigationBarHeight(Activity activity) {
+        if (activity == null) return 0;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                android.view.WindowMetrics windowMetrics = activity.getWindowManager().getCurrentWindowMetrics();
+                android.graphics.Insets insets = windowMetrics.getWindowInsets()
+                        .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.navigationBars() | android.view.WindowInsets.Type.displayCutout());
+                return insets.bottom;
+            } else {
+                int resourceId = activity.getResources().getIdentifier("navigation_bar_height", "dimen", "android");
+                if (resourceId > 0) {
+                    return activity.getResources().getDimensionPixelSize(resourceId);
+                }
+            }
+        } catch (Exception ignored) {}
+        return (int) (48 * activity.getResources().getDisplayMetrics().density);
+    }
+
+    private static int getStatusBarHeight(Activity activity) {
+        if (activity == null) return 0;
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                android.view.WindowMetrics windowMetrics = activity.getWindowManager().getCurrentWindowMetrics();
+                android.graphics.Insets insets = windowMetrics.getWindowInsets()
+                        .getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars());
+                return insets.top;
+            } else {
+                return sketchware.plus.utility.UI.getStatusBarHeight(activity);
+            }
+        } catch (Exception ignored) {}
+        return (int) (24 * activity.getResources().getDisplayMetrics().density);
+    }
 }

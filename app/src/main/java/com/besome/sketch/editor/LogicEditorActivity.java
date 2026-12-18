@@ -2084,6 +2084,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
         openBlocksMenuButton = findViewById(R.id.fab_toggle_palette);
         openBlocksMenuButton.setOnClickListener(v -> e(!X));
         logicTopMenu = findViewById(R.id.top_menu);
+        logicTopMenu.post(() -> logicTopMenu.setTranslationY(-logicTopMenu.getHeight()));
         O = findViewById(R.id.right_drawer);
         findViewById(R.id.search_header).setOnClickListener(v -> paletteSelector.showSearchDialog());
         extraPaletteBlock = new ExtraPaletteBlock(this, isViewBindingEnabled);
@@ -2837,11 +2838,13 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
     }
 
     public void x() {
+        int height = logicTopMenu.getHeight();
+        float hideY = height > 0 ? (float) -height : -wB.a(getContext(), 120.0f);
         ba = ObjectAnimator.ofFloat(logicTopMenu, View.TRANSLATION_Y, 0.0f);
         ba.setDuration(500L);
         ba.setInterpolator(new DecelerateInterpolator());
-        ca = ObjectAnimator.ofFloat(logicTopMenu, View.TRANSLATION_Y, logicTopMenu.getHeight() * (-1));
-        ca.setDuration(300L);
+        ca = ObjectAnimator.ofFloat(logicTopMenu, View.TRANSLATION_Y, hideY);
+        ca.setDuration(350L);
         ca.setInterpolator(new DecelerateInterpolator());
         da = true;
     }

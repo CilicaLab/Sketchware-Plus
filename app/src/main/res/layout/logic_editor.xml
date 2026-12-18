@@ -70,7 +70,7 @@
         android:layout_height="wrap_content"
         android:layout_alignParentStart="true"
         android:layout_alignParentTop="true"
-        android:translationY="-48dp" />
+        android:translationY="-120dp" />
 
     <com.besome.sketch.editor.view.ViewDummy
         android:id="@+id/dummy"

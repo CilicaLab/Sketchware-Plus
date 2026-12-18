@@ -51,6 +51,8 @@ public class LogicTopMenu extends LinearLayout {
         colorSurfaceContainerHigh = ThemeUtils.getColor(this, R.attr.colorSurfaceContainerHigh);
         colorDefault = ContextCompat.getColor(context, R.color.view_property_tab_deactive_text);
         colorOnDrag = ContextCompat.getColor(context, android.R.color.white);
+
+        sketchware.plus.utility.UI.addSystemWindowInsetToPadding(this, false, true, false, false);
     }
 
     public void setCopyActive(boolean active) {
