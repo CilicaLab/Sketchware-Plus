@@ -32,18 +32,18 @@ public class AppIconManager {
     };
 
     public static final int[] ICON_DRAWABLES = {
-            R.drawable.app_icon_plus,
-            R.drawable.app_icon_deep_blue,
-            R.drawable.app_icon_purple,
-            R.drawable.app_icon_dark,
-            R.drawable.app_icon_light,
-            R.drawable.app_icon_gold,
-            R.drawable.app_icon_red,
-            R.drawable.app_icon_green,
-            R.drawable.app_icon_pink,
-            R.drawable.app_icon_platinum,
-            R.drawable.app_icon_orange,
-            R.drawable.app_icon_cyan
+            R.mipmap.ic_launcher_original,
+            R.mipmap.ic_launcher_blue,
+            R.mipmap.ic_launcher_purple,
+            R.mipmap.ic_launcher_dark,
+            R.mipmap.ic_launcher_light,
+            R.mipmap.ic_launcher_gold,
+            R.mipmap.ic_launcher_red,
+            R.mipmap.ic_launcher_green,
+            R.mipmap.ic_launcher_pink,
+            R.mipmap.ic_launcher_platinum,
+            R.mipmap.ic_launcher_orange,
+            R.mipmap.ic_launcher_cyan
     };
 
     public static void switchIcon(Context context, int index) {

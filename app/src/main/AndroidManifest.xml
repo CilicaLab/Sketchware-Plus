@@ -28,7 +28,8 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:appComponentFactory="androidx.core.app.CoreComponentFactory"
         android:forceDarkAllowed="false"
-        android:icon="@drawable/app_icon_plus"
+        android:icon="@mipmap/ic_launcher_original"
+        android:roundIcon="@mipmap/ic_launcher_original"
         android:label="@string/app_name"
         android:largeHeap="true"
         android:networkSecurityConfig="@xml/network_security_config"
@@ -171,7 +172,7 @@
             android:name=".LauncherOriginal"
             android:enabled="true"
             android:exported="true"
-            android:icon="@drawable/app_icon_plus"
+            android:icon="@mipmap/ic_launcher_original"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -183,7 +184,7 @@
             android:name=".LauncherBlue"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/app_icon_deep_blue"
+            android:icon="@mipmap/ic_launcher_blue"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -195,7 +196,7 @@
             android:name=".LauncherPurple"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/app_icon_purple"
+            android:icon="@mipmap/ic_launcher_purple"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -207,7 +208,7 @@
             android:name=".LauncherDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/app_icon_dark"
+            android:icon="@mipmap/ic_launcher_dark"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -219,7 +220,7 @@
             android:name=".LauncherLight"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/app_icon_light"
+            android:icon="@mipmap/ic_launcher_light"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -231,7 +232,7 @@
             android:name=".LauncherGold"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/app_icon_gold"
+            android:icon="@mipmap/ic_launcher_gold"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -243,7 +244,7 @@
             android:name=".LauncherRed"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/app_icon_red"
+            android:icon="@mipmap/ic_launcher_red"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -255,7 +256,7 @@
             android:name=".LauncherGreen"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/app_icon_green"
+            android:icon="@mipmap/ic_launcher_green"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -267,7 +268,7 @@
             android:name=".LauncherPink"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/app_icon_pink"
+            android:icon="@mipmap/ic_launcher_pink"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -279,7 +280,7 @@
             android:name=".LauncherPlatinum"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/app_icon_platinum"
+            android:icon="@mipmap/ic_launcher_platinum"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -291,7 +292,7 @@
             android:name=".LauncherOrange"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/app_icon_orange"
+            android:icon="@mipmap/ic_launcher_orange"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -303,7 +304,7 @@
             android:name=".LauncherCyan"
             android:enabled="false"
             android:exported="true"
-            android:icon="@drawable/app_icon_cyan"
+            android:icon="@mipmap/ic_launcher_cyan"
             android:targetActivity="sketchware.plus.activities.main.activities.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
