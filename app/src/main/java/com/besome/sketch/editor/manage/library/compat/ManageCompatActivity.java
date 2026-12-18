@@ -4,8 +4,6 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 
-import androidx.activity.OnBackPressedCallback;
-
 import com.besome.sketch.beans.ProjectLibraryBean;
 import com.besome.sketch.editor.manage.library.material3.Material3LibraryManager;
 import com.besome.sketch.lib.base.BaseAppCompatActivity;
@@ -39,10 +37,12 @@ public class ManageCompatActivity extends BaseAppCompatActivity implements View.
         dialog.setCancelable(false);
         dialog.setPositiveButton(Helper.getResString(R.string.common_word_delete), (v, which) -> {
             binding.libSwitch.setChecked(false);
+            updateResult();
             v.dismiss();
         });
         dialog.setNegativeButton(Helper.getResString(R.string.common_word_cancel), (v, which) -> {
             binding.libSwitch.setChecked(true);
+            updateResult();
             v.dismiss();
         });
         dialog.show();
@@ -50,34 +50,34 @@ public class ManageCompatActivity extends BaseAppCompatActivity implements View.
 
     private void configure() {
         binding.libSwitch.setChecked("Y".equals(compatLibraryBean.useYn));
+        updateResult();
     }
 
-    private void finishWithResult() {
-        compatLibraryBean.useYn = binding.libSwitch.isChecked() ? "Y" : "N";
-        Intent intent = new Intent();
-        intent.putExtra("compat", compatLibraryBean);
-        setResult(RESULT_OK, intent);
-    }
-
-    @Override
-    public void onBackPressed() {
-        finishWithResult();
-        super.onBackPressed();
+    private void updateResult() {
+        if (compatLibraryBean != null && binding != null) {
+            compatLibraryBean.useYn = binding.libSwitch.isChecked() ? "Y" : "N";
+            Intent intent = new Intent();
+            intent.putExtra("compat", compatLibraryBean);
+            setResult(RESULT_OK, intent);
+        }
     }
 
     @Override
     public void onClick(View v) {
         if (v.getId() == R.id.layout_switch) {
             binding.libSwitch.setChecked(!binding.libSwitch.isChecked());
+            updateResult();
             if (!binding.libSwitch.isChecked() && "Y".equals(firebaseLibraryBean.useYn)) {
                 showWarningDialog(Helper.getResString(R.string.design_library_appcompat_need_firebase_disable));
                 binding.libSwitch.setChecked(true);
+                updateResult();
                 return;
             }
 
             if (!binding.libSwitch.isChecked() && new Material3LibraryManager(compatLibraryBean).isMaterial3Enabled()) {
                 showWarningDialog(Helper.getResString(R.string.design_library_appcompat_need_m3_disable));
                 binding.libSwitch.setChecked(true);
+                updateResult();
                 return;
             }
 
@@ -96,19 +96,14 @@ public class ManageCompatActivity extends BaseAppCompatActivity implements View.
         setSupportActionBar(binding.toolbar);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setDisplayShowTitleEnabled(true);
-        binding.toolbar.setNavigationOnClickListener(v -> onBackPressed());
-
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                finishWithResult();
-                finish();
-            }
-        });
+        binding.toolbar.setNavigationOnClickListener(Helper.getBackPressedClickListener(this));
 
         compatLibraryBean = getIntent().getParcelableExtra("compat");
         firebaseLibraryBean = getIntent().getParcelableExtra("firebase");
-        binding.libSwitch.setOnCheckedChangeListener(sketchware.plus.utility.HapticManager::vibrateSwitch);
+        binding.libSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            sketchware.plus.utility.HapticManager.vibrateSwitch(buttonView);
+            updateResult();
+        });
         binding.layoutSwitch.setOnTouchListener(new PreventSwipeClickListener(this, this));
         binding.tvDesc.setText(Helper.getResString(R.string.design_library_appcompat_description));
         binding.tvEnable.setText(Helper.getResString(R.string.design_library_settings_title_enabled));

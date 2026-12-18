@@ -68,23 +68,14 @@ public class ManageGoogleMapActivity extends BaseAppCompatActivity implements Vi
         dialog.show();
     }
 
-    private void finishWithResult() {
-        Intent intent = new Intent();
-        googleMapLibraryBean.useYn = libSwitch.isChecked() ? "Y" : "N";
-        googleMapLibraryBean.data = Helper.getText(editApiKey);
-        intent.putExtra("google_map", googleMapLibraryBean);
-        setResult(RESULT_OK, intent);
-        if (Helper.getText(editApiKey).isEmpty() && libSwitch.isChecked()) {
-            bB.a(getApplicationContext(), "Api key can't be empty!", Toast.LENGTH_SHORT).show();
-        } else {
-            finish();
+    private void updateResult() {
+        if (googleMapLibraryBean != null && libSwitch != null && editApiKey != null) {
+            Intent intent = new Intent();
+            googleMapLibraryBean.useYn = libSwitch.isChecked() ? "Y" : "N";
+            googleMapLibraryBean.data = Helper.getText(editApiKey);
+            intent.putExtra("google_map", googleMapLibraryBean);
+            setResult(RESULT_OK, intent);
         }
-    }
-
-    @Override
-    public void onBackPressed() {
-        finishWithResult();
-        super.onBackPressed();
     }
 
     @Override
@@ -102,6 +93,7 @@ public class ManageGoogleMapActivity extends BaseAppCompatActivity implements Vi
             openDoc();
         } else if (id == R.id.layout_switch) {
             libSwitch.setChecked(!libSwitch.isChecked());
+            updateResult();
             if ("Y".equals(googleMapLibraryBean.useYn) && !libSwitch.isChecked()) {
                 configureLibrary();
             }
@@ -126,18 +118,15 @@ public class ManageGoogleMapActivity extends BaseAppCompatActivity implements Vi
         getSupportActionBar().setTitle("GoogleMap Settings");
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setDisplayShowTitleEnabled(true);
-        toolbar.setNavigationOnClickListener(v -> finishWithResult());
-        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                finishWithResult();
-            }
-        });
+        toolbar.setNavigationOnClickListener(Helper.getBackPressedClickListener(this));
 
         LinearLayout switchLayout = findViewById(R.id.layout_switch);
         switchLayout.setOnTouchListener(new sketchware.plus.utility.PreventSwipeClickListener(this, this));
         libSwitch = findViewById(R.id.lib_switch);
-        libSwitch.setOnCheckedChangeListener(sketchware.plus.utility.HapticManager::vibrateSwitch);
+        libSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            sketchware.plus.utility.HapticManager.vibrateSwitch(buttonView);
+            updateResult();
+        });
         editApiKey = findViewById(R.id.ed_api_key);
         ((TextView) findViewById(R.id.tv_api_key)).setText(Helper.getResString(R.string.design_library_google_map_title_api_key));
         ((TextView) findViewById(R.id.tv_desc)).setText(Helper.getResString(R.string.design_library_google_maps_description_operate_normally));
@@ -166,10 +155,12 @@ public class ManageGoogleMapActivity extends BaseAppCompatActivity implements Vi
         dialog.setCancelable(false);
         dialog.setPositiveButton(Helper.getResString(R.string.common_word_delete), (v, which) -> {
             libSwitch.setChecked(false);
+            updateResult();
             v.dismiss();
         });
         dialog.setNegativeButton(Helper.getResString(R.string.common_word_cancel), (v, which) -> {
             libSwitch.setChecked(true);
+            updateResult();
             v.dismiss();
         });
         dialog.show();
@@ -178,5 +169,6 @@ public class ManageGoogleMapActivity extends BaseAppCompatActivity implements Vi
     private void configure() {
         libSwitch.setChecked("Y".equals(googleMapLibraryBean.useYn));
         editApiKey.setText(googleMapLibraryBean.data);
+        updateResult();
     }
 }

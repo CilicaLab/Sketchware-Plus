@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Background Track (Inactive Pill) -->
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <corners android:radius="10dp" />
+            <solid android:color="?attr/colorSurfaceContainerHighest" />
+            <size android:height="10dp" />
+        </shape>
+    </item>
+
+    <!-- Secondary Progress (Buffering / Worm Body Glow) -->
+    <item android:id="@android:id/secondaryProgress">
+        <scale
+            android:scaleWidth="100%"
+            android:scaleGravity="start">
+            <shape android:shape="rectangle">
+                <corners android:radius="10dp" />
+                <solid android:color="?attr/colorSecondaryContainer" />
+                <size android:height="10dp" />
+            </shape>
+        </scale>
+    </item>
+
+    <!-- Progress Track (The Worm Body) -->
+    <item android:id="@android:id/progress">
+        <scale
+            android:scaleWidth="100%"
+            android:scaleGravity="start">
+            <shape android:shape="rectangle">
+                <corners android:radius="10dp" />
+                <solid android:color="?attr/colorPrimary" />
+                <size android:height="10dp" />
+            </shape>
+        </scale>
+    </item>
+</layer-list>

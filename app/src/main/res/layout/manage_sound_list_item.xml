@@ -1,129 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/layout_item"
-    style="?attr/materialCardViewElevatedStyle"
+    style="?attr/materialCardViewFilledStyle"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="4dp"
     app:cardBackgroundColor="?attr/colorSurfaceContainer"
-    app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Medium">
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
         android:background="?selectableItemBackground"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingVertical="10dp">
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="12dp">
 
         <CheckBox
             android:id="@+id/chk_select"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:contentDescription="@null" />
+            android:layout_marginEnd="8dp"
+            android:contentDescription="@null"
+            android:visibility="gone" />
 
+        <!-- Album Cover Card -->
         <RelativeLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginVertical="8dp"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="16dp">
+            android:layout_marginEnd="14dp">
 
-            <ImageView
-                android:id="@+id/img_album"
-                android:layout_width="40dp"
-                tools:src="@drawable/abc_96_color"
-                android:layout_height="40dp"
-                android:scaleType="centerCrop" />
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                app:cardCornerRadius="12dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+
+                <ImageView
+                    android:id="@+id/img_album"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/ic_mtrl_sound_preview" />
+            </com.google.android.material.card.MaterialCardView>
 
             <LinearLayout
                 android:id="@+id/delete_img_container"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_centerInParent="true"
-                android:layout_centerHorizontal="true"
-                android:alpha="0.8"
                 android:background="@drawable/circle_bg_dark_grey_alpha"
                 android:gravity="center"
                 android:visibility="gone">
 
                 <ImageView
                     android:id="@+id/img_delete"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:layout_gravity="center"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:src="@drawable/ic_trashcan_white_48dp" />
             </LinearLayout>
         </RelativeLayout>
 
+        <!-- Sound Info & Progress -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tv_sound_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                tools:text="Sound Name.mp3" />
 
             <LinearLayout
-                android:layout_width="0dp"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
                 <TextView
-                    android:id="@+id/tv_sound_name"
+                    android:id="@+id/tv_currenttime"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="2dp"
-                    android:textSize="16sp"
-                    tools:text="Sound Name" />
+                    android:layout_marginEnd="6dp"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="12sp"
+                    tools:text="0:00" />
 
-                <LinearLayout
-                    android:layout_width="match_parent"
+                <SeekBar
+                    android:id="@+id/prog_playtime"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:layout_weight="1"
+                    android:clipToPadding="false"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:progressDrawable="@drawable/sound_progress_bar_worm"
+                    android:splitTrack="false"
+                    android:thumb="@drawable/sound_seekbar_thumb_worm" />
 
-                    <TextView
-                        android:id="@+id/tv_currenttime"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginRight="5dp"
-                        android:paddingRight="5dp"
-                        android:textColor="#ff9a9a9a"
-                        android:textSize="12sp"
-                        tools:text="00:00" />
-
-                    <SeekBar
-                        android:id="@+id/prog_playtime"
-                        style="@android:style/Widget.SeekBar"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:maxHeight="6dp"
-                        android:minHeight="6dp"
-                        android:progressDrawable="@drawable/sound_progress_bar_horizontal"
-                        android:thumb="@drawable/sound_seekbar_thumb" />
-
-                    <TextView
-                        android:id="@+id/tv_endtime"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginLeft="5dp"
-                        android:paddingLeft="5dp"
-                        android:textColor="#ff9a9a9a"
-                        android:textSize="12sp"
-                        tools:text="00:00" />
-                </LinearLayout>
+                <TextView
+                    android:id="@+id/tv_endtime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="12sp"
+                    tools:text="0:00" />
             </LinearLayout>
-
-            <ImageView
-                android:id="@+id/img_play"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginRight="8dp"
-                android:padding="4dp"
-                app:tint="?attr/colorPrimary"
-                tools:src="@drawable/ic_mtrl_circle_play" />
         </LinearLayout>
+
+        <!-- Play/Pause FAB Button -->
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
+            android:id="@+id/img_play"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:contentDescription="Play Sound"
+            app:backgroundTint="?attr/colorSurfaceContainerHigh"
+            app:borderWidth="0dp"
+            app:elevation="0dp"
+            app:fabCustomSize="40dp"
+            app:hoveredFocusedTranslationZ="0dp"
+            app:maxImageSize="22dp"
+            app:pressedTranslationZ="0dp"
+            app:srcCompat="@drawable/ic_mtrl_circle_play"
+            app:tint="?attr/colorPrimary" />
+
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

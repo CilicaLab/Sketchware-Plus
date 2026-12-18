@@ -125,20 +125,23 @@ public class ManageFirebaseActivity extends BaseAppCompatActivity implements Vie
         dialog.setPositiveButton(Helper.getResString(R.string.common_word_delete), (v, which) -> {
             firebaseLibraryBean.useYn = "N";
             libSwitch.setChecked(false);
+            updateResult();
             v.dismiss();
         });
         dialog.setNegativeButton(Helper.getResString(R.string.common_word_cancel), (v, which) -> {
             libSwitch.setChecked(true);
+            updateResult();
             v.dismiss();
         });
         dialog.show();
     }
 
-    private void finishWithResult() {
-        Intent i = new Intent();
-        i.putExtra("firebase", firebaseLibraryBean);
-        setResult(RESULT_OK, i);
-        finish();
+    private void updateResult() {
+        if (firebaseLibraryBean != null) {
+            Intent i = new Intent();
+            i.putExtra("firebase", firebaseLibraryBean);
+            setResult(RESULT_OK, i);
+        }
     }
 
     private static boolean has(String s) {
@@ -172,6 +175,7 @@ public class ManageFirebaseActivity extends BaseAppCompatActivity implements Vie
                 SketchwareUtil.toast("Configure Firebase settings first, either by importing google-services.json, " +
                         "or by manually entering the project's details.", Toast.LENGTH_LONG);
             }
+            updateResult();
         }
     }
 
@@ -187,13 +191,7 @@ public class ManageFirebaseActivity extends BaseAppCompatActivity implements Vie
         getSupportActionBar().setTitle(Helper.getResString(R.string.design_library_firebase_title_firebase_manager));
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setDisplayShowTitleEnabled(true);
-        toolbar.setNavigationOnClickListener(v -> finishWithResult());
-        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                finishWithResult();
-            }
-        });
+        toolbar.setNavigationOnClickListener(Helper.getBackPressedClickListener(this));
 
         s = new DB(getApplicationContext(), "P1");
         firebaseLibraryBean = getIntent().getParcelableExtra("firebase");
@@ -201,7 +199,10 @@ public class ManageFirebaseActivity extends BaseAppCompatActivity implements Vie
         LinearLayout switchLayout = findViewById(R.id.layout_switch);
         switchLayout.setOnTouchListener(new sketchware.plus.utility.PreventSwipeClickListener(this, this));
         libSwitch = findViewById(R.id.lib_switch);
-        libSwitch.setOnCheckedChangeListener(HapticManager::vibrateSwitch);
+        libSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            HapticManager.vibrateSwitch(buttonView);
+            updateResult();
+        });
         ((TextView) findViewById(R.id.tv_enable)).setText(Helper.getResString(R.string.design_library_settings_title_enabled));
         ((TextView) findViewById(R.id.tv_title_project_id)).setText(
                 Helper.getResString(R.string.design_library_firebase_title_project_id));
@@ -277,6 +278,7 @@ public class ManageFirebaseActivity extends BaseAppCompatActivity implements Vie
         if (firebaseLibraryBean.reserved3 != null) {
             tvStorageUrl.setText(firebaseLibraryBean.reserved3); //Storage Bucket
         }
+        updateResult();
     }
 
     public void configureImportFirebaseConfigFromJson(String type, String value) {

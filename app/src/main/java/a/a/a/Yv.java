@@ -176,6 +176,7 @@ public class Yv extends qA {
 
         @Override
         public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+            sketchware.plus.utility.SegmentedListHelper.applySegmentedCard(holder.binding.layoutItem, position, getItemCount());
             ProjectResourceBean bean = sounds.get(position);
             holder.binding.chkSelect.setVisibility(View.VISIBLE);
 
@@ -187,15 +188,15 @@ public class Yv extends qA {
                 audioMetadata.setEmbeddedPictureAsAlbumCover(requireActivity(), holder.binding.imgAlbum);
             }
 
-            int positionInS = bean.curSoundPosition / 1000;
+            int positionInS = Math.max(0, bean.curSoundPosition / 1000);
             holder.binding.tvCurrenttime.setText(String.format(Locale.US, "%d:%02d", positionInS / 60, positionInS % 60));
-            int durationInS = bean.totalSoundDuration / 1000;
+            int durationInS = Math.max(0, bean.totalSoundDuration / 1000);
             holder.binding.tvEndtime.setText(String.format(Locale.US, "%d:%02d", durationInS / 60, durationInS % 60));
             holder.binding.chkSelect.setChecked(bean.isSelected);
             holder.binding.tvSoundName.setText(bean.resName);
             boolean playing = position == soundPlayer.getNowPlayingPosition() && soundPlayer.isPlaying();
             holder.binding.imgPlay.setImageResource(playing ? R.drawable.ic_mtrl_circle_pause : R.drawable.ic_mtrl_circle_play);
-            holder.binding.progPlaytime.setMax(bean.totalSoundDuration);
+            holder.binding.progPlaytime.setMax(Math.max(1, bean.totalSoundDuration));
             holder.binding.progPlaytime.setProgress(bean.curSoundPosition);
             setupSeekBar(holder, position);
         }

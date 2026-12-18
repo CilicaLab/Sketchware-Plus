@@ -1,25 +1,24 @@
 package com.besome.sketch.editor.manage.sound;
 
 import android.content.Intent;
+import android.media.AudioAttributes;
 import android.media.MediaMetadataRetriever;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Bundle;
-import android.provider.MediaStore;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
-import android.view.animation.AnimationUtils;
-import android.widget.ImageView;
 import android.widget.SeekBar;
+import android.widget.Toast;
 
 import com.besome.sketch.beans.ProjectResourceBean;
-import com.besome.sketch.lib.base.BaseDialogActivity;
+import com.besome.sketch.lib.base.BaseAppCompatActivity;
 import com.bumptech.glide.Glide;
-import com.google.android.material.card.MaterialCardView;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Timer;
-import java.util.TimerTask;
+import java.util.Locale;
 
 import a.a.a.HB;
 import a.a.a.Qp;
@@ -31,352 +30,345 @@ import a.a.a.yy;
 import mod.hey.studios.util.Helper;
 import sketchware.plus.R;
 import sketchware.plus.databinding.ManageSoundAddBinding;
+import sketchware.plus.utility.FileUtil;
 
-public class AddSoundCollectionActivity extends BaseDialogActivity implements View.OnClickListener {
+public class AddSoundCollectionActivity extends BaseAppCompatActivity implements View.OnClickListener {
 
-    public MediaPlayer G;
-    public TimerTask I;
-    public WB M;
-    public ArrayList<ProjectResourceBean> N;
-    public String t;
-    public boolean u;
-    public Timer H = new Timer();
-    public Uri K;
-    public boolean L;
-    public ProjectResourceBean O;
+    private static final int REQUEST_CODE_PICK_SOUND = 218;
 
     private ManageSoundAddBinding binding;
+    private MediaPlayer mediaPlayer;
+    private final Handler progressHandler = new Handler(Looper.getMainLooper());
+    private Runnable progressRunnable;
+
+    private ArrayList<ProjectResourceBean> soundsList;
+    private String sc_id;
+    private ProjectResourceBean editTarget;
+    private boolean isEditMode = false;
+    private Uri pickedSoundUri = null;
+    private WB soundNameValidator;
+    private boolean isSeeking = false;
 
     @Override
-    public void finish() {
-        if (H != null) H.cancel();
-        if (G != null) {
-            if (G.isPlaying()) {
-                G.stop();
-            }
-            G.release();
-            G = null;
-        }
-        super.finish();
-    }
-
-    private ArrayList<String> getResourceNames() {
-        ArrayList<String> arrayList = new ArrayList<>();
-        arrayList.add("app_icon");
-        for (ProjectResourceBean projectResourceBean : N) {
-            arrayList.add(projectResourceBean.resName);
-        }
-        return arrayList;
-    }
-
-    private void o() {
-        if (G == null || !G.isPlaying()) return;
-        H.cancel();
-        G.pause();
-        binding.play.setImageResource(R.drawable.ic_play_circle_outline_black_36dp);
-    }
-
-    @Override
-    public void onActivityResult(int i, int i2, Intent intent) {
-        MaterialCardView relativeLayout;
-        Uri data;
-        super.onActivityResult(i, i2, intent);
-        if (i == 218 && (relativeLayout = binding.selectFile) != null) {
-            relativeLayout.setEnabled(true);
-            if (i2 != -1 || (data = intent.getData()) == null) {
-                return;
-            }
-            K = data;
-            if (HB.a(this, K) == null) {
-                return;
-            }
-            a(data);
-        }
-    }
-
-    @Override
-    public void onClick(View view) {
-        int id = view.getId();
-
-        if (id == R.id.common_dialog_cancel_button) {
-            finish();
-            return;
-        }
-        if (id == R.id.common_dialog_ok_button) {
-            r();
-            return;
-        }
-        if (id == binding.play.getId()) {
-            q();
-            return;
-        }
-        if (id == binding.selectFile.getId()) {
-            if (!u) {
-                binding.selectFile.setEnabled(false);
-                p();
-            }
-        }
-    }
-
-    @Override
-    public void onCreate(Bundle bundle) {
-        super.onCreate(bundle);
-        e(getString(R.string.design_manager_sound_title_add_sound));
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        enableEdgeToEdgeNoContrast();
         binding = ManageSoundAddBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-        d(getString(R.string.common_word_save));
-        b(getString(R.string.common_word_cancel));
+
         Intent intent = getIntent();
-        N = intent.getParcelableArrayListExtra("sounds");
-        t = intent.getStringExtra("sc_id");
-        O = intent.getParcelableExtra("edit_target");
-        if (O != null) {
-            u = true;
+        soundsList = intent.getParcelableArrayListExtra("sounds");
+        if (soundsList == null) soundsList = new ArrayList<>();
+        sc_id = intent.getStringExtra("sc_id");
+        editTarget = intent.getParcelableExtra("edit_target");
+
+        if (editTarget != null) {
+            isEditMode = true;
         }
-        binding.layoutControl.setVisibility(View.GONE);
-        binding.tiInput.setHint(R.string.design_manager_sound_hint_enter_sound_name);
-        M = new WB(this, binding.tiInput, uq.b, getResourceNames());
-        binding.play.setEnabled(false);
+
+        setupUI();
+    }
+
+    private void setupUI() {
+        // Dialog backdrop click closes dialog
+        binding.getRoot().setOnClickListener(v -> finish());
+        binding.dialogCard.setOnClickListener(v -> {}); // prevent clicks inside card from closing
+
+        binding.btnClose.setOnClickListener(v -> finish());
+        binding.btnCancel.setOnClickListener(v -> finish());
+        binding.btnSave.setOnClickListener(v -> saveSound());
         binding.play.setOnClickListener(this);
+        binding.selectFile.setOnClickListener(this);
+
+        binding.play.setEnabled(false);
+
         binding.seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (fromUser) {
+                    binding.currentTime.setText(formatTime(progress));
+                }
             }
 
             @Override
             public void onStartTrackingTouch(SeekBar seekBar) {
-                if (G == null || !G.isPlaying() || H == null) return;
-                H.cancel();
+                isSeeking = true;
+                stopProgressUpdater();
             }
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
-                if (G != null) {
-                    G.seekTo(seekBar.getProgress() * 100);
-                    if (G.isPlaying()) {
-                        s();
-                        return;
+                isSeeking = false;
+                if (mediaPlayer != null) {
+                    mediaPlayer.seekTo(seekBar.getProgress());
+                    binding.currentTime.setText(formatTime(seekBar.getProgress()));
+                    if (mediaPlayer.isPlaying()) {
+                        startProgressUpdater();
                     }
-                    return;
+                } else {
+                    seekBar.setProgress(0);
                 }
-                seekBar.setProgress(0);
             }
         });
-        binding.selectFile.setOnClickListener(this);
-        r.setOnClickListener(this);
-        s.setOnClickListener(this);
-        if (u) {
-            e(getString(R.string.design_manager_sound_title_edit_sound_name));
-            M = new WB(this, binding.tiInput, uq.b, getResourceNames(), O.resName);
-            binding.edInput.setText(O.resName);
-            f(a(O));
+
+        if (isEditMode) {
+            binding.dialogTitle.setText(R.string.design_manager_sound_title_edit_sound_name);
+            binding.selectFile.setVisibility(View.GONE);
+            binding.edInput.setText(editTarget.resName);
+            binding.fileName.setText(editTarget.resFullName);
+
+            soundNameValidator = new WB(this, binding.tiInput, uq.b, getExistingNamesList(), editTarget.resName);
+
+            String soundPath = wq.a() + File.separator + "sound" + File.separator + "data" + File.separator + editTarget.resFullName;
+            loadAndPlayAudio(Uri.fromFile(new File(soundPath)));
+        } else {
+            binding.dialogTitle.setText(R.string.design_manager_sound_title_add_sound);
+            binding.layoutControl.setVisibility(View.GONE);
+            binding.selectFile.setVisibility(View.VISIBLE);
+
+            soundNameValidator = new WB(this, binding.tiInput, uq.b, getExistingNamesList());
+        }
+    }
+
+    private ArrayList<String> getExistingNamesList() {
+        ArrayList<String> names = new ArrayList<>();
+        names.add("app_icon");
+        for (ProjectResourceBean bean : soundsList) {
+            if (bean != null && bean.resName != null) {
+                names.add(bean.resName);
+            }
+        }
+        return names;
+    }
+
+    private void pickAudioFile() {
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.setType("audio/*");
+        startActivityForResult(Intent.createChooser(intent, getString(R.string.common_word_choose)), REQUEST_CODE_PICK_SOUND);
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_CODE_PICK_SOUND && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            pickedSoundUri = data.getData();
+            loadAndPlayAudio(pickedSoundUri);
+        }
+    }
+
+    private void loadAndPlayAudio(Uri uri) {
+        releaseMediaPlayer();
+
+        try {
+            mediaPlayer = new MediaPlayer();
+            mediaPlayer.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build());
+
+            mediaPlayer.setOnPreparedListener(mp -> {
+                binding.play.setEnabled(true);
+                binding.play.setImageResource(R.drawable.ic_mtrl_circle_pause);
+                int duration = mp.getDuration();
+                binding.seek.setMax(duration);
+                binding.seek.setProgress(0);
+                binding.fileLength.setText(formatTime(duration));
+                binding.currentTime.setText("0:00");
+
+                if (!isEditMode && pickedSoundUri != null) {
+                    String fileName = getFileName(pickedSoundUri);
+                    binding.fileName.setText(fileName);
+                    if (binding.edInput.getText() == null || binding.edInput.getText().toString().trim().isEmpty()) {
+                        binding.edInput.setText(FileUtil.getFileNameNoExtension(fileName));
+                    }
+                }
+
+                loadAlbumArt(uri);
+                binding.layoutControl.setVisibility(View.VISIBLE);
+                binding.selectFile.setVisibility(View.GONE);
+
+                mp.start();
+                startProgressUpdater();
+            });
+
+            mediaPlayer.setOnCompletionListener(mp -> {
+                stopProgressUpdater();
+                binding.play.setImageResource(R.drawable.ic_mtrl_circle_play);
+                binding.seek.setProgress(0);
+                binding.currentTime.setText("0:00");
+            });
+
+            mediaPlayer.setDataSource(this, uri);
+            mediaPlayer.prepareAsync();
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            bB.a(this, "Failed to load audio file", Toast.LENGTH_SHORT).show();
+            binding.layoutControl.setVisibility(View.GONE);
+            if (!isEditMode) {
+                binding.selectFile.setVisibility(View.VISIBLE);
+            }
+        }
+    }
+
+    private void togglePlayPause() {
+        if (mediaPlayer == null) return;
+
+        if (mediaPlayer.isPlaying()) {
+            mediaPlayer.pause();
+            binding.play.setImageResource(R.drawable.ic_mtrl_circle_play);
+            stopProgressUpdater();
+        } else {
+            mediaPlayer.start();
+            binding.play.setImageResource(R.drawable.ic_mtrl_circle_pause);
+            startProgressUpdater();
+        }
+    }
+
+    private void startProgressUpdater() {
+        stopProgressUpdater();
+        progressRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (mediaPlayer != null && mediaPlayer.isPlaying() && !isSeeking) {
+                    int currentPos = mediaPlayer.getCurrentPosition();
+                    binding.seek.setProgress(currentPos);
+                    binding.currentTime.setText(formatTime(currentPos));
+                    progressHandler.postDelayed(this, 100);
+                }
+            }
+        };
+        progressHandler.post(progressRunnable);
+    }
+
+    private void stopProgressUpdater() {
+        if (progressRunnable != null) {
+            progressHandler.removeCallbacks(progressRunnable);
+            progressRunnable = null;
+        }
+    }
+
+    private void loadAlbumArt(Uri uri) {
+        MediaMetadataRetriever retriever = new MediaMetadataRetriever();
+        try {
+            retriever.setDataSource(this, uri);
+            byte[] picture = retriever.getEmbeddedPicture();
+            if (picture != null) {
+                Glide.with(this).load(picture).centerCrop().into(binding.imgAlbum);
+            } else {
+                binding.imgAlbum.setImageResource(R.drawable.ic_mtrl_sound_preview);
+            }
+            retriever.release();
+        } catch (Exception e) {
+            binding.imgAlbum.setImageResource(R.drawable.ic_mtrl_sound_preview);
+        }
+    }
+
+    private String getFileName(Uri uri) {
+        String path = HB.a(this, uri);
+        if (path != null && path.contains("/")) {
+            return path.substring(path.lastIndexOf("/") + 1);
+        }
+        return uri.getLastPathSegment() != null ? uri.getLastPathSegment() : "audio_file";
+    }
+
+    private String formatTime(int positionMs) {
+        int totalSeconds = positionMs / 1000;
+        int minutes = totalSeconds / 60;
+        int seconds = totalSeconds % 60;
+        return String.format(Locale.US, "%d:%02d", minutes, seconds);
+    }
+
+    private void saveSound() {
+        if (soundNameValidator == null || !soundNameValidator.b()) {
+            return;
+        }
+
+        String inputName = Helper.getText(binding.edInput).trim();
+
+        if (isEditMode) {
+            try {
+                Qp.g().a(editTarget, inputName, true);
+                bB.a(this, getString(R.string.design_manager_message_edit_complete), Toast.LENGTH_SHORT).show();
+                setResult(RESULT_OK);
+                finish();
+            } catch (Exception e) {
+                e.printStackTrace();
+                bB.a(this, "Error updating sound: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        } else {
+            if (pickedSoundUri == null) {
+                bB.a(this, "Please select an audio file first", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            String realPath = HB.a(this, pickedSoundUri);
+            if (realPath == null) {
+                bB.a(this, "Invalid audio file location", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            ProjectResourceBean bean = new ProjectResourceBean(ProjectResourceBean.PROJECT_RES_TYPE_FILE, inputName, realPath);
+            bean.savedPos = 1;
+            bean.isNew = true;
+
+            try {
+                Qp.g().a(sc_id, bean);
+                bB.a(this, getString(R.string.design_manager_message_add_complete), Toast.LENGTH_SHORT).show();
+                setResult(RESULT_OK);
+                finish();
+            } catch (Exception e) {
+                String msg = e.getMessage() != null ? e.getMessage() : "";
+                int messageId = 0;
+                if ("duplicate_name".equals(msg)) messageId = R.string.collection_duplicated_name;
+                else if ("file_no_exist".equals(msg)) messageId = R.string.collection_no_exist_file;
+                else if ("fail_to_copy".equals(msg)) messageId = R.string.collection_failed_to_copy;
+
+                if (messageId != 0) {
+                    bB.a(this, getString(messageId), bB.TOAST_WARNING).show();
+                } else {
+                    bB.a(this, "Error adding sound", bB.TOAST_WARNING).show();
+                }
+            }
+        }
+    }
+
+    @Override
+    public void onClick(View v) {
+        int id = v.getId();
+        if (id == binding.play.getId()) {
+            togglePlayPause();
+        } else if (id == binding.selectFile.getId()) {
+            pickAudioFile();
+        }
+    }
+
+    private void releaseMediaPlayer() {
+        stopProgressUpdater();
+        if (mediaPlayer != null) {
+            try {
+                if (mediaPlayer.isPlaying()) {
+                    mediaPlayer.stop();
+                }
+                mediaPlayer.release();
+            } catch (Exception ignored) {}
+            mediaPlayer = null;
         }
     }
 
     @Override
     public void onPause() {
         super.onPause();
-        o();
-    }
-
-    private void p() {
-        Intent intent = new Intent("android.intent.action.GET_CONTENT", MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-        intent.setType("audio/*");
-        startActivityForResult(Intent.createChooser(intent, getString(R.string.common_word_choose)), 218);
-    }
-
-    private void q() {
-        if (G.isPlaying()) {
-            o();
-            return;
-        }
-        G.start();
-        s();
-        binding.play.setImageResource(R.drawable.ic_pause_circle_outline_black_36dp);
-    }
-
-    private void r() {
-        if (a(M)) {
-            if (!u) {
-                String obj = Helper.getText(binding.edInput);
-                String a = HB.a(this, K);
-                if (a == null) {
-                    return;
-                }
-                ProjectResourceBean projectResourceBean = new ProjectResourceBean(ProjectResourceBean.PROJECT_RES_TYPE_FILE, obj, a);
-                projectResourceBean.savedPos = 1;
-                projectResourceBean.isNew = true;
-                try {
-                    Qp.g().a(t, projectResourceBean);
-                    bB.a(this, getApplicationContext().getString(R.string.design_manager_message_add_complete), 1).show();
-                } catch (Exception e) {
-                    // the bytecode's lying
-                    // noinspection ConstantValue
-                    if (e instanceof yy) {
-                        var messageId = switch (e.getMessage()) {
-                            case "duplicate_name" -> R.string.collection_duplicated_name;
-                            case "file_no_exist" -> R.string.collection_no_exist_file;
-                            case "fail_to_copy" -> R.string.collection_failed_to_copy;
-                            default -> 0;
-                        };
-                        if (messageId != 0) {
-                            bB.a(this, getApplicationContext().getString(messageId), bB.TOAST_WARNING).show();
-                        }
-                    } else {
-                        throw e;
-                    }
-                }
-            } else {
-                Qp.g().a(O, Helper.getText(binding.edInput), true);
-                bB.a(this, getApplicationContext().getString(R.string.design_manager_message_edit_complete), 1).show();
-            }
-            finish();
+        if (mediaPlayer != null && mediaPlayer.isPlaying()) {
+            mediaPlayer.pause();
+            binding.play.setImageResource(R.drawable.ic_mtrl_circle_play);
+            stopProgressUpdater();
         }
     }
 
-    private void s() {
-        H = new Timer();
-        I = new TimerTask() {
-            @Override
-            public void run() {
-                runOnUiThread(() -> {
-                    if (G == null) {
-                        H.cancel();
-                        return;
-                    }
-                    int currentPosition = G.getCurrentPosition() / 100;
-                    binding.currentTime.setText(String.format("%02d : %02d", currentPosition / 60, currentPosition % 60));
-                    binding.seek.setProgress(currentPosition / 100);
-                });
-            }
-        };
-        H.schedule(I, 100L, 100L);
-    }
-
-    private String a(ProjectResourceBean projectResourceBean) {
-        return wq.a() + File.separator + "sound" + File.separator + "data" + File.separator + O.resFullName;
-    }
-
-    private void f(String str) {
-        try {
-            if (G != null) {
-                if (I != null) {
-                    I.cancel();
-                }
-                if (G.isPlaying()) {
-                    G.stop();
-                }
-            }
-            G = new MediaPlayer();
-            G.setAudioStreamType(3);
-            G.setOnPreparedListener(mediaPlayer -> {
-                binding.play.setImageResource(R.drawable.ic_pause_circle_outline_black_36dp);
-                binding.play.setEnabled(true);
-                binding.seek.setMax(mediaPlayer.getDuration() / 100);
-                binding.seek.setProgress(0);
-                int duration = mediaPlayer.getDuration() / 100;
-                binding.fileLength.setText(String.format("%02d : %02d", duration / 60, duration % 60));
-                G.start();
-                s();
-            });
-            G.setOnCompletionListener(mediaPlayer -> {
-                H.cancel();
-                binding.play.setImageResource(R.drawable.ic_play_circle_outline_black_36dp);
-                binding.seek.setProgress(0);
-                binding.currentTime.setText("00 : 00");
-            });
-            G.setDataSource(this, Uri.parse(str));
-            G.prepare();
-            L = true;
-            a(str, binding.imgAlbum);
-            binding.layoutControl.setVisibility(View.VISIBLE);
-            binding.layoutGuide.setVisibility(View.GONE);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-    }
-
-    private void a(Uri uri) {
-        String a = HB.a(this, uri);
-        K = uri;
-        try {
-            if (G != null) {
-                if (I != null) {
-                    I.cancel();
-                }
-                if (G.isPlaying()) {
-                    G.stop();
-                }
-            }
-            G = new MediaPlayer();
-            G.setAudioStreamType(3);
-            G.setOnPreparedListener(mediaPlayer -> {
-                if (a == null) return;
-                binding.play.setImageResource(R.drawable.ic_pause_circle_outline_black_36dp);
-                binding.play.setEnabled(true);
-                binding.seek.setMax(mediaPlayer.getDuration() / 100);
-                binding.seek.setProgress(0);
-                int duration = mediaPlayer.getDuration() / 100;
-                binding.fileLength.setText(String.format("%02d : %02d", duration / 60, duration % 60));
-                binding.fileName.setText(a.substring(a.lastIndexOf("/") + 1));
-                mediaPlayer.start();
-                s();
-            });
-            G.setOnCompletionListener(mediaPlayer -> {
-                H.cancel();
-                binding.play.setImageResource(R.drawable.ic_play_circle_outline_black_36dp);
-                binding.seek.setProgress(0);
-                binding.currentTime.setText("00 : 00");
-            });
-            G.setDataSource(this, uri);
-            G.prepare();
-            L = true;
-            a(HB.a(this, K), binding.imgAlbum);
-            binding.layoutControl.setVisibility(View.VISIBLE);
-            binding.layoutGuide.setVisibility(View.GONE);
-            try {
-                if (binding.edInput.getText() == null || binding.edInput.getText().length() <= 0) {
-                    int lastIndexOf = a.lastIndexOf("/");
-                    int lastIndexOf2 = a.lastIndexOf(".");
-                    if (lastIndexOf2 <= 0) {
-                        lastIndexOf2 = a.length();
-                    }
-                    binding.edInput.setText(a.substring(lastIndexOf + 1, lastIndexOf2));
-                }
-            } catch (Exception ignored) {
-            }
-        } catch (Exception e) {
-            L = false;
-            binding.layoutControl.setVisibility(View.GONE);
-            binding.layoutGuide.setVisibility(View.VISIBLE);
-            e.printStackTrace();
-        }
-    }
-
-    private void a(String str, ImageView imageView) {
-        MediaMetadataRetriever mediaMetadataRetriever = new MediaMetadataRetriever();
-        try {
-            mediaMetadataRetriever.setDataSource(str);
-            if (mediaMetadataRetriever.getEmbeddedPicture() != null) {
-                Glide.with(this).load(mediaMetadataRetriever.getEmbeddedPicture()).centerCrop().into(imageView);
-            } else {
-                imageView.setImageResource(R.drawable.ic_mtrl_sound_preview);
-            }
-            mediaMetadataRetriever.release();
-        } catch (Exception ignored) {
-            imageView.setImageResource(R.drawable.ic_mtrl_sound_preview);
-        }
-    }
-
-    public boolean a(WB wb) {
-        if (wb.b()) {
-            if ((!L || K == null) && !u) {
-                binding.selectFile.startAnimation(AnimationUtils.loadAnimation(this, R.anim.ani_1));
-                return false;
-            }
-            return true;
-        }
-        return false;
+    @Override
+    public void onDestroy() {
+        releaseMediaPlayer();
+        super.onDestroy();
     }
 }
-

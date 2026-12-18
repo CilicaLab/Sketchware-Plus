@@ -30,20 +30,45 @@ public class AudioMetadata {
     }
 
     public static AudioMetadata fromPath(Path audio) {
-        MediaMetadataRetriever mediaMetadataRetriever = new MediaMetadataRetriever();
-        try {
-            mediaMetadataRetriever.setDataSource(audio.toString());
-            int durationInMs = (int) Long.parseLong(mediaMetadataRetriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
-            return new AudioMetadata(audio, durationInMs, mediaMetadataRetriever.getEmbeddedPicture());
-        } catch (IllegalArgumentException unused) {
+        if (audio == null) {
             return new AudioMetadata(audio, -1, null);
-        } finally {
+        }
+
+        int durationInMs = -1;
+        byte[] embeddedPicture = null;
+        java.io.File file = audio.toFile();
+        String absolutePath = file.getAbsolutePath();
+
+        if (file.exists()) {
+            MediaMetadataRetriever mediaMetadataRetriever = new MediaMetadataRetriever();
             try {
-                mediaMetadataRetriever.release();
-            } catch (IOException e) {
-                SketchwareUtil.toastError("Failed to release file " + audio + ": " + e);
+                mediaMetadataRetriever.setDataSource(absolutePath);
+                String durStr = mediaMetadataRetriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                if (durStr != null && !durStr.trim().isEmpty()) {
+                    durationInMs = (int) Long.parseLong(durStr);
+                }
+                embeddedPicture = mediaMetadataRetriever.getEmbeddedPicture();
+            } catch (Exception ignored) {
+            } finally {
+                try {
+                    mediaMetadataRetriever.release();
+                } catch (Exception ignored) {
+                }
+            }
+
+            if (durationInMs <= 0) {
+                try {
+                    android.media.MediaPlayer mp = new android.media.MediaPlayer();
+                    mp.setDataSource(absolutePath);
+                    mp.prepare();
+                    durationInMs = mp.getDuration();
+                    mp.release();
+                } catch (Exception ignored) {
+                }
             }
         }
+
+        return new AudioMetadata(audio, durationInMs, embeddedPicture);
     }
 
     public int getDurationInMs() {

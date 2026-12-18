@@ -717,16 +717,15 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
                 holder.delete.setImageResource(R.drawable.ic_trashcan_white_48dp);
             }
 
-            int soundPositionInS = bean.curSoundPosition / 1000;
-
-            int totalSoundDurationInS = bean.totalSoundDuration / 1000;
-            holder.currentPosition.setText(String.format("%d:%02d", soundPositionInS / 60, soundPositionInS % 60));
-            holder.totalDuration.setText(String.format("%d:%02d", totalSoundDurationInS / 60, totalSoundDurationInS % 60));
+            int soundPositionInS = Math.max(0, bean.curSoundPosition / 1000);
+            int totalSoundDurationInS = Math.max(0, bean.totalSoundDuration / 1000);
+            holder.currentPosition.setText(String.format(java.util.Locale.US, "%d:%02d", soundPositionInS / 60, soundPositionInS % 60));
+            holder.totalDuration.setText(String.format(java.util.Locale.US, "%d:%02d", totalSoundDurationInS / 60, totalSoundDurationInS % 60));
             holder.checkBox.setChecked(bean.isSelected);
             holder.name.setText(bean.resName);
             boolean playing = position == soundPlayer.getNowPlayingPosition() && soundPlayer.isPlaying();
             holder.play.setImageResource(playing ? R.drawable.ic_mtrl_circle_pause : R.drawable.ic_mtrl_circle_play);
-            holder.playbackProgress.setMax(bean.totalSoundDuration);
+            holder.playbackProgress.setMax(Math.max(1, bean.totalSoundDuration));
             holder.playbackProgress.setProgress(bean.curSoundPosition);
             setupSeekBar(holder, position);
         }

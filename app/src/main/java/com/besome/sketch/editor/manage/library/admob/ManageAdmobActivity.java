@@ -149,11 +149,12 @@ public class ManageAdmobActivity extends BaseAppCompatActivity implements View.O
         }
     }
 
-    @Override
-    public void onBackPressed() {
-        getIntent().putExtra("admob", admobLibraryBean);
-        setResult(RESULT_OK, getIntent());
-        super.onBackPressed();
+    private void updateResult() {
+        if (admobLibraryBean != null) {
+            Intent intent = getIntent() != null ? getIntent() : new Intent();
+            intent.putExtra("admob", admobLibraryBean);
+            setResult(RESULT_OK, intent);
+        }
     }
 
     @Override
@@ -174,6 +175,7 @@ public class ManageAdmobActivity extends BaseAppCompatActivity implements View.O
                         admobLibraryBean.useYn = "Y";
                     }
                 }
+                updateResult();
             }
         }
     }
@@ -195,15 +197,7 @@ public class ManageAdmobActivity extends BaseAppCompatActivity implements View.O
         getSupportActionBar().setTitle(Helper.getResString(R.string.design_library_admob_title_admob_manager));
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setDisplayShowTitleEnabled(true);
-        binding.toolbar.setNavigationOnClickListener(v -> onBackPressed());
-        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                getIntent().putExtra("admob", admobLibraryBean);
-                setResult(RESULT_OK, getIntent());
-                finish();
-            }
-        });
+        binding.toolbar.setNavigationOnClickListener(Helper.getBackPressedClickListener(this));
 
         A = new DB(getApplicationContext(), "P1");
         admobLibraryBean = getIntent().getParcelableExtra("admob");
@@ -222,7 +216,10 @@ public class ManageAdmobActivity extends BaseAppCompatActivity implements View.O
         testDeviceAdapter = new TestDeviceAdapter();
         binding.listTestDevice.setAdapter(testDeviceAdapter);
 
-        binding.libSwitch.setOnCheckedChangeListener(sketchware.plus.utility.HapticManager::vibrateSwitch);
+        binding.libSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            sketchware.plus.utility.HapticManager.vibrateSwitch(buttonView);
+            updateResult();
+        });
         binding.layoutSwitch.setOnTouchListener(new sketchware.plus.utility.PreventSwipeClickListener(this, this));
 
         binding.btnConsole.setText(Helper.getResString(R.string.design_library_admob_button_goto_console));
@@ -265,6 +262,7 @@ public class ManageAdmobActivity extends BaseAppCompatActivity implements View.O
             if (!mB.a()) {
                 admobLibraryBean.useYn = "N";
                 binding.libSwitch.setChecked(false);
+                updateResult();
                 v.dismiss();
             }
         });
@@ -305,6 +303,7 @@ public class ManageAdmobActivity extends BaseAppCompatActivity implements View.O
         setAppId(admobLibraryBean.appId);
         testDeviceList = admobLibraryBean.testDevices;
         testDeviceAdapter.notifyDataSetChanged();
+        updateResult();
     }
 
     private class TestDeviceAdapter extends RecyclerView.Adapter<TestDeviceAdapter.ViewHolder> {
