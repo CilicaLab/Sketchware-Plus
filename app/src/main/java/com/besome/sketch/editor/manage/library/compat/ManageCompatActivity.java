@@ -4,6 +4,8 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 
+import androidx.activity.OnBackPressedCallback;
+
 import com.besome.sketch.beans.ProjectLibraryBean;
 import com.besome.sketch.editor.manage.library.material3.Material3LibraryManager;
 import com.besome.sketch.lib.base.BaseAppCompatActivity;
@@ -12,6 +14,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import mod.hey.studios.util.Helper;
 import sketchware.plus.R;
 import sketchware.plus.databinding.ManageLibraryManageCompatBinding;
+import sketchware.plus.utility.PreventSwipeClickListener;
 
 public class ManageCompatActivity extends BaseAppCompatActivity implements View.OnClickListener {
 
@@ -49,12 +52,16 @@ public class ManageCompatActivity extends BaseAppCompatActivity implements View.
         binding.libSwitch.setChecked("Y".equals(compatLibraryBean.useYn));
     }
 
-    @Override
-    public void onBackPressed() {
+    private void finishWithResult() {
         compatLibraryBean.useYn = binding.libSwitch.isChecked() ? "Y" : "N";
         Intent intent = new Intent();
         intent.putExtra("compat", compatLibraryBean);
         setResult(RESULT_OK, intent);
+    }
+
+    @Override
+    public void onBackPressed() {
+        finishWithResult();
         super.onBackPressed();
     }
 
@@ -91,10 +98,18 @@ public class ManageCompatActivity extends BaseAppCompatActivity implements View.
         getSupportActionBar().setDisplayShowTitleEnabled(true);
         binding.toolbar.setNavigationOnClickListener(v -> onBackPressed());
 
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                finishWithResult();
+                finish();
+            }
+        });
+
         compatLibraryBean = getIntent().getParcelableExtra("compat");
         firebaseLibraryBean = getIntent().getParcelableExtra("firebase");
         binding.libSwitch.setOnCheckedChangeListener(sketchware.plus.utility.HapticManager::vibrateSwitch);
-        binding.layoutSwitch.setOnClickListener(this);
+        binding.layoutSwitch.setOnTouchListener(new PreventSwipeClickListener(this, this));
         binding.tvDesc.setText(Helper.getResString(R.string.design_library_appcompat_description));
         binding.tvEnable.setText(Helper.getResString(R.string.design_library_settings_title_enabled));
         binding.tvWarning.setText(Helper.getResString(R.string.design_library_message_slow_down_compilation_time));

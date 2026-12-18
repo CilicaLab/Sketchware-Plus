@@ -199,7 +199,7 @@ public class ManageFirebaseActivity extends BaseAppCompatActivity implements Vie
         firebaseLibraryBean = getIntent().getParcelableExtra("firebase");
         sc_id = savedInstanceState != null ? savedInstanceState.getString("sc_id") : getIntent().getStringExtra("sc_id");
         LinearLayout switchLayout = findViewById(R.id.layout_switch);
-        switchLayout.setOnClickListener(this);
+        switchLayout.setOnTouchListener(new sketchware.plus.utility.PreventSwipeClickListener(this, this));
         libSwitch = findViewById(R.id.lib_switch);
         libSwitch.setOnCheckedChangeListener(HapticManager::vibrateSwitch);
         ((TextView) findViewById(R.id.tv_enable)).setText(Helper.getResString(R.string.design_library_settings_title_enabled));

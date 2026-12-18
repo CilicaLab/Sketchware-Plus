@@ -196,6 +196,14 @@ public class ManageAdmobActivity extends BaseAppCompatActivity implements View.O
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setDisplayShowTitleEnabled(true);
         binding.toolbar.setNavigationOnClickListener(v -> onBackPressed());
+        getOnBackPressedDispatcher().addCallback(this, new androidx.activity.OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                getIntent().putExtra("admob", admobLibraryBean);
+                setResult(RESULT_OK, getIntent());
+                finish();
+            }
+        });
 
         A = new DB(getApplicationContext(), "P1");
         admobLibraryBean = getIntent().getParcelableExtra("admob");
@@ -215,7 +223,7 @@ public class ManageAdmobActivity extends BaseAppCompatActivity implements View.O
         binding.listTestDevice.setAdapter(testDeviceAdapter);
 
         binding.libSwitch.setOnCheckedChangeListener(sketchware.plus.utility.HapticManager::vibrateSwitch);
-        binding.layoutSwitch.setOnClickListener(this);
+        binding.layoutSwitch.setOnTouchListener(new sketchware.plus.utility.PreventSwipeClickListener(this, this));
 
         binding.btnConsole.setText(Helper.getResString(R.string.design_library_admob_button_goto_console));
         binding.btnConsole.setOnClickListener(this);

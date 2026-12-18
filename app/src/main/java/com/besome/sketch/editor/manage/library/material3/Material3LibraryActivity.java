@@ -57,11 +57,11 @@ public class Material3LibraryActivity extends BaseAppCompatActivity {
         binding.libSwitch.setOnCheckedChangeListener(getOnCheckedChangeListener());
         binding.dynamicColorsSwitch.setOnCheckedChangeListener(HapticManager::vibrateSwitch);
 
-        binding.layoutSwitchLib.setOnClickListener(view -> binding.libSwitch.setChecked(!binding.libSwitch.isChecked()));
-        binding.layoutSwitchDynamicColors.setOnClickListener(view -> {
+        binding.layoutSwitchLib.setOnTouchListener(new sketchware.plus.utility.PreventSwipeClickListener(this, view -> binding.libSwitch.setChecked(!binding.libSwitch.isChecked())));
+        binding.layoutSwitchDynamicColors.setOnTouchListener(new sketchware.plus.utility.PreventSwipeClickListener(this, view -> {
             if (binding.libSwitch.isChecked())
                 binding.dynamicColorsSwitch.setChecked(!binding.dynamicColorsSwitch.isChecked());
-        });
+        }));
 
         switch (material3LibraryManager.getTheme()) {
             case "DayNight" -> binding.selectDayNight.setChecked(true);
