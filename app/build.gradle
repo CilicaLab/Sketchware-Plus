@@ -77,6 +77,7 @@ android {
     packagingOptions {
         resources.excludes += "license/*"
         resources.excludes += "META-INF/DEPENDENCIES"
+        resources.excludes += "log4j2.xml"
         resources.pickFirsts += "api_database/*"
         jniLibs.useLegacyPackaging = true
     }
@@ -108,10 +109,6 @@ android {
         viewBinding = true
         buildConfig = true
         compose = true
-    }
-
-    configurations.all {
-        exclude group: 'com.guardsquare', module: 'proguard-core'
     }
 
     configurations.implementation {
@@ -246,7 +243,28 @@ dependencies {
     implementation "com.github.Cosmic-Ide:DependencyResolver:05ec26af0b"
 
 
-    implementation 'com.guardsquare:proguard-base:7.9.1'
+    implementation('com.guardsquare:proguard-base:7.10.0') {
+        exclude group: 'com.guardsquare', module: 'proguard-core'
+    }
+    def proguardCoreConfig = configurations.create("proguardCoreLib")
+    dependencies.add("proguardCoreLib", "com.guardsquare:proguard-core:9.4.0") {
+        transitive = false
+    }
+    implementation files(tasks.register("filteredProguardCoreJar", Jar) {
+        archiveFileName = "proguard-core-filtered.jar"
+        destinationDirectory = layout.buildDirectory.dir("intermediates/filtered-libs")
+        from({
+            zipTree(proguardCoreConfig.singleFile)
+        }) {
+            exclude "proguard/backport/LambdaExpression.class"
+            exclude "proguard/backport/LambdaExpressionCollector.class"
+            exclude "proguard/classfile/ClassMemberPair.class"
+            exclude "proguard/util/TransformedStringMatcher.class"
+            exclude "proguard/util/kotlin/asserter/Reporter.class"
+            exclude "log4j2.xml"
+            exclude "META-INF/**"
+        }
+    })
 
     implementation "com.github.topjohnwu.libsu:core:5.0.4"
     implementation "dev.chrisbanes.insetter:insetter:0.6.1"

@@ -180,24 +180,16 @@ public class ProguardHandler {
     }
 
     public boolean isShrinkingEnabled() {
-        boolean proguardEnabled = true;
         if (FileUtil.isExistFile(config_path)) {
             try {
                 HashMap<String, String> config = new Gson().fromJson(FileUtil.readFile(config_path), Helper.TYPE_STRING_MAP);
-
                 String enabled = config.get("enabled");
-                if (enabled == null) {
-                    proguardEnabled = false;
-                } else {
-                    proguardEnabled = enabled.equals("true");
-                }
-
+                return "true".equals(enabled);
             } catch (Exception e) {
-                proguardEnabled = false;
+                return false;
             }
         }
-
-        return proguardEnabled;
+        return false;
     }
 
     public void setProguardEnabled(boolean proguardEnabled) {
