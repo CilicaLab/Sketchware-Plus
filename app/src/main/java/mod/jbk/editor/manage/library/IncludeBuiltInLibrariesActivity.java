@@ -173,7 +173,7 @@ public class IncludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
         Objects.requireNonNull(getSupportActionBar()).setDisplayShowTitleEnabled(true);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         getSupportActionBar().setTitle("Include built-in libraries");
-        binding.toolbar.setNavigationOnClickListener(view -> onBackPressed());
+        binding.toolbar.setNavigationOnClickListener(Helper.getBackPressedClickListener(this));
 
         binding.tvEnable.setText(Helper.getResString(R.string.design_library_settings_title_enabled));
 
@@ -198,10 +198,12 @@ public class IncludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
         }
 
         binding.excludeLibrary.setOnClickListener(v -> showSelectBuiltInLibrariesDialog());
-        binding.layoutSwitchCard.setOnClickListener(v -> binding.libSwitch.setChecked(!binding.libSwitch.isChecked()));
+        binding.layoutSwitchCard.setOnTouchListener(new sketchware.plus.utility.PreventSwipeClickListener(this, v -> binding.libSwitch.setChecked(!binding.libSwitch.isChecked())));
         binding.libSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             HapticManager.vibrateSwitch(buttonView);
             isIncludingEnabled = isChecked;
+            saveConfig(sc_id, isIncludingEnabled, includedLibraries);
+            setResult(RESULT_OK);
             refresh();
         });
         config = readConfig(sc_id);
@@ -228,17 +230,9 @@ public class IncludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        if (config != null && config.first.equals(isIncludingEnabled) && config.second.equals(includedLibraries)) {
-            super.onBackPressed();
-        } else {
-            k();
-            try {
-                new Handler(Looper.myLooper()).postDelayed(() ->
-                        new SaveConfigTask(this).execute(), 500);
-            } catch (Exception e) {
-                onSaveError(e);
-            }
-        }
+        saveConfig(sc_id, isIncludingEnabled, includedLibraries);
+        setResult(RESULT_OK);
+        super.onBackPressed();
     }
 
     private void onSaveError(Throwable throwable) {
@@ -303,9 +297,11 @@ public class IncludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
         dialog.setTitle(Helper.getResString(R.string.common_word_reset));
         dialog.setMessage("Reset included built-in libraries? This action cannot be undone.");
         dialog.setPositiveButton(Helper.getResString(R.string.common_word_reset), (v, which) -> {
-            saveConfig(sc_id, false, Collections.emptyList());
-            binding.libSwitch.setChecked(false);
+            isIncludingEnabled = false;
             includedLibraries = Collections.emptyList();
+            saveConfig(sc_id, false, Collections.emptyList());
+            setResult(RESULT_OK);
+            binding.libSwitch.setChecked(false);
             refresh();
             v.dismiss();
         });
@@ -354,48 +350,14 @@ public class IncludeBuiltInLibrariesActivity extends BaseAppCompatActivity {
         dialog.setView(binding.getRoot());
         dialog.setPositiveButton(Helper.getResString(R.string.common_word_save), (v, which) -> {
             includedLibraries = adapter.getSelectedBuiltInLibraries();
+            saveConfig(sc_id, isIncludingEnabled, includedLibraries);
+            setResult(RESULT_OK);
             v.dismiss();
             refresh();
         });
         dialog.setNegativeButton(Helper.getResString(R.string.common_word_cancel), null);
 
         dialog.show();
-    }
-
-    private static class SaveConfigTask extends MA {
-        private final WeakReference<IncludeBuiltInLibrariesActivity> activity;
-
-        public SaveConfigTask(IncludeBuiltInLibrariesActivity activity) {
-            super(activity);
-            this.activity = new WeakReference<>(activity);
-            activity.a(this);
-        }
-
-        @Override
-        public void a() {
-            var activity = this.activity.get();
-            if (activity != null) {
-                activity.h();
-                activity.setResult(RESULT_OK);
-                activity.finish();
-            }
-        }
-
-        @Override
-        public void a(String s) {
-            var activity = this.activity.get();
-            if (activity != null) {
-                activity.onSaveError("Couldn't save configuration: " + s);
-            }
-        }
-
-        @Override
-        public void b() {
-            var activity = this.activity.get();
-            if (activity != null) {
-                saveConfig(activity.sc_id, activity.isIncludingEnabled, activity.includedLibraries);
-            }
-        }
     }
 
     private static class BuiltInLibraryAdapter extends RecyclerView.Adapter<BuiltInLibraryAdapter.ViewHolder> {
