@@ -46,6 +46,7 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 import sketchware.plus.utility.TunnelKeyStoreHelper;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * High-speed inbuilt Cloudflare Quick Tunnel and ngrok Tunnel for Android MCP:
@@ -80,11 +81,17 @@ public final class TunnelManager {
     private static final String KEY_CREATED_AT = "cf_created_at";
     private static final String KEY_LAST_CONNECTED_AT = "cf_last_connected_at";
     private static final String KEY_CACHED_EDGES = "cf_cached_edges";
+    private final AtomicInteger session = new AtomicInteger();
+    private final Object ngrokLock = new Object();
+
 
     private static final long STALE_REUSE_MAX_AGE_MS = 15L * 60L * 1000L;
     private static final long PREWARM_FRESH_MAX_AGE_MS = 10L * 60L * 1000L;
     private static final long REUSE_CONNECT_TIMEOUT_MS = 4_500L;
     private static final long FRESH_CONNECT_TIMEOUT_MS = 12_000L;
+    private boolean stale(int s) {
+        return !running || s != session.get();
+    }
 
     private static final MediaType JSON_MEDIA = MediaType.parse("application/json; charset=utf-8");
     private static final List<String> FALLBACK_EDGES = Collections.unmodifiableList(Arrays.asList(
@@ -472,171 +479,107 @@ public final class TunnelManager {
 
     private void startNgrok(Context appCtx, int localPort) {
         String abis = Arrays.toString(Build.SUPPORTED_ABIS);
-        boolean is64Bit = abis.contains("arm64-v8a") || abis.contains("x86_64");
-        if (!is64Bit) {
-            Log.e(TAG_NGROK, "ngrok requires a 64-bit device");
+        if (!abis.contains("arm64-v8a") && !abis.contains("x86_64")) {
             emit(false, "ngrok requires a 64-bit device", "");
             return;
         }
-
+        final int s = session.incrementAndGet();
         emit(true, "Connecting ngrok tunnel...", "");
 
         executor.execute(() -> {
+            if (stale(s)) return;
             try {
                 String token = getNgrokTokenDecrypted(appCtx);
-                String domain = getNgrokDomain(appCtx);
-
-                if (token.isEmpty()) {
-                    Log.e(TAG_NGROK, "Ngrok authtoken is empty");
+                String domain = cleanDomain(getNgrokDomain(appCtx));
+                if (token == null || token.trim().isEmpty()) {
                     emit(false, "Bridge failed: Missing ngrok authtoken", "");
                     return;
                 }
                 if (domain.isEmpty()) {
-                    Log.e(TAG_NGROK, "Ngrok domain is empty");
                     emit(false, "Bridge failed: Missing ngrok domain", "");
                     return;
                 }
-
                 killCurrentProcessOnly();
-                startNgrokNativeProcess(appCtx, localPort, token, domain);
+                startNgrokNativeProcess(appCtx, localPort, token.trim(), domain, s);
             } catch (Throwable t) {
-                stop();
                 Log.e(TAG_NGROK, "Fatal error in startNgrok", t);
-                Throwable root = t;
-                while (root.getCause() != null && root.getCause() != root) {
-                    root = root.getCause();
-                }
-                String msg = root.getMessage() != null && !root.getMessage().isEmpty()
-                        ? root.getMessage()
-                        : root.getClass().getSimpleName();
-                emit(false, "Bridge error: " + truncate(msg, 120), "");
+                if (stale(s)) return;
+                killCurrentProcessOnly();
+                emit(false, "Bridge error: " + truncate(String.valueOf(t.getMessage()), 120), "");
             }
         });
     }
 
-    private void startNgrokNativeProcess(Context appCtx, int localPort, String token, String domain) throws Exception {
-        Log.d(TAG_NGROK, "Ensuring ngrok v3 binary is installed...");
-        File bin = ensureNgrokBinaryInternal(appCtx, true);
-        if (!running) {
-            Log.w(TAG_NGROK, "Tunnel stopped while preparing binary");
-            return;
+
+    private void startNgrokNativeProcess(Context appCtx, int localPort, String token,
+                                         String domain, int s) throws Exception {
+        File bin;
+        synchronized (ngrokLock) {
+            bin = ensureNgrokBinaryInternal(appCtx, true);
         }
+        if (stale(s)) return;
 
-        Log.d(TAG_NGROK, "Ngrok binary ready at: " + bin.getAbsolutePath() + " (size: " + bin.length() + " bytes, exec: " + bin.canExecute() + ")");
-
-        List<String> cmd = new ArrayList<>();
-        cmd.add(bin.getAbsolutePath());
-        cmd.add("http");
-        cmd.add("--authtoken");
-        cmd.add(token);
-        if (!domain.isEmpty()) {
-            if (domain.contains(".")) {
-                cmd.add("--hostname");
-                cmd.add(domain);
-            } else {
-                cmd.add("--subdomain");
-                cmd.add(domain);
-            }
-        }
-        cmd.add("--log");
-        cmd.add("stdout");
-        cmd.add(String.valueOf(localPort));
-
-        ProcessBuilder pb = new ProcessBuilder(cmd);
+        ProcessBuilder pb = new ProcessBuilder(bin.getAbsolutePath(), "http",
+                "--domain", domain, "--log", "stdout", String.valueOf(localPort));
         pb.redirectErrorStream(true);
+        pb.environment().put("NGROK_AUTHTOKEN", token);
         pb.environment().put("HOME", appCtx.getFilesDir().getAbsolutePath());
         pb.environment().put("TMPDIR", appCtx.getCacheDir().getAbsolutePath());
         pb.environment().put("USER", "sketchware");
         pb.environment().put("SSL_CERT_DIR", "/system/etc/security/cacerts");
-        pb.environment().put("NGROK_AUTOUPDATE_OPTION", "false");
-        pb.environment().put("NGROK_DISABLE_AUTOUPDATE", "true");
-
-        String caBundle = ensureCaCertBundle(appCtx);
-        if (caBundle != null) {
-            pb.environment().put("SSL_CERT_FILE", caBundle);
-        }
+        String ca = ensureCaCertBundle(appCtx);
+        if (ca != null) pb.environment().put("SSL_CERT_FILE", ca);
 
         Process proc = pb.start();
         this.process = proc;
+        if (stale(s)) {
+            proc.destroy();
+            return;
+        }
 
-        final String publicUrl = !domain.isEmpty() ? ("https://" + domain) : "";
-        final AtomicBoolean announcedOnline = new AtomicBoolean(false);
-        final AtomicReference<String> lastErrorLine = new AtomicReference<>("");
-        final CountDownLatch readyOrFailLatch = new CountDownLatch(1);
+        final AtomicBoolean online = new AtomicBoolean(false);
+        final AtomicReference<String> lastError = new AtomicReference<>("");
+        final CountDownLatch latch = new CountDownLatch(1);
+        final String url = "https://" + domain;
 
-        Thread readerThread = new Thread(() -> {
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
+        Thread reader = new Thread(() -> {
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(proc.getInputStream()))) {
                 String line;
-                while ((line = reader.readLine()) != null) {
-                    String trimmed = line.trim();
-                    Log.d(TAG_NGROK, "[out] " + trimmed);
-                    String lower = trimmed.toLowerCase(Locale.US);
+                while ((line = r.readLine()) != null) {
+                    String lower = line.toLowerCase(Locale.US);
+                    Log.d(TAG_NGROK, "[out] " + line);
+                    if (lower.contains("netlinkrib")) continue; // harmless on Android
 
-                    if (!announcedOnline.get() && (lower.contains("started tunnel")
-                            || lower.contains("client session established")
-                            || lower.contains("tunnel session started")
-                            || lower.contains("session established")
-                            || lower.contains("url=")
-                            || lower.contains("online")
-                            || lower.contains("obj=tunnels"))) {
-                        if (announcedOnline.compareAndSet(false, true)) {
-                            emit(true, "ONLINE • " + publicUrl + "/mcp", publicUrl);
-                            readyOrFailLatch.countDown();
+                    if (lower.contains("lvl=eror") || lower.contains("lvl=crit")
+                            || lower.contains("err_ngrok") || lower.startsWith("error:")
+                            || lower.contains("unknown flag")) {
+                        if (!line.replace("ERROR:", "").trim().isEmpty()) {
+                            lastError.set(extractNgrokError(line));
                         }
-                    }
-
-                    if (!trimmed.isEmpty() && (lower.contains("lvl=error") || lower.contains("lvl=eror") || lower.contains("level=error") || lower.contains("err") || lower.contains("failed"))) {
-                        lastErrorLine.set(trimmed);
-                        Log.e(TAG_NGROK, "[error-line] " + trimmed);
-                        if (!announcedOnline.get() && (lower.contains("err_ngrok") || lower.contains("auth") || lower.contains("unauthorized") || lower.contains("invalid"))) {
-                            readyOrFailLatch.countDown();
-                        }
+                    } else if (lower.contains("started tunnel") && !stale(s)
+                            && online.compareAndSet(false, true)) {
+                        emit(true, "ONLINE • " + url + "/mcp", url);
+                        latch.countDown();
                     }
                 }
-            } catch (Exception e) {
-                Log.e(TAG_NGROK, "Error reading ngrok process output", e);
+            } catch (IOException e) {
+                if (!stale(s)) Log.e(TAG_NGROK, "Error reading ngrok output", e);
             } finally {
-                readyOrFailLatch.countDown();
+                latch.countDown();
             }
         }, "Sketchware-Ngrok-Reader");
-        readerThread.setDaemon(true);
-        readerThread.start();
+        reader.setDaemon(true);
+        reader.start();
 
-        try {
-            readyOrFailLatch.await(15, TimeUnit.SECONDS);
-        } catch (InterruptedException ignored) {
-        }
+        latch.await(15, TimeUnit.SECONDS);
+        if (online.get()) proc.waitFor();
+        else proc.destroyForcibly();
+        reader.join(500);
 
-        if (!announcedOnline.get()) {
-            try {
-                proc.destroyForcibly();
-            } catch (Exception ignored) {
-            }
-            try {
-                readerThread.join(500);
-            } catch (Exception ignored) {
-            }
-            this.process = null;
-
-            if (running) {
-                String err = lastErrorLine.get();
-                String detail = err.isEmpty() ? "ngrok connection timeout" : truncate(err, 120);
-                emit(false, "Bridge failed (" + detail + ")", "");
-            }
-        } else {
-            try {
-                proc.waitFor();
-            } catch (InterruptedException ignored) {
-            }
-            this.process = null;
-
-            if (running) {
-                int exitCode = proc.exitValue();
-                String err = lastErrorLine.get();
-                String detail = err.isEmpty() ? ("exit " + exitCode) : ("exit " + exitCode + ": " + truncate(err, 120));
-                emit(false, "Bridge stopped (" + detail + ")", "");
-            }
-        }
+        if (stale(s)) return;
+        this.process = null;
+        String err = lastError.get();
+        emit(false, "Bridge failed (" + (err.isEmpty() ? "ngrok stopped or timed out" : err) + ")", "");
     }
 
     private void startCloudflare(Context appCtx, int localPort) {
@@ -851,6 +794,7 @@ public final class TunnelManager {
     }
 
     public void stop() {
+        session.incrementAndGet();
         running = false;
         activeProvider = null;
         killCurrentProcessOnly();
@@ -979,6 +923,47 @@ public final class TunnelManager {
 
     private static String truncate(String s, int max) {
         return s.length() <= max ? s : s.substring(0, max) + "...";
+    }
+
+    private static String extractNgrokError(String rawLine) {
+        if (rawLine == null || rawLine.trim().isEmpty()) return "ngrok tunnel failed";
+        String line = rawLine.trim();
+        String lower = line.toLowerCase(Locale.US);
+
+        if (lower.contains("authentication failed") || lower.contains("invalid authtoken") || lower.contains("err_ngrok_105")) {
+            return "Authentication failed: Invalid ngrok authtoken";
+        }
+        if (lower.contains("not authorized to use") || lower.contains("err_ngrok_3200")) {
+            return "Domain failed: You are not authorized to use this ngrok domain";
+        }
+        if (lower.contains("err_ngrok_4018") || lower.contains("err_ngrok_108")) {
+            return "Domain failed: Endpoint or domain is invalid or not assigned to your account";
+        }
+
+        int errIdx = line.indexOf("err=\"");
+        if (errIdx != -1) {
+            int start = errIdx + 5;
+            int end = line.indexOf("\"", start);
+            if (end > start) {
+                String msg = line.substring(start, end).replace("\\n", " ").replace("\\t", " ").trim();
+                if (!msg.isEmpty()) return truncate(msg, 120);
+            } else {
+                String msg = line.substring(start).replace("\\n", " ").replace("\\t", " ").trim();
+                if (!msg.isEmpty()) return truncate(msg, 120);
+            }
+        }
+
+        int msgIdx = line.indexOf("msg=\"");
+        if (msgIdx != -1) {
+            int start = msgIdx + 5;
+            int end = line.indexOf("\"", start);
+            if (end > start) {
+                String msg = line.substring(start, end).trim();
+                if (!msg.isEmpty()) return truncate(msg, 120);
+            }
+        }
+
+        return truncate(line, 120);
     }
 
     private File ensureBinaryInternal(Context ctx, boolean emitProgress) throws Exception {
