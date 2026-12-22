@@ -39,11 +39,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 
 import a.a.a.DA;
 import a.a.a.DB;
 import a.a.a.lC;
+import a.a.a.yB;
 import dev.chrisbanes.insetter.Insetter;
 import mod.hey.studios.project.ProjectTracker;
 import mod.hey.studios.project.backup.BackupRestoreManager;
@@ -51,10 +53,12 @@ import sketchware.plus.R;
 import sketchware.plus.activities.main.activities.MainActivity;
 import sketchware.plus.databinding.MyprojectsBinding;
 import sketchware.plus.databinding.SortProjectDialogBinding;
+import sketchware.plus.utility.ProjectAppNameSyncManager;
 import sketchware.plus.utility.UI;
 
 public class ProjectsFragment extends DA {
     private final ExecutorService executorService = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean isRefreshing = new AtomicBoolean(false);
     private final List<HashMap<String, Object>> projectsList = new ArrayList<>();
     private MyprojectsBinding binding;
     private ProjectsAdapter projectsAdapter;
@@ -292,27 +296,83 @@ public class ProjectsFragment extends DA {
             return;
         }
 
+        if (!isRefreshing.compareAndSet(false, true)) {
+            return;
+        }
+
         executorService.execute(() -> {
-            List<HashMap<String, Object>> loadedProjects = lC.a();
-            loadedProjects.sort(new ProjectComparator(preference.d("sortBy")));
+            try {
+                List<HashMap<String, Object>> loadedProjects = lC.a();
+                for (HashMap<String, Object> projectMap : loadedProjects) {
+                    String scId = yB.c(projectMap, "sc_id");
+                    if (!scId.isEmpty()) {
+                        try {
+                            ProjectAppNameSyncManager.sync(scId);
+                            HashMap<String, Object> updatedMap = lC.b(scId);
+                            if (updatedMap != null && updatedMap.containsKey("my_app_name")) {
+                                projectMap.put("my_app_name", updatedMap.get("my_app_name"));
+                            }
+                        } catch (Exception ignored) {}
 
-            DiffUtil.DiffResult diffResult = DiffUtil.calculateDiff(new ProjectDiffCallback(projectsList, loadedProjects));
-
-            Activity activity = getActivity();
-            if (activity != null && isAdded()) {
-                activity.runOnUiThread(() -> {
-                    if (!isAdded() || binding == null) return;
-                    if (binding.swipeRefresh.isRefreshing()) binding.swipeRefresh.setRefreshing(false);
-                    if (binding.loadingContainer.getVisibility() == View.VISIBLE) {
-                        binding.loadingContainer.setVisibility(View.GONE);
-                        binding.myprojects.setVisibility(View.VISIBLE);
+                        if (yB.c(projectMap, "sc_ver_code").isEmpty()) {
+                            projectMap.put("sc_ver_code", "1");
+                            projectMap.put("sc_ver_name", "1.0");
+                            lC.b(scId, projectMap);
+                        }
+                        if (yB.b(projectMap, "sketchware_ver") <= 0) {
+                            projectMap.put("sketchware_ver", 61);
+                            lC.b(scId, projectMap);
+                        }
                     }
-                    projectsList.clear();
-                    projectsList.addAll(loadedProjects);
-                    diffResult.dispatchUpdatesTo(projectsAdapter);
-                    if (projectsSearchView != null)
-                        projectsAdapter.filterData(projectsSearchView.getQuery().toString());
-                });
+                }
+
+                loadedProjects.sort(new ProjectComparator(preference.d("sortBy")));
+
+                Activity activity = getActivity();
+                if (activity != null && isAdded()) {
+                    activity.runOnUiThread(() -> {
+                        try {
+                            if (!isAdded() || binding == null) return;
+                            if (binding.swipeRefresh.isRefreshing()) {
+                                binding.swipeRefresh.setRefreshing(false);
+                            }
+
+                            boolean isFirstLoad = (binding.loadingContainer.getVisibility() == View.VISIBLE);
+
+                            projectsList.clear();
+                            projectsList.addAll(loadedProjects);
+
+                            String query = (projectsSearchView != null) ? projectsSearchView.getQuery().toString() : "";
+                            projectsAdapter.updateData(projectsList, query);
+
+                            if (isFirstLoad) {
+                                binding.myprojects.setAlpha(0f);
+                                binding.myprojects.setVisibility(View.VISIBLE);
+                                binding.myprojects.animate()
+                                        .alpha(1f)
+                                        .setDuration(250)
+                                        .start();
+
+                                binding.loadingContainer.animate()
+                                        .alpha(0f)
+                                        .setDuration(200)
+                                        .withEndAction(() -> {
+                                            if (binding != null) {
+                                                binding.loadingContainer.setVisibility(View.GONE);
+                                                binding.loadingContainer.setAlpha(1f);
+                                            }
+                                        })
+                                        .start();
+                            }
+                        } finally {
+                            isRefreshing.set(false);
+                        }
+                    });
+                } else {
+                    isRefreshing.set(false);
+                }
+            } catch (Exception e) {
+                isRefreshing.set(false);
             }
         });
     }

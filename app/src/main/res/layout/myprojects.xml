@@ -86,6 +86,7 @@
                         android:id="@+id/myprojects"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
+                        android:alpha="0"
                         android:clipToPadding="false"
                         android:nestedScrollingEnabled="true"
                         android:paddingBottom="96dp"
@@ -93,6 +94,7 @@
                         android:transitionGroup="true"
                         android:visibility="gone"
                         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                        tools:alpha="1"
                         tools:listitem="@layout/myprojects_item"
                         tools:visibility="visible" />
                 </LinearLayout>

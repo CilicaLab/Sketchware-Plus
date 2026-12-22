@@ -56,8 +56,25 @@ public class ProjectsAdapter extends RecyclerView.Adapter<ProjectsAdapter.Projec
         allProjects = projects;
     }
 
+    public void updateData(List<HashMap<String, Object>> newAllProjects, String searchQuery) {
+        this.allProjects = new ArrayList<>(newAllProjects);
+        List<HashMap<String, Object>> newShown = new ArrayList<>();
+        if (searchQuery == null || searchQuery.trim().isEmpty()) {
+            newShown.addAll(this.allProjects);
+        } else {
+            String q = searchQuery.trim().toLowerCase();
+            for (HashMap<String, Object> project : this.allProjects) {
+                if (matchesQuery(project, q)) {
+                    newShown.add(project);
+                }
+            }
+        }
+        this.shownProjects = newShown;
+        notifyDataSetChanged();
+    }
+
     public void filterData(String query) {
-        List<HashMap<String, Object>> newProjects = query.isEmpty() ? allProjects : new ArrayList<>();
+        List<HashMap<String, Object>> newProjects = query.isEmpty() ? new ArrayList<>(allProjects) : new ArrayList<>();
         if (!query.isEmpty()) {
             for (HashMap<String, Object> project : allProjects) {
                 if (matchesQuery(project, query)) {
@@ -100,7 +117,6 @@ public class ProjectsAdapter extends RecyclerView.Adapter<ProjectsAdapter.Projec
         }, true);
         shownProjects = newProjects;
         result.dispatchUpdatesTo(this);
-        notifyDataSetChanged();
     }
 
     @Override
@@ -137,33 +153,13 @@ public class ProjectsAdapter extends RecyclerView.Adapter<ProjectsAdapter.Projec
         HashMap<String, Object> projectMap = shownProjects.get(position);
         String scId = yB.c(projectMap, "sc_id");
 
-        ProjectAppNameSyncManager.sync(scId);
-        HashMap<String, Object> updatedMap = lC.b(scId);
-        if (updatedMap != null && updatedMap.containsKey("my_app_name")) {
-            projectMap.put("my_app_name", updatedMap.get("my_app_name"));
-        }
-
         holder.binding.imgIcon.setImageResource(R.drawable.default_icon);
-
-        if (yB.c(projectMap, "sc_ver_code").isEmpty()) {
-            projectMap.put("sc_ver_code", "1");
-            projectMap.put("sc_ver_name", "1.0");
-            lC.b(scId, projectMap);
-        }
-
-        if (yB.b(projectMap, "sketchware_ver") <= 0) {
-            projectMap.put("sketchware_ver", 61);
-            lC.b(scId, projectMap);
-        }
 
         if (yB.a(projectMap, "custom_icon")) {
             String iconFolder = wq.e() + File.separator + scId;
             File iconFile = new File(iconFolder, "icon.png");
             if (iconFile.exists()) {
-                Uri uri;
-                String providerPath = activity.getPackageName() + ".provider";
-                uri = FileProvider.getUriForFile(activity, providerPath, iconFile);
-                holder.binding.imgIcon.setImageURI(uri);
+                holder.binding.imgIcon.setImageURI(Uri.fromFile(iconFile));
             } else {
                 holder.binding.imgIcon.setImageResource(R.drawable.default_icon);
             }
