@@ -66,6 +66,9 @@ public class FileResConfig {
     }
 
     public ArrayList<String> getPermissionList() {
+        if (listFilePermission == null) {
+            listFilePermission = new ArrayList<>();
+        }
         return listFilePermission;
     }
 

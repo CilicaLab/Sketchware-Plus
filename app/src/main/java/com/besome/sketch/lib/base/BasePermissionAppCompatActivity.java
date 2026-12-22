@@ -1,6 +1,7 @@
 package com.besome.sketch.lib.base;
 
 import android.Manifest;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Environment;
 
@@ -14,6 +15,7 @@ import a.a.a.Sp;
 import a.a.a.mB;
 import mod.hey.studios.util.Helper;
 import sketchware.plus.R;
+import sketchware.plus.utility.FileUtil;
 
 public abstract class BasePermissionAppCompatActivity extends BaseAppCompatActivity {
 
@@ -37,12 +39,28 @@ public abstract class BasePermissionAppCompatActivity extends BaseAppCompatActiv
             dialog.setMessage(Helper.getResString(R.string.common_message_permission_storage));
             dialog.setPositiveButton(Helper.getResString(R.string.common_word_ok), (v, which) -> {
                 if (!mB.a()) {
-                    ActivityCompat.requestPermissions(this,
-                            new String[]{
-                                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                                    Manifest.permission.READ_EXTERNAL_STORAGE
-                            },
-                            i);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        FileUtil.requestAllFilesAccessPermission(this);
+                    }
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        ActivityCompat.requestPermissions(this,
+                                new String[]{
+                                        Manifest.permission.READ_MEDIA_IMAGES,
+                                        Manifest.permission.READ_MEDIA_VIDEO,
+                                        Manifest.permission.READ_MEDIA_AUDIO,
+                                        Manifest.permission.READ_EXTERNAL_STORAGE,
+                                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                },
+                                i);
+                    } else {
+                        ActivityCompat.requestPermissions(this,
+                                new String[]{
+                                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                                        Manifest.permission.READ_EXTERNAL_STORAGE
+                                },
+                                i);
+                    }
                     v.dismiss();
                 }
             });
@@ -65,9 +83,13 @@ public abstract class BasePermissionAppCompatActivity extends BaseAppCompatActiv
                 return true;
             }
         }
+        if (Build.VERSION.SDK_INT >= 33) {
+            return ContextCompat.checkSelfPermission(getApplicationContext(), Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
+                    || ContextCompat.checkSelfPermission(getApplicationContext(), Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+        }
         return ContextCompat.checkSelfPermission(getApplicationContext(),
-                Manifest.permission.WRITE_EXTERNAL_STORAGE) == 0
-                && ContextCompat.checkSelfPermission(getApplicationContext(), Manifest.permission.READ_EXTERNAL_STORAGE) == 0;
+                Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+                && ContextCompat.checkSelfPermission(getApplicationContext(), Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
     }
 
     public abstract void l();
@@ -77,16 +99,17 @@ public abstract class BasePermissionAppCompatActivity extends BaseAppCompatActiv
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        for (String str : permissions) {
-            if (Manifest.permission.WRITE_EXTERNAL_STORAGE.equals(str)) {
-                if (grantResults.length > 0 && grantResults[0] == 0 && grantResults[1] == 0) {
-                    g(requestCode);
-                } else {
-                    j(requestCode);
-                    return;
-                }
+        if (isStoragePermissionGranted()) {
+            g(requestCode);
+            return;
+        }
+        for (int k = 0; k < grantResults.length; k++) {
+            if (grantResults[k] == PackageManager.PERMISSION_GRANTED) {
+                g(requestCode);
+                return;
             }
         }
+        j(requestCode);
     }
 
     public void j(int i) {

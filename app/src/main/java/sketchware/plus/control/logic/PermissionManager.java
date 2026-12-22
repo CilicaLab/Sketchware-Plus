@@ -20,17 +20,77 @@ public class PermissionManager {
         sc_id = id;
     }
 
-    private ArrayList<String> addedPermissions() {
+    public static String normalizePermissionName(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return null;
+        String trimmed = raw.trim();
+        if (trimmed.startsWith("Manifest.permission.")) {
+            return "android.permission." + trimmed.substring("Manifest.permission.".length());
+        }
+        if (trimmed.startsWith("Manifest.")) {
+            return "android.permission." + trimmed.substring("Manifest.".length());
+        }
+        if (trimmed.startsWith("android.permission.")) {
+            return trimmed;
+        }
+        if (trimmed.contains(".")) {
+            return trimmed;
+        }
+        return "android.permission." + trimmed;
+    }
+
+    public static String normalizeJavaPermission(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return null;
+        String trimmed = raw.trim();
+        if (trimmed.startsWith("Manifest.permission.")) {
+            return trimmed;
+        }
+        if (trimmed.startsWith("Manifest.")) {
+            return "Manifest.permission." + trimmed.substring("Manifest.".length());
+        }
+        if (trimmed.startsWith("android.permission.")) {
+            String shortName = trimmed.substring("android.permission.".length());
+            return "Manifest.permission." + shortName;
+        }
+        if (trimmed.contains(".")) {
+            return "\"" + trimmed + "\"";
+        }
+        return "Manifest.permission." + trimmed;
+    }
+
+    public ArrayList<String> getManifestPermissions() {
         ArrayList<String> permList = new ArrayList<>();
+        if (jC.a(sc_id) == null || jC.a(sc_id).b(javaName) == null) {
+            return permList;
+        }
         for (Entry<String, ArrayList<BlockBean>> blocks : jC.a(sc_id).b(javaName).entrySet()) {
             for (BlockBean block : blocks.getValue()) {
-                if (block.opCode.equals("addPermission")) {
-                    String firstParam = block.parameters.get(0);
-                    if (!firstParam.trim().isEmpty()) {
-                        if (firstParam.startsWith("Manifest")) {
-                            permList.add(firstParam);
-                        } else {
-                            permList.add("Manifest.permission." + firstParam);
+                if ("addPermission".equals(block.opCode)) {
+                    if (block.parameters != null && !block.parameters.isEmpty()) {
+                        String firstParam = block.parameters.get(0);
+                        String norm = normalizePermissionName(firstParam);
+                        if (norm != null && !norm.isEmpty() && !permList.contains(norm)) {
+                            permList.add(norm);
+                        }
+                    }
+                }
+            }
+        }
+        return permList;
+    }
+
+    private ArrayList<String> addedPermissions() {
+        ArrayList<String> permList = new ArrayList<>();
+        if (jC.a(sc_id) == null || jC.a(sc_id).b(javaName) == null) {
+            return permList;
+        }
+        for (Entry<String, ArrayList<BlockBean>> blocks : jC.a(sc_id).b(javaName).entrySet()) {
+            for (BlockBean block : blocks.getValue()) {
+                if ("addPermission".equals(block.opCode)) {
+                    if (block.parameters != null && !block.parameters.isEmpty()) {
+                        String firstParam = block.parameters.get(0);
+                        String javaPerm = normalizeJavaPermission(firstParam);
+                        if (javaPerm != null && !javaPerm.isEmpty() && !permList.contains(javaPerm)) {
+                            permList.add(javaPerm);
                         }
                     }
                 }
@@ -49,18 +109,25 @@ public class PermissionManager {
 
     private void addReqPermission(boolean isAppCompat, ArrayList<String> checkPerm, ArrayList<String> reqPerm) {
         for (String permission : addedPermissions()) {
-            checkPerm.add(formatPermission(isAppCompat, permission));
-            reqPerm.add(permission);
+            if (!checkPerm.contains(formatPermission(isAppCompat, permission))) {
+                checkPerm.add(formatPermission(isAppCompat, permission));
+                reqPerm.add(permission);
+            }
         }
     }
 
     private void removePermission(boolean isAppCompat, ArrayList<String> checkPerm, ArrayList<String> reqPerm) {
+        if (jC.a(sc_id) == null || jC.a(sc_id).b(javaName) == null) {
+            return;
+        }
         for (Entry<String, ArrayList<BlockBean>> blocks : jC.a(sc_id).b(javaName).entrySet()) {
             for (BlockBean block : blocks.getValue()) {
-                if (block.opCode.equals("removePermission") && !block.parameters.get(0).trim().isEmpty()) {
-                    String permission = block.parameters.get(0).startsWith("Manifest") ? block.parameters.get(0) : ("Manifest.permission." + block.parameters.get(0));
-                    checkPerm.remove(formatPermission(isAppCompat, permission));
-                    reqPerm.remove(permission);
+                if ("removePermission".equals(block.opCode) && block.parameters != null && !block.parameters.isEmpty()) {
+                    String permission = normalizeJavaPermission(block.parameters.get(0));
+                    if (permission != null) {
+                        checkPerm.remove(formatPermission(isAppCompat, permission));
+                        reqPerm.remove(permission);
+                    }
                 }
             }
         }
@@ -101,6 +168,8 @@ public class PermissionManager {
             if ((var1 & jq.PERMISSION_ACCESS_FINE_LOCATION) == jq.PERMISSION_ACCESS_FINE_LOCATION) {
                 checkPerm.add("ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_DENIED");
                 addPerm.add("Manifest.permission.ACCESS_FINE_LOCATION");
+                checkPerm.add("ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_DENIED");
+                addPerm.add("Manifest.permission.ACCESS_COARSE_LOCATION");
             }
             removePermission(true, checkPerm, addPerm);
 
@@ -149,6 +218,8 @@ public class PermissionManager {
             if ((var1 & jq.PERMISSION_ACCESS_FINE_LOCATION) == jq.PERMISSION_ACCESS_FINE_LOCATION) {
                 checkPerm.add("checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_DENIED");
                 addPerm.add("Manifest.permission.ACCESS_FINE_LOCATION");
+                checkPerm.add("checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_DENIED");
+                addPerm.add("Manifest.permission.ACCESS_COARSE_LOCATION");
             }
             removePermission(false, checkPerm, addPerm);
 

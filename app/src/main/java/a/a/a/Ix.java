@@ -24,6 +24,7 @@ import mod.hey.studios.project.ProjectSettings;
 import mod.hey.studios.util.Helper;
 import mod.hilal.saif.android_manifest.AndroidManifestInjector;
 import mod.jbk.build.BuiltInLibraries;
+import sketchware.plus.control.logic.PermissionManager;
 import sketchware.plus.util.library.BuiltInLibraryManager;
 import sketchware.plus.utility.FilePathUtil;
 import sketchware.plus.utility.FileResConfig;
@@ -435,6 +436,9 @@ public class Ix {
             }
             if (c.hasPermission(jq.PERMISSION_READ_EXTERNAL_STORAGE)) {
                 writePermission(a, Manifest.permission.READ_EXTERNAL_STORAGE);
+                writePermission(a, "android.permission.READ_MEDIA_IMAGES");
+                writePermission(a, "android.permission.READ_MEDIA_VIDEO");
+                writePermission(a, "android.permission.READ_MEDIA_AUDIO");
             }
             if (c.hasPermission(jq.PERMISSION_WRITE_EXTERNAL_STORAGE)) {
                 writePermission(a, Manifest.permission.WRITE_EXTERNAL_STORAGE);
@@ -444,17 +448,49 @@ public class Ix {
             }
             if (c.hasPermission(jq.PERMISSION_BLUETOOTH)) {
                 writePermission(a, Manifest.permission.BLUETOOTH);
+                writePermission(a, "android.permission.BLUETOOTH_SCAN");
+                writePermission(a, "android.permission.BLUETOOTH_CONNECT");
             }
             if (c.hasPermission(jq.PERMISSION_BLUETOOTH_ADMIN)) {
                 writePermission(a, Manifest.permission.BLUETOOTH_ADMIN);
+                writePermission(a, "android.permission.BLUETOOTH_ADVERTISE");
             }
             if (c.hasPermission(jq.PERMISSION_ACCESS_FINE_LOCATION)) {
                 writePermission(a, Manifest.permission.ACCESS_FINE_LOCATION);
+                writePermission(a, Manifest.permission.ACCESS_COARSE_LOCATION);
             }
         }
         if (FileUtil.isExistFile(fpu.getPathPermission(c.sc_id))) {
             for (String s : frc.getPermissionList()) {
                 writePermission(a, s);
+                if (Manifest.permission.ACCESS_FINE_LOCATION.equals(s)) {
+                    writePermission(a, Manifest.permission.ACCESS_COARSE_LOCATION);
+                }
+                if (Manifest.permission.READ_EXTERNAL_STORAGE.equals(s)) {
+                    writePermission(a, "android.permission.READ_MEDIA_IMAGES");
+                    writePermission(a, "android.permission.READ_MEDIA_VIDEO");
+                    writePermission(a, "android.permission.READ_MEDIA_AUDIO");
+                }
+                if (Manifest.permission.BLUETOOTH.equals(s)) {
+                    writePermission(a, "android.permission.BLUETOOTH_SCAN");
+                    writePermission(a, "android.permission.BLUETOOTH_CONNECT");
+                }
+            }
+        }
+        if (b != null) {
+            for (ProjectFileBean projectFileBean : b) {
+                PermissionManager pm = new PermissionManager(c.sc_id, projectFileBean.getJavaName());
+                for (String permName : pm.getManifestPermissions()) {
+                    writePermission(a, permName);
+                    if (Manifest.permission.ACCESS_FINE_LOCATION.equals(permName)) {
+                        writePermission(a, Manifest.permission.ACCESS_COARSE_LOCATION);
+                    }
+                    if (Manifest.permission.READ_EXTERNAL_STORAGE.equals(permName)) {
+                        writePermission(a, "android.permission.READ_MEDIA_IMAGES");
+                        writePermission(a, "android.permission.READ_MEDIA_VIDEO");
+                        writePermission(a, "android.permission.READ_MEDIA_AUDIO");
+                    }
+                }
             }
         }
         if (c.isAdMobEnabled) {
