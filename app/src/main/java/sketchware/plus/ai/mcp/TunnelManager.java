@@ -17,6 +17,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.InterruptedIOException;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.URL;
@@ -83,6 +84,7 @@ public final class TunnelManager {
     private static final String KEY_CACHED_EDGES = "cf_cached_edges";
     private final AtomicInteger session = new AtomicInteger();
     private final Object ngrokLock = new Object();
+    private volatile Process ngrokProcess;
 
 
     private static final long STALE_REUSE_MAX_AGE_MS = 15L * 60L * 1000L;
@@ -519,8 +521,22 @@ public final class TunnelManager {
         }
         if (stale(s)) return;
 
+        // DNS fix: ngrok can't find Android's DNS by itself
+        File cfg = new File(appCtx.getFilesDir(), "ngrok.yml");
+        try (java.io.FileWriter w = new java.io.FileWriter(cfg)) {
+            w.write("version: \"3\"\n"
+                    + "agent:\n"
+                    + "  dns_resolver_ips:\n"
+                    + "    - 8.8.8.8\n"
+                    + "    - 1.1.1.1\n"
+                    + "  crl_noverify: true\n"
+                    + "  update_check: false\n");
+        }
+
         ProcessBuilder pb = new ProcessBuilder(bin.getAbsolutePath(), "http",
-                "--domain", domain, "--log", "stdout", String.valueOf(localPort));
+                "--config", cfg.getAbsolutePath(),
+                "--url", "https://" + domain,
+                "--log", "stdout", String.valueOf(localPort));
         pb.redirectErrorStream(true);
         pb.environment().put("NGROK_AUTHTOKEN", token);
         pb.environment().put("HOME", appCtx.getFilesDir().getAbsolutePath());
@@ -538,7 +554,9 @@ public final class TunnelManager {
         }
 
         final AtomicBoolean online = new AtomicBoolean(false);
+        final AtomicBoolean killing = new AtomicBoolean(false);
         final AtomicReference<String> lastError = new AtomicReference<>("");
+        final AtomicReference<String> lastOutputLine = new AtomicReference<>("");
         final CountDownLatch latch = new CountDownLatch(1);
         final String url = "https://" + domain;
 
@@ -547,23 +565,31 @@ public final class TunnelManager {
                 String line;
                 while ((line = r.readLine()) != null) {
                     String lower = line.toLowerCase(Locale.US);
-                    Log.d(TAG_NGROK, "[out] " + line);
+                    Log.e(TAG_NGROK, "[out] " + line);
                     if (lower.contains("netlinkrib")) continue; // harmless on Android
 
-                    if (lower.contains("lvl=eror") || lower.contains("lvl=crit")
-                            || lower.contains("err_ngrok") || lower.startsWith("error:")
-                            || lower.contains("unknown flag")) {
-                        if (!line.replace("ERROR:", "").trim().isEmpty()) {
-                            lastError.set(extractNgrokError(line));
+                    if (!line.trim().isEmpty()) lastOutputLine.set(line.trim());
+
+                    // success check MUST come first
+                    if (lower.contains("started tunnel")) {
+                        if (!stale(s) && online.compareAndSet(false, true)) {
+                            emit(true, "ONLINE • " + url + "/mcp", url);
+                            latch.countDown();
                         }
-                    } else if (lower.contains("started tunnel") && !stale(s)
-                            && online.compareAndSet(false, true)) {
-                        emit(true, "ONLINE • " + url + "/mcp", url);
-                        latch.countDown();
+                    } else if (lower.contains("lvl=eror") || lower.contains("lvl=crit")
+                            || lower.contains("lvl=warn") || lower.contains("err_ngrok")
+                            || lower.contains("err=") || lower.contains("error")
+                            || lower.contains("failed") || lower.contains("invalid")
+                            || lower.contains("unauthorized") || lower.contains("denied")
+                            || lower.contains("unknown flag")) {
+                        String extracted = extractNgrokError(line);
+                        if (extracted != null && !extracted.isEmpty()) lastError.set(extracted);
                     }
                 }
             } catch (IOException e) {
-                if (!stale(s)) Log.e(TAG_NGROK, "Error reading ngrok output", e);
+                if (!stale(s) && !killing.get()) {
+                    Log.e(TAG_NGROK, "Error reading ngrok output", e);
+                }
             } finally {
                 latch.countDown();
             }
@@ -572,16 +598,24 @@ public final class TunnelManager {
         reader.start();
 
         latch.await(15, TimeUnit.SECONDS);
-        if (online.get()) proc.waitFor();
-        else proc.destroyForcibly();
+        if (!online.get()) {
+            killing.set(true);
+            proc.destroyForcibly();
+        }
+        proc.waitFor();
         reader.join(500);
 
         if (stale(s)) return;
         this.process = null;
         String err = lastError.get();
-        emit(false, "Bridge failed (" + (err.isEmpty() ? "ngrok stopped or timed out" : err) + ")", "");
+        if (err.isEmpty() && !lastOutputLine.get().isEmpty()) {
+            err = extractNgrokError(lastOutputLine.get());
+        }
+        if (err == null || err.isEmpty()) {
+            err = "ngrok process stopped or timed out (Verify authtoken & domain)";
+        }
+        emit(false, "Bridge failed: " + err, "");
     }
-
     private void startCloudflare(Context appCtx, int localPort) {
         emit(true, "Connecting AI Remote Bridge...", "");
 
@@ -933,11 +967,17 @@ public final class TunnelManager {
         if (lower.contains("authentication failed") || lower.contains("invalid authtoken") || lower.contains("err_ngrok_105")) {
             return "Authentication failed: Invalid ngrok authtoken";
         }
+        if (lower.contains("authtoken is required") || lower.contains("err_ngrok_108")) {
+            return "Authentication failed: Authtoken is required";
+        }
         if (lower.contains("not authorized to use") || lower.contains("err_ngrok_3200")) {
             return "Domain failed: You are not authorized to use this ngrok domain";
         }
-        if (lower.contains("err_ngrok_4018") || lower.contains("err_ngrok_108")) {
-            return "Domain failed: Endpoint or domain is invalid or not assigned to your account";
+        if (lower.contains("err_ngrok_4018")) {
+            return "Domain failed: Endpoint domain is invalid or not assigned to your account";
+        }
+        if (lower.contains("err_ngrok_333") || lower.contains("err_ngrok_324") || lower.contains("already bound") || lower.contains("already in use")) {
+            return "Domain failed: Domain is already in use by another active tunnel";
         }
 
         int errIdx = line.indexOf("err=\"");
@@ -958,8 +998,10 @@ public final class TunnelManager {
             int start = msgIdx + 5;
             int end = line.indexOf("\"", start);
             if (end > start) {
-                String msg = line.substring(start, end).trim();
-                if (!msg.isEmpty()) return truncate(msg, 120);
+                String msg = line.substring(start, end).replace("\\n", " ").replace("\\t", " ").trim();
+                if (!msg.isEmpty() && !msg.toLowerCase(Locale.US).contains("no configuration file")) {
+                    return truncate(msg, 120);
+                }
             }
         }
 
