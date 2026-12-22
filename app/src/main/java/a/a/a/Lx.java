@@ -260,12 +260,40 @@ public class Lx {
     }
 
     public static String getEventCode(String targetId, String eventName, String eventLogic) {
+        return getEventCode(targetId, eventName, eventLogic, false, false);
+    }
+
+    public static String getEventCode(String targetId, String eventName, String eventLogic, boolean isPredictiveBackEnabled) {
+        return getEventCode(targetId, eventName, eventLogic, isPredictiveBackEnabled, false);
+    }
+
+    public static String getEventCode(String targetId, String eventName, String eventLogic, boolean isPredictiveBackEnabled, boolean isFragment) {
         return switch (eventName) {
             case "onClick" -> "@Override\r\n" +
                     "public void onClick(View _view) {\r\n"
                     + eventLogic + "\r\n" +
                     "}";
-            case "onBackPressed" -> "@Override\r\n" +
+            case "onBackPressed" -> isPredictiveBackEnabled ?
+                    (isFragment ?
+                            "requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), new OnBackPressedCallback(true) {\r\n" +
+                            "@Override\r\n" +
+                            "public void handleOnBackPressed() {\r\n"
+                            + eventLogic + "\r\n" +
+                            "}\r\n" +
+                            "});"
+                            :
+                            "@Override\r\n" +
+                            "public void onBackPressed() {\r\n" +
+                            "getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {\r\n" +
+                            "@Override\r\n" +
+                            "public void handleOnBackPressed() {\r\n"
+                            + eventLogic + "\r\n" +
+                            "}\r\n" +
+                            "});\r\n" +
+                            "super.onBackPressed();\r\n" +
+                            "}"
+                    )
+                    : "@Override\r\n" +
                     "public void onBackPressed() {\r\n"
                     + eventLogic + "\r\n" +
                     "}";
@@ -1028,6 +1056,10 @@ public class Lx {
     }
 
     public static String getDefaultActivityLifecycleCode(String eventName, String viewType, String viewId) {
+        return getDefaultActivityLifecycleCode(eventName, viewType, viewId, false);
+    }
+
+    public static String getDefaultActivityLifecycleCode(String eventName, String viewType, String viewId, boolean isPredictiveBackEnabled) {
         boolean isMapView = viewType.equals("MapView");
         boolean isAdView = viewType.equals("AdView");
         StringBuilder code = new StringBuilder();
@@ -1038,7 +1070,11 @@ public class Lx {
                     code.append("if (").append(viewId).append(".isDrawerOpen(GravityCompat.START)) {\r\n");
                     code.append(viewId).append(".closeDrawer(GravityCompat.START);").append("\r\n");
                     code.append("} else {\r\n");
-                    code.append("super.onBackPressed();").append("\r\n");
+                    if (isPredictiveBackEnabled) {
+                        code.append("getOnBackPressedDispatcher().onBackPressed();").append("\r\n");
+                    } else {
+                        code.append("super.onBackPressed();").append("\r\n");
+                    }
                     code.append("}");
                 }
                 break;

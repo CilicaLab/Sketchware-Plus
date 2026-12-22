@@ -205,6 +205,7 @@ public class ProguardHandler {
             try {
                 var config = new Gson().fromJson(FileUtil.readFile(config_path), Helper.TYPE_STRING_MAP);
 
+
                 String enabled = config.get("r8");
                 if (enabled != null) {
                     r8Enabled = enabled.equals("true");

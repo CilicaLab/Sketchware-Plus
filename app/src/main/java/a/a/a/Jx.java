@@ -797,6 +797,7 @@ public class Jx {
                 addImport("androidx.coordinatorlayout.widget.CoordinatorLayout");
                 addImport("com.google.android.material.appbar.AppBarLayout");
 
+                String onBackPressedCall = settings.isPredictiveBackEnabled() ? "getOnBackPressedDispatcher().onBackPressed();" : "onBackPressed();";
                 if (isViewBindingEnabled) {
                     initializeMethodCode.add(
                             "setSupportActionBar(binding.Toolbar);" + EOL +
@@ -805,7 +806,7 @@ public class Jx {
                                     "binding.Toolbar.setNavigationOnClickListener(new View.OnClickListener() {" + EOL +
                                     "@Override" + EOL +
                                     "public void onClick(View _v) {" + EOL +
-                                    "onBackPressed();" + EOL +
+                                    onBackPressedCall + EOL +
                                     "}" + EOL +
                                     "});"
                     );
@@ -826,7 +827,7 @@ public class Jx {
                                     "_toolbar.setNavigationOnClickListener(new View.OnClickListener() {" + EOL +
                                     "@Override" + EOL +
                                     "public void onClick(View _v) {" + EOL +
-                                    "onBackPressed();" + EOL +
+                                    onBackPressedCall + EOL +
                                     "}" + EOL +
                                     "});"
                     );

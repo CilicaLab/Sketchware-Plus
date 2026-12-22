@@ -60,6 +60,10 @@ public class ProjectSettings {
      * Setting to use new xml command
      */
     public static final String SETTING_NEW_XML_COMMAND = "xml_command";
+    /**
+     * Setting to enable predictive back animation using OnBackPressedDispatcher
+     */
+    public static final String SETTING_ENABLE_PREDICTIVE_BACK = "enable_predictive_back";
     public static final String SETTING_GENERIC_VALUE_TRUE = "true";
     public static final String SETTING_GENERIC_VALUE_FALSE = "false";
     private static final String TAG = "ProjectSettings";
@@ -105,6 +109,10 @@ public class ProjectSettings {
 
     public String getPath() {
         return new File(Environment.getExternalStorageDirectory(), ".sketchware/data/" + sc_id + "/project_config").getAbsolutePath();
+    }
+
+    public boolean isPredictiveBackEnabled() {
+        return SETTING_GENERIC_VALUE_TRUE.equals(getValue(SETTING_ENABLE_PREDICTIVE_BACK, SETTING_GENERIC_VALUE_FALSE));
     }
 
     public String getValue(String key, String defaultValue) {

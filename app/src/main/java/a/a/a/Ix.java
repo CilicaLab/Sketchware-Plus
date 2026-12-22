@@ -531,6 +531,9 @@ public class Ix {
                 .equals(BuildSettings.SETTING_GENERIC_VALUE_TRUE)) {
             applicationTag.addAttribute("android", "usesCleartextTraffic", "true");
         }
+        if (settings.isPredictiveBackEnabled()) {
+            applicationTag.addAttribute("android", "enableOnBackInvokedCallback", "true");
+        }
         AndroidManifestInjector.getAppAttrs(applicationTag, c.sc_id);
 
         boolean hasDebugActivity = false;

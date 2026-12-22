@@ -45,10 +45,13 @@ public class ProjectSettingsDialog {
                 settings.getValue(ProjectSettings.SETTING_DISABLE_OLD_METHODS, "true").equals("true"));
         binding.cbUseNewMaterialComponentsAppTheme.setChecked(
                 settings.getValue(ProjectSettings.SETTING_ENABLE_BRIDGELESS_THEMES, "false").equals("true"));
+        binding.cbEnablePredictiveBack.setChecked(
+                settings.isPredictiveBackEnabled());
 
         binding.enableViewbinding.setOnClickListener(v -> binding.cbEnableViewbinding.performClick());
         binding.removeOldMethods.setOnClickListener(v -> binding.cbRemoveOldMethods.performClick());
         binding.useNewMaterialComponentsAppTheme.setOnClickListener(v -> binding.cbUseNewMaterialComponentsAppTheme.performClick());
+        binding.enablePredictiveBack.setOnClickListener(v -> binding.cbEnablePredictiveBack.performClick());
 
         binding.etMinimumSdkVersion.setTag(ProjectSettings.SETTING_MINIMUM_SDK_VERSION);
         binding.etTargetSdkVersion.setTag(ProjectSettings.SETTING_TARGET_SDK_VERSION);
@@ -56,6 +59,7 @@ public class ProjectSettingsDialog {
         binding.cbEnableViewbinding.setTag(ProjectSettings.SETTING_ENABLE_VIEWBINDING);
         binding.cbRemoveOldMethods.setTag(ProjectSettings.SETTING_DISABLE_OLD_METHODS);
         binding.cbUseNewMaterialComponentsAppTheme.setTag(ProjectSettings.SETTING_ENABLE_BRIDGELESS_THEMES);
+        binding.cbEnablePredictiveBack.setTag(ProjectSettings.SETTING_ENABLE_PREDICTIVE_BACK);
 
         dialog.setContentView(binding.getRoot());
 
@@ -65,7 +69,8 @@ public class ProjectSettingsDialog {
                 binding.etApplicationClassName,
                 binding.cbEnableViewbinding,
                 binding.cbRemoveOldMethods,
-                binding.cbUseNewMaterialComponentsAppTheme
+                binding.cbUseNewMaterialComponentsAppTheme,
+                binding.cbEnablePredictiveBack
         };
 
         binding.save.setOnClickListener(v -> {

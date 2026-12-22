@@ -27,15 +27,19 @@ public class Hx {
     private final ArrayList<String> imports = new ArrayList<>();
     private final HashMap<String, String> activityLifecycleEvents = new HashMap<>();
     private final Boolean isViewBindingEnabled;
+    private boolean isPredictiveBackEnabled = false;
+    private boolean isFragment = false;
     public String k = "";
     public String l = "";
 
     public Hx(jq logicHolder, ProjectFileBean projectFileBean, eC eC) {
         jq = logicHolder;
         this.projectFileBean = projectFileBean;
+        isFragment = projectFileBean.fileName.contains("_fragment");
 
         ProjectSettings projectSettings = new ProjectSettings(logicHolder.sc_id);
         isViewBindingEnabled = projectSettings.getValue(ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false").equals("true");
+        isPredictiveBackEnabled = projectSettings.isPredictiveBackEnabled();
 
         ArrayList<ViewBean> views = new ArrayList<>(eC.d(projectFileBean.getXmlName()));
         if (projectFileBean.hasActivityOption(ProjectFileBean.OPTION_ACTIVITY_FAB)) {
@@ -132,7 +136,7 @@ public class Hx {
 
     public void addLifecycleEvent(String eventName, String viewType, String viewId) {
         if (!activityLifecycleEvents.containsKey(eventName)) {
-            activityLifecycleEvents.put(eventName, Lx.getDefaultActivityLifecycleCode(eventName, viewType, isViewBindingEnabled ? "binding." + ViewBindingBuilder.generateParameterFromId(viewId) : viewId));
+            activityLifecycleEvents.put(eventName, Lx.getDefaultActivityLifecycleCode(eventName, viewType, isViewBindingEnabled ? "binding." + ViewBindingBuilder.generateParameterFromId(viewId) : viewId, isPredictiveBackEnabled));
         }
     }
 
@@ -199,7 +203,7 @@ public class Hx {
         }
 
         for (ActivityEvent value : activityEvents) {
-            String code = value.getCode();
+            String code = value.getCode(isPredictiveBackEnabled, isFragment);
             if (sb.length() > 0 && !code.isEmpty()) {
                 sb.append(Jx.EOL);
                 sb.append(Jx.EOL);
@@ -263,6 +267,16 @@ public class Hx {
      * @return {@link Hx#imports}
      */
     public ArrayList<String> getImports() {
+        if (isPredictiveBackEnabled) {
+            for (ActivityEvent activityEvent : activityEvents) {
+                if (activityEvent.name.equals("onBackPressed")) {
+                    if (!imports.contains("androidx.activity.OnBackPressedCallback")) {
+                        imports.add("androidx.activity.OnBackPressedCallback");
+                    }
+                    break;
+                }
+            }
+        }
         return imports;
     }
 
@@ -312,7 +326,11 @@ public class Hx {
         }
 
         private String getCode() {
-            return Lx.getEventCode(targetId, name, logic);
+            return getCode(false, false);
+        }
+
+        private String getCode(boolean isPredictiveBackEnabled, boolean isFragment) {
+            return Lx.getEventCode(targetId, name, logic, isPredictiveBackEnabled, isFragment);
         }
 
         private void setLogic(String logic) {
