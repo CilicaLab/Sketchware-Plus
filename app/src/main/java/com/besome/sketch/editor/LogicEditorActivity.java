@@ -2675,7 +2675,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
             }
         }
 
-        boolean isFragment = M.fileName != null && M.fileName.contains("_fragment");
+        boolean isFragment = M != null && M.isFragment();
         ArrayList<BlockBean> currentBlocks = o.getBlocks();
         pendingDirectEditSegments = EventBlockCodeMerger.extractSegments(
                 currentBlocks, M.getActivityName(), yq.N, isViewBindingEnabled != null && isViewBindingEnabled, isFragment

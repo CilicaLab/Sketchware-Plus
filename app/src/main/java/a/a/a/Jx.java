@@ -171,9 +171,9 @@ public class Jx {
      * @return Generated Java code of the current View (not Widget)
      */
     public String generateCode(boolean isAndroidStudioExport, String sc_id) {
-        boolean isDialogFragment = projectFileBean.fileName.contains("_dialog_fragment");
-        boolean isBottomDialogFragment = projectFileBean.fileName.contains("_bottomdialog_fragment");
-        boolean isFragment = projectFileBean.fileName.contains("_fragment");
+        boolean isDialogFragment = projectFileBean.fileType == ProjectFileBean.PROJECT_FILE_TYPE_DIALOG_FRAGMENT || (projectFileBean.fileName != null && projectFileBean.fileName.endsWith("_dialog_fragment"));
+        boolean isBottomDialogFragment = projectFileBean.fileName != null && projectFileBean.fileName.endsWith("_bottomdialog_fragment");
+        boolean isFragment = projectFileBean.isFragment();
 
         extraVariables();
         handleAppCompat();
@@ -790,7 +790,7 @@ public class Jx {
         }
 
         if (buildConfig.g) {
-            if (projectFileBean.hasActivityOption(ProjectFileBean.OPTION_ACTIVITY_TOOLBAR) && !projectFileBean.fileName.contains("_fragment")) {
+            if (projectFileBean.hasActivityOption(ProjectFileBean.OPTION_ACTIVITY_TOOLBAR) && !projectFileBean.isFragment()) {
                 addImport(
                         (materialLibraryManager.isMaterial3Enabled()) ? "com.google.android.material.appbar.MaterialToolbar" : "androidx.appcompat.widget.Toolbar"
                 );
@@ -839,11 +839,11 @@ public class Jx {
                 if (!isViewBindingEnabled) {
                     fields.add("private FloatingActionButton _fab;");
                     initializeMethodCode.add("_fab = " +
-                            (projectFileBean.fileName.contains("_fragment") ? "_view." : "") +
+                            (projectFileBean.isFragment() ? "_view." : "") +
                             "findViewById(R.id._fab);");
                 }
             }
-            if (projectFileBean.hasActivityOption(ProjectFileBean.OPTION_ACTIVITY_DRAWER) && !projectFileBean.fileName.contains("_fragment")) {
+            if (projectFileBean.hasActivityOption(ProjectFileBean.OPTION_ACTIVITY_DRAWER) && !projectFileBean.isFragment()) {
                 addImport("androidx.core.view.GravityCompat");
                 addImport("androidx.drawerlayout.widget.DrawerLayout");
                 addImport("androidx.appcompat.app.ActionBarDrawerToggle");
@@ -935,7 +935,7 @@ public class Jx {
         if (replaceAll.isEmpty()) {
             replaceAll = viewBean.getClassInfo().getClassName();
         }
-        if (projectFileBean.fileName.contains("_fragment")) {
+        if (projectFileBean.isFragment()) {
             return Lx.getViewInitializer(replaceAll, viewBean.id, true, isViewBindingEnabled);
         }
         return Lx.getViewInitializer(replaceAll, viewBean.id, false, isViewBindingEnabled);

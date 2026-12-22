@@ -35,7 +35,7 @@ public class Hx {
     public Hx(jq logicHolder, ProjectFileBean projectFileBean, eC eC) {
         jq = logicHolder;
         this.projectFileBean = projectFileBean;
-        isFragment = projectFileBean.fileName.contains("_fragment");
+        isFragment = projectFileBean.isFragment();
 
         ProjectSettings projectSettings = new ProjectSettings(logicHolder.sc_id);
         isViewBindingEnabled = projectSettings.getValue(ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false").equals("true");

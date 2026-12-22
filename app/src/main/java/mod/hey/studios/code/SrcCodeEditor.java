@@ -783,7 +783,7 @@ public class SrcCodeEditor extends BaseAppCompatActivity implements SkAssistantD
             yq.a(a.a.a.jC.c(scId), a.a.a.jC.b(scId), a.a.a.jC.a(scId));
 
             String actName = javaName.endsWith(".java") ? javaName.substring(0, javaName.length() - 5) : javaName;
-            boolean isFragment = actName.toLowerCase().contains("fragment");
+            boolean isFragment = actName.toLowerCase().endsWith("fragment") || (actName.toLowerCase().contains("fragment") && !actName.toLowerCase().endsWith("activity"));
             mod.hey.studios.project.ProjectSettings ps = new mod.hey.studios.project.ProjectSettings(scId);
             boolean isVb = mod.hey.studios.project.ProjectSettings.SETTING_GENERIC_VALUE_TRUE.equals(
                     ps.getValue(mod.hey.studios.project.ProjectSettings.SETTING_ENABLE_VIEWBINDING, "false")

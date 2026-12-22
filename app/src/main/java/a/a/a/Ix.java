@@ -574,7 +574,7 @@ public class Ix {
 
         boolean hasDebugActivity = false;
         for (ProjectFileBean projectFileBean : b) {
-            if (!projectFileBean.fileName.contains("_fragment")) {
+            if (!projectFileBean.isFragment()) {
                 XmlBuilder activityTag = new XmlBuilder("activity");
 
                 String javaName = projectFileBean.getJavaName();

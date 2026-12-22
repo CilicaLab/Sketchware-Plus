@@ -244,6 +244,19 @@ public class ProjectFileBean extends SelectableBean implements Parcelable {
         return getXmlName(fileName);
     }
 
+    public boolean isFragment() {
+        if (fileType == PROJECT_FILE_TYPE_ACTIVITY) {
+            return false;
+        }
+        if (fileType == PROJECT_FILE_TYPE_FRAGMENT || fileType == PROJECT_FILE_TYPE_DIALOG_FRAGMENT) {
+            return true;
+        }
+        if (fileName != null) {
+            return fileName.endsWith("_fragment") || fileName.endsWith("_dialog_fragment") || fileName.endsWith("_bottomdialog_fragment");
+        }
+        return false;
+    }
+
     public boolean hasActivityOption(@ActivityOption int option) {
         return ((options & OPTION_ACTIVITY_MASK) & option) == option;
     }
