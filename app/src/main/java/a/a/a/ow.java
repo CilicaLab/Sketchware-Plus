@@ -85,6 +85,7 @@ public class ow extends qA {
         if (savedInstanceState == null) {
             sc_id = requireActivity().getIntent().getStringExtra("sc_id");
             dirPath = jC.d(sc_id).o();
+            sketchware.plus.utility.ProjectResourceSyncManager.syncSounds(sc_id);
             ArrayList<ProjectResourceBean> arrayList = jC.d(sc_id).c;
             if (arrayList != null) {
                 for (ProjectResourceBean projectResourceBean : arrayList) {
@@ -94,6 +95,7 @@ public class ow extends qA {
         } else {
             sc_id = savedInstanceState.getString("sc_id");
             dirPath = savedInstanceState.getString("dir_path");
+            sketchware.plus.utility.ProjectResourceSyncManager.syncSounds(sc_id);
             sounds = savedInstanceState.getParcelableArrayList("sounds");
         }
         adapter.notifyDataSetChanged();
@@ -222,6 +224,7 @@ public class ow extends qA {
         jC.d(sc_id).y();
         jC.a(sc_id).c(jC.d(sc_id));
         jC.a(sc_id).k();
+        sketchware.plus.utility.ProjectResourceSyncManager.syncSounds(sc_id);
     }
 
     private boolean isResourceUnavailable(String str) {
@@ -296,9 +299,37 @@ public class ow extends qA {
     }
 
     private String getFilePathFromResource(ProjectResourceBean projectResourceBean) {
-        String str = projectResourceBean.resFullName;
-        String substring = str.substring(str.lastIndexOf("."));
-        return dirPath + File.separator + projectResourceBean.resName + substring;
+        if (projectResourceBean == null) return "";
+        if (projectResourceBean.isNew && projectResourceBean.resFullName != null && new File(projectResourceBean.resFullName).exists()) {
+            return projectResourceBean.resFullName;
+        }
+        if (projectResourceBean.resFullName != null) {
+            File directFile = new File(projectResourceBean.resFullName);
+            if (directFile.exists()) {
+                return directFile.getAbsolutePath();
+            }
+            File inData = new File(dirPath, projectResourceBean.resFullName);
+            if (inData.exists()) {
+                return inData.getAbsolutePath();
+            }
+            String rawDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "raw";
+            File inRaw = new File(rawDirPath, projectResourceBean.resFullName);
+            if (inRaw.exists()) {
+                return inRaw.getAbsolutePath();
+            }
+        }
+        if (projectResourceBean.resName != null) {
+            String[] commonExts = new String[]{"", ".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac", ".3gp", ".amr", ".mid", ".opus", ".wma"};
+            String rawDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "raw";
+            for (String ext : commonExts) {
+                File fData = new File(dirPath, projectResourceBean.resName + ext);
+                if (fData.exists()) return fData.getAbsolutePath();
+                File fRaw = new File(rawDirPath, projectResourceBean.resName + ext);
+                if (fRaw.exists()) return fRaw.getAbsolutePath();
+            }
+        }
+        String fallbackName = projectResourceBean.resFullName != null ? projectResourceBean.resFullName : projectResourceBean.resName;
+        return dirPath + File.separator + fallbackName;
     }
 
     private class Adapter extends SoundPlayingAdapter<Adapter.ViewHolder> {
@@ -331,7 +362,7 @@ public class ow extends qA {
         @Override
         public Path getAudio(int position) {
             var bean = sounds.get(position);
-            return Paths.get(bean.isNew ? bean.resFullName : getFilePathFromResource(bean));
+            return Paths.get(getFilePathFromResource(bean));
         }
 
         @Override

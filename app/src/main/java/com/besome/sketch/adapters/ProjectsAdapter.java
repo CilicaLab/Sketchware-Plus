@@ -2,6 +2,8 @@ package com.besome.sketch.adapters;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -112,7 +114,15 @@ public class ProjectsAdapter extends RecyclerView.Adapter<ProjectsAdapter.Projec
                 }
                 boolean oldCustomIcon = yB.a(oldMap, "custom_icon");
                 boolean newCustomIcon = yB.a(newMap, "custom_icon");
-                return oldCustomIcon == newCustomIcon;
+                if (oldCustomIcon != newCustomIcon) {
+                    return false;
+                }
+                if (newCustomIcon) {
+                    File oldIconFile = new File(wq.e() + File.separator + yB.c(oldMap, "sc_id"), "icon.png");
+                    File newIconFile = new File(wq.e() + File.separator + yB.c(newMap, "sc_id"), "icon.png");
+                    return oldIconFile.lastModified() == newIconFile.lastModified();
+                }
+                return true;
             }
         }, true);
         shownProjects = newProjects;
@@ -153,16 +163,22 @@ public class ProjectsAdapter extends RecyclerView.Adapter<ProjectsAdapter.Projec
         HashMap<String, Object> projectMap = shownProjects.get(position);
         String scId = yB.c(projectMap, "sc_id");
 
-        holder.binding.imgIcon.setImageResource(R.drawable.default_icon);
-
         if (yB.a(projectMap, "custom_icon")) {
             String iconFolder = wq.e() + File.separator + scId;
             File iconFile = new File(iconFolder, "icon.png");
             if (iconFile.exists()) {
-                holder.binding.imgIcon.setImageURI(Uri.fromFile(iconFile));
+                holder.binding.imgIcon.setImageDrawable(null);
+                Bitmap bitmap = BitmapFactory.decodeFile(iconFile.getAbsolutePath());
+                if (bitmap != null) {
+                    holder.binding.imgIcon.setImageBitmap(bitmap);
+                } else {
+                    holder.binding.imgIcon.setImageResource(R.drawable.default_icon);
+                }
             } else {
                 holder.binding.imgIcon.setImageResource(R.drawable.default_icon);
             }
+        } else {
+            holder.binding.imgIcon.setImageResource(R.drawable.default_icon);
         }
 
         String version = " - " + yB.c(projectMap, "sc_ver_name") + " (" + yB.c(projectMap, "sc_ver_code") + ")";

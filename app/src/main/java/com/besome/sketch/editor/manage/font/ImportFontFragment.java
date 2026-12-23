@@ -163,6 +163,7 @@ public class ImportFontFragment extends qA {
         jC.d(sc_id).y();
         jC.a(sc_id).a(jC.d(sc_id));
         jC.a(sc_id).k();
+        sketchware.plus.utility.ProjectResourceSyncManager.syncFonts(sc_id);
     }
 
     public final void toggleEmptyStateVisibility() {
@@ -192,6 +193,7 @@ public class ImportFontFragment extends qA {
         if (bundle == null) {
             sc_id = requireActivity().getIntent().getStringExtra("sc_id");
             dirPath = jC.d(sc_id).j();
+            sketchware.plus.utility.ProjectResourceSyncManager.syncFonts(sc_id);
             ArrayList<ProjectResourceBean> resourceBeans = jC.d(sc_id).d;
             if (resourceBeans != null) {
                 projectResourceBeans.addAll(resourceBeans);
@@ -199,6 +201,7 @@ public class ImportFontFragment extends qA {
         } else {
             sc_id = bundle.getString("sc_id");
             dirPath = bundle.getString("dir_path");
+            sketchware.plus.utility.ProjectResourceSyncManager.syncFonts(sc_id);
             projectResourceBeans = bundle.getParcelableArrayList("fonts");
         }
 

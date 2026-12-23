@@ -187,6 +187,7 @@ public class BuildService extends Service implements BuildProgressReceiver {
 
             onProgress("Generating source code...", 2);
             long start = System.currentTimeMillis();
+            sketchware.plus.utility.ProjectResourceSyncManager.syncAll(sc_id);
             kC kC = jC.d(sc_id);
             kC.b(q.resDirectoryPath + File.separator + "drawable-xhdpi");
             kC = jC.d(sc_id);

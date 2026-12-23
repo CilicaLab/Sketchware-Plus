@@ -265,6 +265,7 @@ public class ProjectsFragment extends DA {
         super.onResume();
         if (!isHidden()) {
             setupFab();
+            refreshProjectsList();
         }
     }
 
@@ -401,13 +402,16 @@ public class ProjectsFragment extends DA {
                 int index = IntStream.range(0, projectsList.size()).filter(i -> projectsList.get(i).get("sc_id").equals(sc_id)).findFirst().orElse(-1);
                 if (index != -1) {
                     projectsList.set(index, updatedProject);
-                    Activity activity = getActivity();
-                    if (activity != null && isAdded()) {
-                        activity.runOnUiThread(() -> {
-                            if (!isAdded() || binding == null) return;
-                            projectsAdapter.notifyDataSetChanged();
-                        });
-                    }
+                } else {
+                    projectsList.add(0, updatedProject);
+                }
+                Activity activity = getActivity();
+                if (activity != null && isAdded()) {
+                    activity.runOnUiThread(() -> {
+                        if (!isAdded() || binding == null) return;
+                        String query = (projectsSearchView != null) ? projectsSearchView.getQuery().toString() : "";
+                        projectsAdapter.updateData(projectsList, query);
+                    });
                 }
             }
         });

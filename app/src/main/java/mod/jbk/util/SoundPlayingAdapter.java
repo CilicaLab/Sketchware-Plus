@@ -189,14 +189,25 @@ public abstract class SoundPlayingAdapter<VH extends SoundPlayingAdapter.ViewHol
 
                 var audio = adapter.getAudio(position);
                 try {
-                    mediaPlayer.setDataSource(audio.toString());
+                    java.io.File file = audio.toFile();
+                    if (file.exists()) {
+                        mediaPlayer.setDataSource(context, android.net.Uri.fromFile(file));
+                    } else {
+                        mediaPlayer.setDataSource(audio.toString());
+                    }
                     mediaPlayer.prepare();
-                } catch (IOException e) {
-                    adapter.notifyItemChanged(nowPlayingPosition);
-                    nowPlayingPosition = -1;
+                } catch (Exception e) {
+                    try {
+                        mediaPlayer.reset();
+                        mediaPlayer.setDataSource(audio.toString());
+                        mediaPlayer.prepare();
+                    } catch (Exception e2) {
+                        adapter.notifyItemChanged(nowPlayingPosition);
+                        nowPlayingPosition = -1;
 
-                    LogUtil.e("SoundPlayer", "Failed to play Sound " + audio, e);
-                    SketchwareUtil.toastError("Failed to play Sound: " + e);
+                        LogUtil.e("SoundPlayer", "Failed to play Sound " + audio, e2);
+                        SketchwareUtil.toastError("Failed to play Sound: " + e2);
+                    }
                 }
             }
         }

@@ -62,6 +62,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
+                android:clipChildren="false"
+                android:clipToPadding="false"
                 app:cardBackgroundColor="?attr/colorSurfaceContainer"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
@@ -71,6 +73,8 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
                     android:gravity="center_horizontal"
                     android:orientation="vertical"
                     android:padding="16dp">
@@ -79,6 +83,8 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:clipChildren="false"
+                        android:clipToPadding="false"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -131,6 +137,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:contentDescription="Play Sound"
+                            android:stateListAnimator="@null"
                             app:fabCustomSize="48dp"
                             app:maxImageSize="24dp"
                             app:srcCompat="@drawable/ic_mtrl_circle_play"

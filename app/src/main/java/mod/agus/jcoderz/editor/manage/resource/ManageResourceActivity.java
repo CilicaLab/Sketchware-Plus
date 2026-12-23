@@ -113,8 +113,11 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
         FileUtil.makeDir(resPath + "/layout");
         FileUtil.makeDir(resPath + "/menu");
         FileUtil.makeDir(resPath + "/values");
+        FileUtil.makeDir(resPath + "/raw");
+        FileUtil.makeDir(resPath + "/font");
 
         sketchware.plus.ai.ResourceManagerAide.ensureDefaultValuesFiles(numProj);
+        sketchware.plus.utility.ProjectResourceSyncManager.syncAll(numProj);
 
         temp = resPath;
         handleAdapter(temp);
@@ -171,7 +174,12 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
     @Override
     public void onResume() {
         super.onResume();
-        binding.filesListRecyclerView.getAdapter().notifyDataSetChanged();
+        if (numProj != null) {
+            sketchware.plus.utility.ProjectResourceSyncManager.syncAll(numProj);
+        }
+        if (binding != null && binding.filesListRecyclerView != null && binding.filesListRecyclerView.getAdapter() != null) {
+            binding.filesListRecyclerView.getAdapter().notifyDataSetChanged();
+        }
     }
 
     @Override
