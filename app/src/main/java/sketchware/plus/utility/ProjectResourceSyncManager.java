@@ -54,21 +54,45 @@ public class ProjectResourceSyncManager {
                 }
             }
 
-            Set<String> allNames = new HashSet<>();
-            allNames.addAll(soundDataMap.keySet());
-            allNames.addAll(rawMap.keySet());
+            ArrayList<ProjectResourceBean> sounds = jC.d(scId) != null ? jC.d(scId).c : null;
+            if (sounds == null) {
+                sounds = new ArrayList<>();
+            }
 
-            for (String name : allNames) {
-                File inSoundData = soundDataMap.get(name);
-                File inRaw = rawMap.get(name);
+            Set<String> metadataFileNames = new HashSet<>();
+            for (ProjectResourceBean bean : sounds) {
+                if (bean.resFullName != null && !bean.resFullName.isEmpty()) {
+                    metadataFileNames.add(bean.resFullName);
+                }
+            }
 
-                if (inSoundData != null && inRaw == null) {
-                    File dest = new File(rawDir, name);
+            Set<String> allFileNames = new HashSet<>();
+            allFileNames.addAll(soundDataMap.keySet());
+            allFileNames.addAll(rawMap.keySet());
+            allFileNames.addAll(metadataFileNames);
+
+            for (String fileName : allFileNames) {
+                File inSoundData = soundDataMap.get(fileName);
+                File inRaw = rawMap.get(fileName);
+                boolean inMetadata = metadataFileNames.contains(fileName);
+
+                if (inSoundData != null && inRaw == null && inMetadata) {
+                    // User deleted file in res/raw/ -> delete from sound/data/ and metadata!
+                    FileUtil.deleteFile(inSoundData.getAbsolutePath());
+                } else if (inSoundData == null && inRaw != null && !inMetadata) {
+                    // User newly added file in res/raw/ -> copy to sound/data/
+                    File dest = new File(soundDataDir, fileName);
+                    FileUtil.copyFile(inRaw.getAbsolutePath(), dest.getAbsolutePath());
+                } else if (inSoundData != null && inRaw == null) {
+                    // Newly added in Sound Manager -> copy to res/raw/
+                    File dest = new File(rawDir, fileName);
                     FileUtil.copyFile(inSoundData.getAbsolutePath(), dest.getAbsolutePath());
-                } else if (inRaw != null && inSoundData == null) {
-                    File dest = new File(soundDataDir, name);
+                } else if (inSoundData == null && inRaw != null) {
+                    // Missing in sound/data/ -> restore to sound/data/
+                    File dest = new File(soundDataDir, fileName);
                     FileUtil.copyFile(inRaw.getAbsolutePath(), dest.getAbsolutePath());
                 } else if (inSoundData != null) {
+                    // Present in both -> sync newer content
                     if (inSoundData.lastModified() > inRaw.lastModified()) {
                         FileUtil.copyFile(inSoundData.getAbsolutePath(), inRaw.getAbsolutePath());
                     } else if (inRaw.lastModified() > inSoundData.lastModified()) {
@@ -79,11 +103,6 @@ public class ProjectResourceSyncManager {
 
             // Sync metadata beans list in jC.d(scId).c
             if (jC.d(scId) != null) {
-                ArrayList<ProjectResourceBean> sounds = jC.d(scId).c;
-                if (sounds == null) {
-                    sounds = new ArrayList<>();
-                }
-
                 File[] currentSoundFiles = soundDataDir.listFiles();
                 Set<String> activeFileNames = new HashSet<>();
                 if (currentSoundFiles != null) {
@@ -168,21 +187,45 @@ public class ProjectResourceSyncManager {
                 }
             }
 
-            Set<String> allNames = new HashSet<>();
-            allNames.addAll(fontDataMap.keySet());
-            allNames.addAll(fontMap.keySet());
+            ArrayList<ProjectResourceBean> fonts = jC.d(scId) != null ? jC.d(scId).d : null;
+            if (fonts == null) {
+                fonts = new ArrayList<>();
+            }
 
-            for (String name : allNames) {
-                File inFontData = fontDataMap.get(name);
-                File inFont = fontMap.get(name);
+            Set<String> metadataFileNames = new HashSet<>();
+            for (ProjectResourceBean bean : fonts) {
+                if (bean.resFullName != null && !bean.resFullName.isEmpty()) {
+                    metadataFileNames.add(bean.resFullName);
+                }
+            }
 
-                if (inFontData != null && inFont == null) {
-                    File dest = new File(fontDir, name);
+            Set<String> allFileNames = new HashSet<>();
+            allFileNames.addAll(fontDataMap.keySet());
+            allFileNames.addAll(fontMap.keySet());
+            allFileNames.addAll(metadataFileNames);
+
+            for (String fileName : allFileNames) {
+                File inFontData = fontDataMap.get(fileName);
+                File inFont = fontMap.get(fileName);
+                boolean inMetadata = metadataFileNames.contains(fileName);
+
+                if (inFontData != null && inFont == null && inMetadata) {
+                    // User deleted file in res/font/ -> delete from font/data/ and metadata!
+                    FileUtil.deleteFile(inFontData.getAbsolutePath());
+                } else if (inFontData == null && inFont != null && !inMetadata) {
+                    // User newly added file in res/font/ -> copy to font/data/
+                    File dest = new File(fontDataDir, fileName);
+                    FileUtil.copyFile(inFont.getAbsolutePath(), dest.getAbsolutePath());
+                } else if (inFontData != null && inFont == null) {
+                    // Newly added in Font Manager -> copy to res/font/
+                    File dest = new File(fontDir, fileName);
                     FileUtil.copyFile(inFontData.getAbsolutePath(), dest.getAbsolutePath());
-                } else if (inFont != null && inFontData == null) {
-                    File dest = new File(fontDataDir, name);
+                } else if (inFontData == null && inFont != null) {
+                    // Missing in font/data/ -> restore to font/data/
+                    File dest = new File(fontDataDir, fileName);
                     FileUtil.copyFile(inFont.getAbsolutePath(), dest.getAbsolutePath());
                 } else if (inFontData != null) {
+                    // Present in both -> sync newer content
                     if (inFontData.lastModified() > inFont.lastModified()) {
                         FileUtil.copyFile(inFontData.getAbsolutePath(), inFont.getAbsolutePath());
                     } else if (inFont.lastModified() > inFontData.lastModified()) {
@@ -193,11 +236,6 @@ public class ProjectResourceSyncManager {
 
             // Sync metadata beans list in jC.d(scId).d
             if (jC.d(scId) != null) {
-                ArrayList<ProjectResourceBean> fonts = jC.d(scId).d;
-                if (fonts == null) {
-                    fonts = new ArrayList<>();
-                }
-
                 File[] currentFontFiles = fontDataDir.listFiles();
                 Set<String> activeFileNames = new HashSet<>();
                 if (currentFontFiles != null) {

@@ -25,6 +25,7 @@ import java.util.stream.Collectors;
 import a.a.a.jC;
 import a.a.a.oB;
 import a.a.a.qA;
+import a.a.a.wq;
 import mod.hey.studios.util.Helper;
 import sketchware.plus.R;
 import sketchware.plus.databinding.FrManageFontListBinding;
@@ -254,15 +255,27 @@ public class ImportFontFragment extends qA {
         actBinding.btnCancel.setOnClickListener(view -> setSelectingMode(false));
         actBinding.btnDelete.setOnClickListener(view -> {
             if (isSelecting) {
-
+                String fontDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "font";
                 for (int i = projectResourceBeans.size() - 1; i >= 0; i--) {
-                    if (projectResourceBeans.get(i).isSelected) {
+                    ProjectResourceBean resourceBean = projectResourceBeans.get(i);
+                    if (resourceBean.isSelected) {
+                        String fontPath = getResourceFilePath(resourceBean);
+                        FileUtil.deleteFile(fontPath);
+                        if (resourceBean.resFullName != null) {
+                            FileUtil.deleteFile(dirPath + File.separator + resourceBean.resFullName);
+                            FileUtil.deleteFile(fontDirPath + File.separator + resourceBean.resFullName);
+                        }
+                        if (resourceBean.resName != null) {
+                            FileUtil.deleteFile(dirPath + File.separator + resourceBean.resName);
+                            FileUtil.deleteFile(fontDirPath + File.separator + resourceBean.resName);
+                        }
                         projectResourceBeans.remove(i);
                     }
                 }
 
                 setSelectingMode(false);
                 toggleEmptyStateVisibility();
+                processResources();
                 SketchwareUtil.toast(Helper.getResString(R.string.common_message_complete_delete));
                 ((ManageFontActivity) requireActivity()).changeFabState(true);
             }

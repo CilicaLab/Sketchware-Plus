@@ -144,15 +144,27 @@ public class ow extends qA {
             if (sounds.isEmpty()) {
                 SketchwareUtil.toast(Helper.getResString(R.string.common_message_no_item_delete));
             } else if (!mB.a() && isSelecting) {
+                String rawDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "raw";
                 for (int i = sounds.size() - 1; i >= 0; i--) {
                     ProjectResourceBean projectResourceBean = sounds.get(i);
                     projectResourceBean.curSoundPosition = 0;
                     if (projectResourceBean.isSelected) {
+                        String soundPath = getFilePathFromResource(projectResourceBean);
+                        FileUtil.deleteFile(soundPath);
+                        if (projectResourceBean.resFullName != null) {
+                            FileUtil.deleteFile(dirPath + File.separator + projectResourceBean.resFullName);
+                            FileUtil.deleteFile(rawDirPath + File.separator + projectResourceBean.resFullName);
+                        }
+                        if (projectResourceBean.resName != null) {
+                            FileUtil.deleteFile(dirPath + File.separator + projectResourceBean.resName);
+                            FileUtil.deleteFile(rawDirPath + File.separator + projectResourceBean.resName);
+                        }
                         sounds.remove(i);
                     }
                 }
                 adapter.notifyDataSetChanged();
                 adapter.stopPlayback();
+                saveSounds();
                 SketchwareUtil.toast(Helper.getResString(R.string.common_message_complete_delete));
             }
             setSelecting(false);
