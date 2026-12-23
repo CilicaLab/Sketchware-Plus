@@ -115,15 +115,20 @@ public class AndroidManifestInjection extends BaseAppCompatActivity {
         basicCategoryView.setTitle(null);
         options.add(basicCategoryView);
 
-        basicCategoryView.addLibraryItem(createOption("Edit AndroidManifest.xml",
-                "Edit the full XML and keep future project additions", R.drawable.ic_mtrl_code, v -> {
-                    Intent intent = new Intent(this, SrcCodeEditor.class);
-                    intent.putExtra(SrcCodeEditor.FLAG_EDIT_PROJECT_MANIFEST, true);
-                    intent.putExtra("sc_id", sc_id);
-                    intent.putExtra("xml", "");
-                    intent.putExtra("title", "AndroidManifest.xml");
-                    startActivity(intent);
-                }), true);
+        boolean directJavaEnabled = getSharedPreferences("P12", MODE_PRIVATE)
+                .getBoolean("PREF_DIRECT_JAVA_EDITING_ENABLED", false);
+
+        if (directJavaEnabled) {
+            basicCategoryView.addLibraryItem(createOption("Edit AndroidManifest.xml",
+                    "Edit the full XML and keep future project additions", R.drawable.ic_mtrl_code, v -> {
+                        Intent intent = new Intent(this, SrcCodeEditor.class);
+                        intent.putExtra(SrcCodeEditor.FLAG_EDIT_PROJECT_MANIFEST, true);
+                        intent.putExtra("sc_id", sc_id);
+                        intent.putExtra("xml", "");
+                        intent.putExtra("title", "AndroidManifest.xml");
+                        startActivity(intent);
+                    }), true);
+        }
 
         basicCategoryView.addLibraryItem(createOption("Application", "Default properties for the app", R.drawable.ic_mtrl_settings_applications, v -> {
             Intent intent = new Intent();

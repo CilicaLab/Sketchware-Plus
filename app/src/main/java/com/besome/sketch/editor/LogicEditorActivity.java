@@ -2141,7 +2141,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
             if (directJavaEnabled) {
                 openDirectJavaEditor();
             } else {
-                SketchwareUtil.toast("Direct Java code editing is disabled in Settings");
+                SketchwareUtil.toast("Direct Java & Manifest editing is disabled in Settings");
             }
         }
 

@@ -211,14 +211,14 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Direct Java Code Editing"
+                        android:text="Direct Java &amp; Manifest Editing"
                         android:textAppearance="?attr/textAppearanceBodyLargeEmphasized" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Enable direct Java text editing for logic blocks"
+                        android:text="Enable direct Java text editing and AndroidManifest manager"
                         android:textAppearance="?attr/textAppearanceBodyMedium"
                         android:textColor="?attr/colorOnSurfaceVariant" />
                 </LinearLayout>
