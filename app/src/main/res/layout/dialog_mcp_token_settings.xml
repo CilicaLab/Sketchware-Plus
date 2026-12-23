@@ -14,18 +14,20 @@
         android:textColor="?attr/colorOnSurfaceVariant" />
 
     <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/til_token_input"
         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:hint="Access Token (API Key)"
+        app:endIconMode="password_toggle"
         app:startIconDrawable="@drawable/ic_mtrl_key">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/token_input"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:inputType="textNoSuggestions"
+            android:inputType="textPassword"
             android:singleLine="true" />
     </com.google.android.material.textfield.TextInputLayout>
 

@@ -10,9 +10,11 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.text.method.PasswordTransformationMethod;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -145,6 +147,7 @@ public class McpManagerActivity extends BaseAppCompatActivity
         TextView tokenText = sheetView.findViewById(R.id.gemini_token_text);
         TextView cliText = sheetView.findViewById(R.id.gemini_cli_text);
 
+        MaterialButton btnToggleTokenVisibility = sheetView.findViewById(R.id.btn_toggle_gemini_token_visibility);
         MaterialButton btnCopyUrl = sheetView.findViewById(R.id.btn_copy_gemini_url);
         MaterialButton btnCopyClientId = sheetView.findViewById(R.id.btn_copy_gemini_client_id);
         MaterialButton btnCopyToken = sheetView.findViewById(R.id.btn_copy_gemini_token);
@@ -155,8 +158,38 @@ public class McpManagerActivity extends BaseAppCompatActivity
         offlineBanner.setVisibility(isPublic ? View.GONE : View.VISIBLE);
         urlText.setText(url);
         clientIdText.setText(clientId);
-        tokenText.setText(key);
-        cliText.setText(cliCommand);
+
+        final boolean[] isTokenRevealed = new boolean[]{false};
+        Runnable updateGeminiTokenDisplay = () -> {
+            if (isTokenRevealed[0]) {
+                tokenText.setText(key);
+                cliText.setText(cliCommand);
+                if (btnToggleTokenVisibility != null) {
+                    btnToggleTokenVisibility.setIconResource(R.drawable.ic_visibility_off);
+                }
+                if (sheet.getWindow() != null) {
+                    sheet.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                }
+            } else {
+                tokenText.setText("••••••••••••••••");
+                cliText.setText("gemini mcp add --transport http --header \"X-API-Key: ••••••••••••\" sketchware-plus " + url);
+                if (btnToggleTokenVisibility != null) {
+                    btnToggleTokenVisibility.setIconResource(R.drawable.ic_visibility);
+                }
+                if (sheet.getWindow() != null) {
+                    sheet.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                }
+            }
+        };
+
+        if (btnToggleTokenVisibility != null) {
+            btnToggleTokenVisibility.setOnClickListener(v -> {
+                isTokenRevealed[0] = !isTokenRevealed[0];
+                updateGeminiTokenDisplay.run();
+            });
+        }
+
+        updateGeminiTokenDisplay.run();
 
         btnCopyUrl.setOnClickListener(v -> copyWithFeedback(btnCopyUrl, "Copy", "Gemini MCP URL", url));
         btnCopyClientId.setOnClickListener(v -> copyWithFeedback(btnCopyClientId, "Copy ID", "OAuth Client ID", clientId));
@@ -166,6 +199,7 @@ public class McpManagerActivity extends BaseAppCompatActivity
         btnDone.setOnClickListener(v -> sheet.dismiss());
 
         sheet.setOnShowListener(d -> {
+            updateGeminiTokenDisplay.run();
             View bottomSheet = sheet.findViewById(com.google.android.material.R.id.design_bottom_sheet);
             if (bottomSheet != null) {
                 com.google.android.material.bottomsheet.BottomSheetBehavior<View> behavior =
@@ -189,24 +223,14 @@ public class McpManagerActivity extends BaseAppCompatActivity
 
     private void showAccessTokenDialog() {
         View dialogView = getLayoutInflater().inflate(R.layout.dialog_mcp_token_settings, null);
+        com.google.android.material.textfield.TextInputLayout tilTokenInput = dialogView.findViewById(R.id.til_token_input);
         com.google.android.material.textfield.TextInputEditText tokenInput = dialogView.findViewById(R.id.token_input);
         MaterialButton btnRegen = dialogView.findViewById(R.id.btn_regen_token);
 
         String currentKey = currentApiKeyText();
         tokenInput.setText(currentKey);
 
-        btnRegen.setOnClickListener(v -> {
-            if (isServerRunning()) {
-                SketchwareUtil.toast("Stop bridge first to change access token");
-                return;
-            }
-            String fresh = TunnelManager.getInstance().generateNewBearerKey(this);
-            tokenInput.setText(fresh);
-            McpServer.getInstance().onApiKeyChanged(fresh);
-            SketchwareUtil.toast("New Access Token generated");
-        });
-
-        new MaterialAlertDialogBuilder(this)
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle("Access Token Settings")
                 .setView(dialogView)
                 .setPositiveButton("Save", (d, w) -> {
@@ -218,7 +242,48 @@ public class McpManagerActivity extends BaseAppCompatActivity
                     }
                 })
                 .setNegativeButton(R.string.common_word_cancel, null)
-                .show();
+                .create();
+
+        Runnable updateDialogSecureFlag = () -> {
+            if (dialog.getWindow() != null) {
+                boolean isRevealed = !(tokenInput.getTransformationMethod() instanceof PasswordTransformationMethod);
+                if (isRevealed) {
+                    dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                } else {
+                    dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                }
+            }
+        };
+
+        if (tilTokenInput != null) {
+            tilTokenInput.setEndIconOnClickListener(v -> {
+                int selection = tokenInput.getSelectionEnd();
+                if (tokenInput.getTransformationMethod() instanceof PasswordTransformationMethod) {
+                    tokenInput.setTransformationMethod(null);
+                } else {
+                    tokenInput.setTransformationMethod(PasswordTransformationMethod.getInstance());
+                }
+                if (selection >= 0) {
+                    tokenInput.setSelection(selection);
+                }
+                updateDialogSecureFlag.run();
+            });
+        }
+
+        btnRegen.setOnClickListener(v -> {
+            if (isServerRunning()) {
+                SketchwareUtil.toast("Stop bridge first to change access token");
+                return;
+            }
+            String fresh = TunnelManager.getInstance().generateNewBearerKey(this);
+            tokenInput.setText(fresh);
+            McpServer.getInstance().onApiKeyChanged(fresh);
+            SketchwareUtil.toast("New Access Token generated");
+            updateDialogSecureFlag.run();
+        });
+
+        dialog.setOnShowListener(d -> updateDialogSecureFlag.run());
+        dialog.show();
     }
 
     @Override

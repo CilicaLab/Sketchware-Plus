@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.text.method.PasswordTransformationMethod;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.ImageView;
@@ -92,7 +93,6 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
     public void onCreate(Bundle savedInstanceState) {
         enableEdgeToEdgeNoContrast();
         super.onCreate(savedInstanceState);
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         setContentView(R.layout.activity_tunnel_settings);
 
         initViews();
@@ -114,6 +114,7 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
                 TunnelManager.getInstance().getStatusText(),
                 TunnelManager.getInstance().getPublicBaseUrl()
         );
+        updateSecureFlag();
     }
 
     private void initViews() {
@@ -252,6 +253,21 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
 
         etNgrokToken.addTextChangedListener(clearErrorWatcher);
         etNgrokDomain.addTextChangedListener(clearErrorWatcher);
+
+        tilNgrokToken.setEndIconOnClickListener(v -> {
+            if (etNgrokToken != null) {
+                int selection = etNgrokToken.getSelectionEnd();
+                if (etNgrokToken.getTransformationMethod() instanceof PasswordTransformationMethod) {
+                    etNgrokToken.setTransformationMethod(null);
+                } else {
+                    etNgrokToken.setTransformationMethod(PasswordTransformationMethod.getInstance());
+                }
+                if (selection >= 0) {
+                    etNgrokToken.setSelection(selection);
+                }
+                updateSecureFlag();
+            }
+        });
 
         etNgrokDomain.setOnFocusChangeListener((v, hasFocus) -> {
             if (!hasFocus) {
@@ -507,6 +523,25 @@ public class TunnelSettingsActivity extends BaseAppCompatActivity implements Tun
         } else {
             tvHeaderValue.setText("Bearer ••••••••••••");
             btnToggleHeaderVisibility.setIconResource(R.drawable.ic_visibility);
+        }
+        updateSecureFlag();
+    }
+
+    private boolean isNgrokTokenRevealed() {
+        if (etNgrokToken == null) {
+            return false;
+        }
+        return !(etNgrokToken.getTransformationMethod() instanceof PasswordTransformationMethod);
+    }
+
+    private void updateSecureFlag() {
+        boolean isNgrokTokenRevealed = isNgrokTokenRevealed();
+        boolean isHeaderTokenRevealed = isHeaderVisible;
+
+        if (isNgrokTokenRevealed || isHeaderTokenRevealed) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         }
     }
 
