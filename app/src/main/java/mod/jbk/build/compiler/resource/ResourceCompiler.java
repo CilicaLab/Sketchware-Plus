@@ -175,6 +175,8 @@ public class ResourceCompiler {
             args.add("--auto-add-overlay");
             args.add("--no-version-vectors");
             args.add("--no-version-transitions");
+            args.add("-0");
+            args.add("arsc");
 
             args.add("--min-sdk-version");
             args.add(String.valueOf(buildHelper.settings.getMinSdkVersion()));

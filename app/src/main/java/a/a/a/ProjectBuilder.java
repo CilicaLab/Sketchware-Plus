@@ -29,6 +29,7 @@ import com.iyxan23.zipalignjava.ZipAlign;
 
 import org.xml.sax.SAXException;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -42,6 +43,7 @@ import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
@@ -50,7 +52,11 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.zip.CRC32;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 
 import mod.agus.jcoderz.dex.ClassDef;
 import mod.agus.jcoderz.dex.Dex;
@@ -1617,16 +1623,109 @@ public class ProjectBuilder {
         LogUtil.d(TAG, "About to zipalign " + inPath + " to " + outPath);
         long savedTimeMillis = System.currentTimeMillis();
 
-        try (RandomAccessFile in = new RandomAccessFile(inPath, "r");
-             FileOutputStream out = new FileOutputStream(outPath)) {
-            ZipAlign.alignZip(in, out);
+        File inputFile = new File(inPath);
+        File processedFile = inputFile;
+        try {
+            processedFile = ensureUncompressedResources(inputFile);
+
+            try (RandomAccessFile in = new RandomAccessFile(processedFile, "r");
+                 FileOutputStream out = new FileOutputStream(outPath)) {
+                ZipAlign.alignZip(in, out);
+            }
         } catch (IOException e) {
             throw new By("Couldn't run zipalign on " + inPath + " with output path " + outPath + ": " + Log.getStackTraceString(e));
         } catch (InvalidZipException e) {
             throw new By("Failed to zipalign due to the given zip being invalid: " + Log.getStackTraceString(e));
+        } finally {
+            if (processedFile != null && !processedFile.equals(inputFile) && processedFile.exists()) {
+                if (!processedFile.delete()) {
+                    LogUtil.w(TAG, "Failed to delete temporary uncompressed file " + processedFile.getAbsolutePath());
+                }
+            }
         }
 
         LogUtil.d(TAG, "zipalign took " + (System.currentTimeMillis() - savedTimeMillis) + " ms");
+    }
+
+    /**
+     * Ensures that any entry ending in .arsc (such as resources.arsc) inside the APK is stored
+     * uncompressed (ZipEntry.STORED, compression method 0).
+     * If all .arsc entries are already STORED, returns the input file unchanged.
+     * Otherwise, writes a temporary ZIP file with .arsc entries converted to STORED and returns it.
+     */
+    private File ensureUncompressedResources(File inputFile) throws IOException {
+        boolean hasCompressedArsc = false;
+        try (ZipFile zipFile = new ZipFile(inputFile)) {
+            Enumeration<? extends ZipEntry> entries = zipFile.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                if (entry.getName().endsWith(".arsc") && entry.getMethod() != ZipEntry.STORED) {
+                    hasCompressedArsc = true;
+                    break;
+                }
+            }
+        } catch (Exception e) {
+            LogUtil.w(TAG, "Failed to inspect ZIP entries in " + inputFile.getAbsolutePath() + ": " + e.getMessage());
+            return inputFile;
+        }
+
+        if (!hasCompressedArsc) {
+            return inputFile;
+        }
+
+        LogUtil.d(TAG, "Found compressed .arsc entry in " + inputFile.getName() + ", converting to STORED for R+ (API 30+) compliance...");
+        File tempFile = new File(inputFile.getParentFile(), inputFile.getName() + ".uncompressed_tmp");
+        if (tempFile.exists()) {
+            if (!tempFile.delete()) {
+                LogUtil.w(TAG, "Failed to delete existing temporary uncompressed file " + tempFile.getAbsolutePath());
+            }
+        }
+
+        try (ZipInputStream zis = new ZipInputStream(new FileInputStream(inputFile));
+             ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(tempFile))) {
+            ZipEntry inEntry;
+            byte[] buffer = new byte[8192];
+            while ((inEntry = zis.getNextEntry()) != null) {
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                int bytesRead;
+                while ((bytesRead = zis.read(buffer)) != -1) {
+                    baos.write(buffer, 0, bytesRead);
+                }
+                byte[] entryBytes = baos.toByteArray();
+
+                ZipEntry outEntry = new ZipEntry(inEntry.getName());
+
+                if (inEntry.getName().endsWith(".arsc")) {
+                    outEntry.setMethod(ZipEntry.STORED);
+                    outEntry.setSize(entryBytes.length);
+                    outEntry.setCompressedSize(entryBytes.length);
+                    CRC32 crc = new CRC32();
+                    crc.update(entryBytes);
+                    outEntry.setCrc(crc.getValue());
+                } else if (inEntry.getMethod() == ZipEntry.STORED) {
+                    outEntry.setMethod(ZipEntry.STORED);
+                    outEntry.setSize(entryBytes.length);
+                    outEntry.setCompressedSize(entryBytes.length);
+                    if (inEntry.getCrc() != -1) {
+                        outEntry.setCrc(inEntry.getCrc());
+                    } else {
+                        CRC32 crc = new CRC32();
+                        crc.update(entryBytes);
+                        outEntry.setCrc(crc.getValue());
+                    }
+                } else {
+                    outEntry.setMethod(ZipEntry.DEFLATED);
+                }
+
+                zos.putNextEntry(outEntry);
+                zos.write(entryBytes);
+                zos.closeEntry();
+                zis.closeEntry();
+            }
+            zos.finish();
+        }
+
+        return tempFile;
     }
 
     /**
