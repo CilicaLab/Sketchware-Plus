@@ -229,6 +229,24 @@ public class ow extends qA {
                 FileUtil.copyFile(srcPath, targetPath);
                 sound.resFullName = targetFileName;
                 sound.isNew = false;
+            } else if (sound.isEdited) {
+                String oldFilePath = rawDirPath + File.separator + sound.resFullName;
+                String extension = FileUtil.getFileExtension(sound.resFullName);
+                String targetFileName = sound.resName + (extension.isEmpty() ? "" : "." + extension);
+                String targetPath = rawDirPath + File.separator + targetFileName;
+
+                if (!sound.resFullName.equals(targetFileName)) {
+                    FileUtil.deleteFile(targetPath);
+                    if (new File(oldFilePath).exists()) {
+                        FileUtil.copyFile(oldFilePath, targetPath);
+                        FileUtil.deleteFile(oldFilePath);
+                    } else {
+                        String srcPath = getFilePathFromName(sound.resFullName);
+                        FileUtil.copyFile(srcPath, targetPath);
+                    }
+                    sound.resFullName = targetFileName;
+                }
+                sound.isEdited = false;
             }
         }
         for (int i = 0; i < sounds.size(); i++) {

@@ -207,6 +207,8 @@ public class MyProjectSettingActivity extends BaseAppCompatActivity implements V
             if (projectHasCustomIcon) {
                 binding.appIcon.setImageURI(FileProvider.getUriForFile(getApplicationContext(), getApplicationContext().getPackageName() + ".provider", getCustomIcon()));
             }
+
+            applyTheme(ThemeManager.generateRandomTheme());
         }
         syncThemeColors();
     }

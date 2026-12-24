@@ -119,10 +119,13 @@ public class AddSoundActivity extends BaseAppCompatActivity implements View.OnCl
             binding.selectFile.setVisibility(View.GONE);
             binding.chkCollection.setVisibility(View.GONE);
             binding.edInput.setText(projectResourceBean.resName);
-            binding.edInput.setEnabled(false);
+            binding.edInput.setEnabled(true);
             binding.fileName.setText(projectResourceBean.resFullName);
 
-            soundNameValidator = new WB(this, binding.tiInput, uq.b, new ArrayList<>());
+            if (existingSoundNames != null && projectResourceBean.resName != null) {
+                existingSoundNames.remove(projectResourceBean.resName);
+            }
+            soundNameValidator = new WB(this, binding.tiInput, uq.b, existingSoundNames);
 
             String soundPath;
             if (projectResourceBean.isNew) {
@@ -304,12 +307,19 @@ public class AddSoundActivity extends BaseAppCompatActivity implements View.OnCl
     }
 
     private void saveSound() {
-        if (isEditing) {
-            finish();
+        if (soundNameValidator == null || !soundNameValidator.b()) {
             return;
         }
 
-        if (soundNameValidator == null || !soundNameValidator.b()) {
+        String inputName = Helper.getText(binding.edInput).trim();
+
+        if (isEditing) {
+            projectResourceBean.resName = inputName;
+            projectResourceBean.isEdited = true;
+            Intent resultIntent = new Intent();
+            resultIntent.putExtra("project_resource", projectResourceBean);
+            setResult(Activity.RESULT_OK, resultIntent);
+            finish();
             return;
         }
 
@@ -318,7 +328,6 @@ public class AddSoundActivity extends BaseAppCompatActivity implements View.OnCl
             return;
         }
 
-        String inputName = Helper.getText(binding.edInput).trim();
         String ext = FileUtil.getFileExtension(getFilenameOfPickedFile(soundUri));
 
         SketchwareUtil.copySafDocumentToTempFile(soundUri, this, ext,
