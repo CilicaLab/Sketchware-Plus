@@ -46,6 +46,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.IntentCompat;
 
+import sketchware.plus.feature.planner.FeaturePlannerDialog;
 import sketchware.plus.utility.ProjectAppNameSyncManager;
 import androidx.core.content.FileProvider;
 import androidx.core.view.GravityCompat;
@@ -1019,6 +1020,9 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
         } else if (itemId == R.id.design_option_menu_title_save_project) {
             HapticManager.vibrateSave(null);
             saveProject();
+        } else if (itemId == R.id.design_menu_feature_planner) {
+            HapticManager.vibrateRun(null);
+            FeaturePlannerDialog.show(this, sc_id);
         }
 
         return super.onOptionsItemSelected(item);

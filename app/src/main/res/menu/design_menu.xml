@@ -9,6 +9,13 @@
         app:showAsAction="always" />
 
     <item
+        android:id="@+id/design_menu_feature_planner"
+        android:icon="@drawable/ic_feature_planner"
+        android:orderInCategory="105"
+        android:title="Feature Planner"
+        app:showAsAction="always" />
+
+    <item
         android:id="@+id/design_actionbar_titleopen_drawer"
         android:icon="@drawable/selector_ic_more_tinted_24"
         android:orderInCategory="110"
