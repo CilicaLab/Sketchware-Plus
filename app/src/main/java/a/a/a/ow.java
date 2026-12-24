@@ -214,22 +214,27 @@ public class ow extends qA {
     }
 
     public void saveSounds() {
+        String rawDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "raw";
+        FileUtil.makeDir(rawDirPath);
+
         for (ProjectResourceBean sound : sounds) {
             if (sound.isNew) {
-                String temporarySoundPath = getFilePathFromName(sound.resFullName);
-                FileUtil.deleteFile(temporarySoundPath);
+                File tempFile = new File(sound.resFullName);
+                String srcPath = tempFile.exists() ? sound.resFullName : getFilePathFromName(sound.resFullName);
+                String extension = FileUtil.getFileExtension(srcPath);
+                String targetFileName = sound.resName + (extension.isEmpty() ? "" : "." + extension);
+                String targetPath = rawDirPath + File.separator + targetFileName;
 
-                String soundPath = getFilePathFromResource(sound);
-                FileUtil.deleteFile(soundPath);
-                FileUtil.copyFile(sound.resFullName, soundPath);
+                FileUtil.deleteFile(targetPath);
+                FileUtil.copyFile(srcPath, targetPath);
+                sound.resFullName = targetFileName;
+                sound.isNew = false;
             }
         }
         for (int i = 0; i < sounds.size(); i++) {
             ProjectResourceBean projectResourceBean = sounds.get(i);
-            if (projectResourceBean.isNew) {
-                String str = projectResourceBean.resFullName;
-                String substring = str.substring(str.lastIndexOf("."));
-                sounds.set(i, new ProjectResourceBean(ProjectResourceBean.PROJECT_RES_TYPE_FILE, projectResourceBean.resName, projectResourceBean.resName + substring));
+            if (projectResourceBean.resFullName == null || projectResourceBean.resFullName.isEmpty()) {
+                projectResourceBean.resFullName = projectResourceBean.resName;
             }
         }
         jC.d(sc_id).c(sounds);
@@ -315,33 +320,42 @@ public class ow extends qA {
         if (projectResourceBean.isNew && projectResourceBean.resFullName != null && new File(projectResourceBean.resFullName).exists()) {
             return projectResourceBean.resFullName;
         }
+        String rawDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "raw";
         if (projectResourceBean.resFullName != null) {
             File directFile = new File(projectResourceBean.resFullName);
             if (directFile.exists()) {
                 return directFile.getAbsolutePath();
             }
-            File inData = new File(dirPath, projectResourceBean.resFullName);
-            if (inData.exists()) {
-                return inData.getAbsolutePath();
-            }
-            String rawDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "raw";
             File inRaw = new File(rawDirPath, projectResourceBean.resFullName);
             if (inRaw.exists()) {
                 return inRaw.getAbsolutePath();
             }
+            File inData = new File(dirPath, projectResourceBean.resFullName);
+            if (inData.exists()) {
+                FileUtil.makeDir(rawDirPath);
+                File dest = new File(rawDirPath, projectResourceBean.resFullName);
+                FileUtil.copyFile(inData.getAbsolutePath(), dest.getAbsolutePath());
+                FileUtil.deleteFile(inData.getAbsolutePath());
+                return dest.getAbsolutePath();
+            }
         }
         if (projectResourceBean.resName != null) {
             String[] commonExts = new String[]{"", ".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac", ".3gp", ".amr", ".mid", ".opus", ".wma"};
-            String rawDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "raw";
             for (String ext : commonExts) {
-                File fData = new File(dirPath, projectResourceBean.resName + ext);
-                if (fData.exists()) return fData.getAbsolutePath();
                 File fRaw = new File(rawDirPath, projectResourceBean.resName + ext);
                 if (fRaw.exists()) return fRaw.getAbsolutePath();
+                File fData = new File(dirPath, projectResourceBean.resName + ext);
+                if (fData.exists()) {
+                    FileUtil.makeDir(rawDirPath);
+                    File dest = new File(rawDirPath, projectResourceBean.resName + ext);
+                    FileUtil.copyFile(fData.getAbsolutePath(), dest.getAbsolutePath());
+                    FileUtil.deleteFile(fData.getAbsolutePath());
+                    return dest.getAbsolutePath();
+                }
             }
         }
         String fallbackName = projectResourceBean.resFullName != null ? projectResourceBean.resFullName : projectResourceBean.resName;
-        return dirPath + File.separator + fallbackName;
+        return rawDirPath + File.separator + fallbackName;
     }
 
     private class Adapter extends SoundPlayingAdapter<Adapter.ViewHolder> {

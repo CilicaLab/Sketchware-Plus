@@ -194,7 +194,12 @@ public class FontManagerFragment extends qA {
 
             holder.binding.chkSelect.setVisibility(View.VISIBLE);
             holder.binding.chkSelect.setChecked(resource.isSelected);
-            holder.binding.tvFontName.setText(resource.resName + ".ttf");
+
+            String displayName = resource.resName;
+            if (!displayName.endsWith(".ttf") && !displayName.endsWith(".otf")) {
+                displayName += ".ttf";
+            }
+            holder.binding.tvFontName.setText(displayName);
 
             try {
                 holder.binding.tvFontPreview.setTypeface(Typeface.createFromFile(fontPath));

@@ -21,6 +21,9 @@ import a.a.a.uq;
 import a.a.a.yy;
 import mod.hey.studios.util.Helper;
 import mod.jbk.util.LogUtil;
+import java.io.File;
+import java.util.Locale;
+
 import sketchware.plus.R;
 import sketchware.plus.databinding.ManageFontAddBinding;
 import sketchware.plus.lib.validator.FontNameValidator;
@@ -142,8 +145,8 @@ public class AddFontActivity extends BaseDialogActivity implements View.OnClickL
                         return;
                     }
                     validFontPicked = true;
-                    String extractedFontName = SketchwareUtil.getSafDocumentDisplayName(intentData).orElse("invalid.tff").toLowerCase();
-                    extractedFontName = extractedFontName.replaceAll("^[a-z0-9]", "").replace("ttf", "");
+                    String rawDisplayName = SketchwareUtil.getSafDocumentDisplayName(intentData).orElse("font_1");
+                    String extractedFontName = sanitizeFontName(rawDisplayName);
 
                     binding.edInput.requestFocus();
                     binding.fontPreviewView.setVisibility(View.VISIBLE);
@@ -179,5 +182,27 @@ public class AddFontActivity extends BaseDialogActivity implements View.OnClickL
             return false;
         }
         return validFontPicked && fontUri != null;
+    }
+
+    public static String sanitizeFontName(String rawName) {
+        if (rawName == null || rawName.trim().isEmpty()) {
+            return "font_1";
+        }
+        String name = rawName.trim();
+        int lastDot = name.lastIndexOf('.');
+        if (lastDot > 0) {
+            name = name.substring(0, lastDot);
+        }
+        name = name.toLowerCase(Locale.US);
+        name = name.replaceAll("[^a-z0-9_]", "_");
+        name = name.replaceAll("_+", "_");
+        name = name.replaceAll("^_+|_+$", "");
+        if (name.isEmpty()) {
+            return "font_1";
+        }
+        if (!Character.isLetter(name.charAt(0))) {
+            name = "font_" + name;
+        }
+        return name;
     }
 }

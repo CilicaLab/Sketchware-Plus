@@ -46,16 +46,47 @@ public class ImportFontFragment extends qA {
     private ManageFontBinding actBinding;
 
     public String getResourceFilePath(ProjectResourceBean resourceBean) {
-        String resFullName = resourceBean.resFullName;
-        resFullName = resFullName.substring(resFullName.lastIndexOf("."));
-        return dirPath +
-                File.separator +
-                resourceBean.resName +
-                resFullName;
+        if (resourceBean == null) return "";
+        if (resourceBean.isNew && resourceBean.resFullName != null && new File(resourceBean.resFullName).exists()) {
+            return resourceBean.resFullName;
+        }
+        String fontDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "font";
+        if (resourceBean.resFullName != null) {
+            File directFile = new File(resourceBean.resFullName);
+            if (directFile.exists()) return directFile.getAbsolutePath();
+            File inFont = new File(fontDirPath, resourceBean.resFullName);
+            if (inFont.exists()) return inFont.getAbsolutePath();
+            File inData = new File(dirPath, resourceBean.resFullName);
+            if (inData.exists()) {
+                FileUtil.makeDir(fontDirPath);
+                File dest = new File(fontDirPath, resourceBean.resFullName);
+                FileUtil.copyFile(inData.getAbsolutePath(), dest.getAbsolutePath());
+                FileUtil.deleteFile(inData.getAbsolutePath());
+                return dest.getAbsolutePath();
+            }
+        }
+        if (resourceBean.resName != null) {
+            String[] commonExts = new String[]{"", ".ttf", ".otf"};
+            for (String ext : commonExts) {
+                File fFont = new File(fontDirPath, resourceBean.resName + ext);
+                if (fFont.exists()) return fFont.getAbsolutePath();
+                File fData = new File(dirPath, resourceBean.resName + ext);
+                if (fData.exists()) {
+                    FileUtil.makeDir(fontDirPath);
+                    File dest = new File(fontDirPath, resourceBean.resName + ext);
+                    FileUtil.copyFile(fData.getAbsolutePath(), dest.getAbsolutePath());
+                    FileUtil.deleteFile(fData.getAbsolutePath());
+                    return dest.getAbsolutePath();
+                }
+            }
+        }
+        String fallbackName = resourceBean.resFullName != null ? resourceBean.resFullName : resourceBean.resName;
+        return fontDirPath + File.separator + fallbackName;
     }
 
     public String getFilePath(String resFullName) {
-        return dirPath +
+        String fontDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "font";
+        return fontDirPath +
                 File.separator +
                 resFullName;
     }
@@ -136,11 +167,22 @@ public class ImportFontFragment extends qA {
             return;
         }
 
+        String fontDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "font";
+        FileUtil.makeDir(fontDirPath);
+
         for (ProjectResourceBean resourceBean : projectResourceBeans) {
             if (resourceBean.isNew) {
                 try {
-                    importFont(resourceBean.resFullName, getResourceFilePath(resourceBean));
-                    oB.c(resourceBean.resFullName);
+                    File tempFile = new File(resourceBean.resFullName);
+                    String srcPath = tempFile.exists() ? resourceBean.resFullName : getFilePath(resourceBean.resFullName);
+                    String extension = FileUtil.getFileExtension(srcPath);
+                    String targetFileName = resourceBean.resName + (extension.isEmpty() ? "" : "." + extension);
+                    String targetPath = fontDirPath + File.separator + targetFileName;
+
+                    FileUtil.deleteFile(targetPath);
+                    FileUtil.copyFile(srcPath, targetPath);
+                    resourceBean.resFullName = targetFileName;
+                    resourceBean.isNew = false;
                 } catch (Exception ignored) {
                 }
             }
@@ -148,15 +190,8 @@ public class ImportFontFragment extends qA {
 
         for (int i = 0; i < projectResourceBeans.size(); i++) {
             ProjectResourceBean resourceBean = projectResourceBeans.get(i);
-            if (resourceBean.isNew) {
-                String fileExtension = resourceBean.resFullName.substring(resourceBean.resFullName.lastIndexOf("."));
-                String newFileName = resourceBean.resName + fileExtension;
-                resourceBean = new ProjectResourceBean(
-                        ProjectResourceBean.PROJECT_RES_TYPE_FILE,
-                        resourceBean.resName,
-                        newFileName
-                );
-                projectResourceBeans.set(i, resourceBean);
+            if (resourceBean.resFullName == null || resourceBean.resFullName.isEmpty()) {
+                resourceBean.resFullName = resourceBean.resName;
             }
         }
 
@@ -360,7 +395,11 @@ public class ImportFontFragment extends qA {
 
             holder.binding.chkSelect.setChecked(resource.isSelected);
 
-            holder.binding.tvFontName.setText(resource.resName + ".ttf");
+            String displayName = resource.resName;
+            if (!displayName.endsWith(".ttf") && !displayName.endsWith(".otf")) {
+                displayName += ".ttf";
+            }
+            holder.binding.tvFontName.setText(displayName);
 
             String fontPath;
             if (resource.isNew) {

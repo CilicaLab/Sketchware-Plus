@@ -1491,7 +1491,8 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
             typeface = Typeface.DEFAULT;
         } else {
             try {
-                typeface = Typeface.createFromFile(jC.d(scId).d(fontName));
+                String fontPath = sketchware.plus.utility.ProjectResourceSyncManager.getFontFilePath(scId, fontName);
+                typeface = Typeface.createFromFile(fontPath);
             } catch (RuntimeException e) {
                 if (crashlytics != null) {
                     crashlytics.log("Loading font preview");
@@ -1826,7 +1827,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
             if (soundName.equals(ss.getArgValue())) {
                 sound.setChecked(true);
             }
-            sound.setOnClickListener(v -> soundPool.load(jC.d(scId).i(Helper.getText(sound)), 1));
+            sound.setOnClickListener(v -> soundPool.load(sketchware.plus.utility.ProjectResourceSyncManager.getSoundFilePath(scId, Helper.getText(sound)), 1));
         }
         dialog.setView(customView);
         dialog.setPositiveButton(R.string.common_word_select, (v, which) -> {

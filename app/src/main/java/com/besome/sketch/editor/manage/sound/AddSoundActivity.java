@@ -26,6 +26,7 @@ import a.a.a.Qp;
 import a.a.a.WB;
 import a.a.a.bB;
 import a.a.a.uq;
+import a.a.a.wq;
 import mod.hey.studios.util.Helper;
 import sketchware.plus.R;
 import sketchware.plus.databinding.ManageSoundAddBinding;
@@ -150,6 +151,13 @@ public class AddSoundActivity extends BaseAppCompatActivity implements View.OnCl
         String str = bean.resFullName;
         int lastDot = str.lastIndexOf(".");
         String ext = lastDot >= 0 ? str.substring(lastDot) : "";
+        if (sc_id != null && !sc_id.isEmpty()) {
+            String rawDirPath = wq.b(sc_id) + File.separator + "files" + File.separator + "resource" + File.separator + "raw";
+            File rawFile = new File(rawDirPath, bean.resFullName);
+            if (rawFile.exists()) return rawFile.getAbsolutePath();
+            File rawFileNoExt = new File(rawDirPath, bean.resName + ext);
+            if (rawFileNoExt.exists()) return rawFileNoExt.getAbsolutePath();
+        }
         return soundsDirectory + File.separator + bean.resName + ext;
     }
 

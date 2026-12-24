@@ -184,17 +184,16 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        try {
-            temp = temp.substring(0, temp.lastIndexOf("/"));
-            if (temp.contains("resource")) {
+        if (!isInMainDirectory() && temp != null) {
+            File parent = new File(temp).getParentFile();
+            if (parent != null && parent.getAbsolutePath().contains("resource")) {
+                temp = parent.getAbsolutePath();
                 handleAdapter(temp);
                 handleFab();
                 return;
             }
-        } catch (IndexOutOfBoundsException ignored) {
         }
         setResult(RESULT_OK);
-        finish();
         super.onBackPressed();
     }
 
