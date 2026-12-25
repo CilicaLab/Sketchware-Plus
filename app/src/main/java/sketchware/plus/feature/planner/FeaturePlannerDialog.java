@@ -1,6 +1,7 @@
 package sketchware.plus.feature.planner;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Paint;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -25,6 +26,7 @@ import java.util.List;
 
 import sketchware.plus.R;
 import sketchware.plus.utility.HapticManager;
+import sketchware.plus.utility.ThemeUtils;
 
 public class FeaturePlannerDialog {
 
@@ -140,14 +142,20 @@ public class FeaturePlannerDialog {
 
             if (FeaturePlannerManager.Task.STATUS_DONE.equals(status)) {
                 holder.chipStatus.setText("DONE");
+                holder.chipStatus.setChipBackgroundColor(ColorStateList.valueOf(ThemeUtils.getColor(context, R.attr.colorSurfaceContainerHigh)));
+                holder.chipStatus.setTextColor(ThemeUtils.getColor(context, R.attr.colorOutline));
                 holder.tvTitle.setPaintFlags(holder.tvTitle.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
                 holder.tvTitle.setAlpha(0.5f);
             } else if (FeaturePlannerManager.Task.STATUS_WORKING_ON.equals(status)) {
                 holder.chipStatus.setText("WORKING ON");
+                holder.chipStatus.setChipBackgroundColor(ColorStateList.valueOf(ThemeUtils.getColor(context, R.attr.colorPrimaryContainer)));
+                holder.chipStatus.setTextColor(ThemeUtils.getColor(context, R.attr.colorOnPrimaryContainer));
                 holder.tvTitle.setPaintFlags(holder.tvTitle.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
                 holder.tvTitle.setAlpha(1.0f);
             } else {
                 holder.chipStatus.setText("TODO");
+                holder.chipStatus.setChipBackgroundColor(ColorStateList.valueOf(ThemeUtils.getColor(context, R.attr.colorSurfaceContainerHighest)));
+                holder.chipStatus.setTextColor(ThemeUtils.getColor(context, R.attr.colorOnSurfaceVariant));
                 holder.tvTitle.setPaintFlags(holder.tvTitle.getPaintFlags() & (~Paint.STRIKE_THRU_TEXT_FLAG));
                 holder.tvTitle.setAlpha(1.0f);
             }

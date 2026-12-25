@@ -10,7 +10,7 @@
 
     <item
         android:id="@+id/design_menu_feature_planner"
-        android:icon="@drawable/ic_feature_planner"
+        android:icon="@drawable/selector_feature_planner_tinted"
         android:orderInCategory="105"
         android:title="Feature Planner"
         app:showAsAction="always" />

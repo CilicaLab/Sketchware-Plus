@@ -139,6 +139,15 @@ public class ProgramInfoActivity extends BaseAppCompatActivity {
 
         binding.toolbar.setNavigationOnClickListener(Helper.getBackPressedClickListener(this));
         binding.appVersion.setText(GB.e(getApplicationContext()));
+
+        String gitHash = sketchware.plus.BuildConfig.GIT_HASH;
+        if (gitHash != null && !gitHash.isEmpty() && !gitHash.equalsIgnoreCase("unknown")) {
+            String shortHash = gitHash.length() > 7 ? gitHash.substring(0, 7) : gitHash;
+            binding.appGitHash.setText("Commit: " + shortHash);
+            binding.appGitHash.setVisibility(View.VISIBLE);
+        } else {
+            binding.appGitHash.setVisibility(View.GONE);
+        }
         binding.btnReset.setOnClickListener(this::resetDialog);
         binding.btnUpgrade.setOnClickListener(v -> {
             Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(Helper.getResString(R.string.link_github_release)));

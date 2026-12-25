@@ -65,22 +65,22 @@
                             app:srcCompat="@drawable/ic_mtrl_sort" />
                     </LinearLayout>
 
-                    <FrameLayout
+                    <LinearLayout
                         android:id="@+id/loading_container"
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent">
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
 
-                        <com.google.android.material.progressindicator.CircularProgressIndicator
-                            style="@style/Widget.Material3Expressive.CircularProgressIndicator.Wavy"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:layout_marginBottom="80dp"
-                            android:indeterminate="true"
-                            app:indicatorSize="64dp"
-                            app:waveAmplitude="2dp"
-                            app:wavelength="20dp" />
-                    </FrameLayout>
+                        <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
+                    </LinearLayout>
 
                     <androidx.recyclerview.widget.RecyclerView
                         android:id="@+id/myprojects"

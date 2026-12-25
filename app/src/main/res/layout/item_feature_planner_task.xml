@@ -5,8 +5,10 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginVertical="4dp"
+    style="?attr/materialCardViewFilledStyle"
     app:cardCornerRadius="12dp"
     app:cardElevation="0dp"
+    app:cardBackgroundColor="?attr/colorSurfaceContainer"
     app:strokeColor="?attr/colorOutlineVariant"
     app:strokeWidth="1dp">
 
@@ -26,6 +28,7 @@
             android:layout_height="wrap_content"
             android:textSize="11sp"
             app:chipMinHeight="28dp"
+            app:chipStrokeWidth="0dp"
             tools:text="TODO" />
 
         <!-- Task Title -->
@@ -37,6 +40,7 @@
             android:layout_marginEnd="8dp"
             android:layout_weight="1"
             android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurface"
             tools:text="Add Firebase Authentication" />
 
         <!-- Delete Button -->
