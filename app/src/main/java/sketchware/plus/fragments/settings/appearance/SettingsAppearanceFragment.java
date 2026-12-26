@@ -96,10 +96,36 @@ public class SettingsAppearanceFragment extends qA {
     private void initializeGlassSettings() {
         boolean isSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
         boolean isGlassEnabled = ThemeManager.isMaterialGlassEnabled(requireContext());
+        boolean isProjectsFabEnabled = ThemeManager.isProjectsGlassFabEnabled(requireContext());
+        boolean isExploreFabEnabled = ThemeManager.isExploreGlassFabEnabled(requireContext());
+        boolean isDesignFabEnabled = ThemeManager.isDesignGlassFabEnabled(requireContext());
+        boolean isEventComponentFabEnabled = ThemeManager.isEventComponentGlassFabEnabled(requireContext());
+        boolean isManagementFabEnabled = ThemeManager.isManagementGlassFabEnabled(requireContext());
 
         binding.switchMaterialGlass.setChecked(isGlassEnabled && isSupported);
         binding.switchMaterialGlass.setEnabled(isSupported);
         binding.cardMaterialGlass.setEnabled(isSupported);
+
+        boolean subSwitchesEnabled = isSupported && isGlassEnabled;
+        binding.switchProjectsGlassFab.setChecked(isProjectsFabEnabled && subSwitchesEnabled);
+        binding.switchProjectsGlassFab.setEnabled(subSwitchesEnabled);
+        binding.cardProjectsGlassFab.setEnabled(subSwitchesEnabled);
+
+        binding.switchExploreGlassFab.setChecked(isExploreFabEnabled && subSwitchesEnabled);
+        binding.switchExploreGlassFab.setEnabled(subSwitchesEnabled);
+        binding.cardExploreGlassFab.setEnabled(subSwitchesEnabled);
+
+        binding.switchDesignGlassFab.setChecked(isDesignFabEnabled && subSwitchesEnabled);
+        binding.switchDesignGlassFab.setEnabled(subSwitchesEnabled);
+        binding.cardDesignGlassFab.setEnabled(subSwitchesEnabled);
+
+        binding.switchEventComponentGlassFab.setChecked(isEventComponentFabEnabled && subSwitchesEnabled);
+        binding.switchEventComponentGlassFab.setEnabled(subSwitchesEnabled);
+        binding.cardEventComponentGlassFab.setEnabled(subSwitchesEnabled);
+
+        binding.switchManagementGlassFab.setChecked(isManagementFabEnabled && subSwitchesEnabled);
+        binding.switchManagementGlassFab.setEnabled(subSwitchesEnabled);
+        binding.cardManagementGlassFab.setEnabled(subSwitchesEnabled);
 
         if (!isSupported) {
             binding.textMaterialGlassDesc.setText("Requires Android 13+ (API 33) for AGSL runtime glass shaders");
@@ -145,6 +171,72 @@ public class SettingsAppearanceFragment extends qA {
         binding.switchMaterialGlass.setOnCheckedChangeListener((buttonView, isChecked) -> {
             HapticManager.vibrateSwitch(buttonView);
             ThemeManager.setMaterialGlassEnabled(requireContext(), isChecked);
+            boolean subSwitchesEnabled = (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) && isChecked;
+            binding.switchProjectsGlassFab.setEnabled(subSwitchesEnabled);
+            binding.cardProjectsGlassFab.setEnabled(subSwitchesEnabled);
+            binding.switchExploreGlassFab.setEnabled(subSwitchesEnabled);
+            binding.cardExploreGlassFab.setEnabled(subSwitchesEnabled);
+            binding.switchDesignGlassFab.setEnabled(subSwitchesEnabled);
+            binding.cardDesignGlassFab.setEnabled(subSwitchesEnabled);
+            binding.switchEventComponentGlassFab.setEnabled(subSwitchesEnabled);
+            binding.cardEventComponentGlassFab.setEnabled(subSwitchesEnabled);
+            binding.switchManagementGlassFab.setEnabled(subSwitchesEnabled);
+            binding.cardManagementGlassFab.setEnabled(subSwitchesEnabled);
+        });
+
+        binding.cardProjectsGlassFab.setOnClickListener(v -> {
+            if (binding.cardProjectsGlassFab.isEnabled()) {
+                binding.switchProjectsGlassFab.setChecked(!binding.switchProjectsGlassFab.isChecked());
+            }
+        });
+
+        binding.switchProjectsGlassFab.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            HapticManager.vibrateSwitch(buttonView);
+            ThemeManager.setProjectsGlassFabEnabled(requireContext(), isChecked);
+        });
+
+        binding.cardExploreGlassFab.setOnClickListener(v -> {
+            if (binding.cardExploreGlassFab.isEnabled()) {
+                binding.switchExploreGlassFab.setChecked(!binding.switchExploreGlassFab.isChecked());
+            }
+        });
+
+        binding.switchExploreGlassFab.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            HapticManager.vibrateSwitch(buttonView);
+            ThemeManager.setExploreGlassFabEnabled(requireContext(), isChecked);
+        });
+
+        binding.cardDesignGlassFab.setOnClickListener(v -> {
+            if (binding.cardDesignGlassFab.isEnabled()) {
+                binding.switchDesignGlassFab.setChecked(!binding.switchDesignGlassFab.isChecked());
+            }
+        });
+
+        binding.switchDesignGlassFab.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            HapticManager.vibrateSwitch(buttonView);
+            ThemeManager.setDesignGlassFabEnabled(requireContext(), isChecked);
+        });
+
+        binding.cardEventComponentGlassFab.setOnClickListener(v -> {
+            if (binding.cardEventComponentGlassFab.isEnabled()) {
+                binding.switchEventComponentGlassFab.setChecked(!binding.switchEventComponentGlassFab.isChecked());
+            }
+        });
+
+        binding.switchEventComponentGlassFab.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            HapticManager.vibrateSwitch(buttonView);
+            ThemeManager.setEventComponentGlassFabEnabled(requireContext(), isChecked);
+        });
+
+        binding.cardManagementGlassFab.setOnClickListener(v -> {
+            if (binding.cardManagementGlassFab.isEnabled()) {
+                binding.switchManagementGlassFab.setChecked(!binding.switchManagementGlassFab.isChecked());
+            }
+        });
+
+        binding.switchManagementGlassFab.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            HapticManager.vibrateSwitch(buttonView);
+            ThemeManager.setManagementGlassFabEnabled(requireContext(), isChecked);
         });
     }
 

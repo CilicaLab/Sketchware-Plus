@@ -98,12 +98,35 @@ public class ManageFontActivity extends BaseAppCompatActivity {
     }
 
     public void changeFabState(boolean state) {
-        if (state) {
-            binding.fab.animate().translationY(0F).setDuration(200L).start();
-            binding.fab.show();
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isManagementGlassFabEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        if (binding.composeGlassFabContainer != null) {
+            binding.composeGlassFabContainer.setVisibility(isGlass && state ? View.VISIBLE : View.GONE);
+            if (isGlass && state) {
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(binding.composeGlassFabContainer);
+                sketchware.plus.ui.glass.ManagementGlassFabHelper.setupGlassFab(
+                    binding.composeGlassFabContainer,
+                    () -> binding.fab.performClick(),
+                    () -> {
+                        android.content.Intent intent = new android.content.Intent(this, sketchware.plus.activities.settings.SettingsActivity.class);
+                        intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
+                        startActivity(intent);
+                    },
+                    "Add Font"
+                );
+            }
+        }
+        if (isGlass) {
+            binding.fab.setVisibility(View.GONE);
         } else {
-            binding.fab.animate().translationY(400F).setDuration(200L).start();
-            binding.fab.hide();
+            if (state) {
+                binding.fab.setVisibility(View.VISIBLE);
+                binding.fab.animate().translationY(0F).setDuration(200L).start();
+                binding.fab.show();
+            } else {
+                binding.fab.animate().translationY(400F).setDuration(200L).start();
+                binding.fab.hide();
+            }
         }
     }
 

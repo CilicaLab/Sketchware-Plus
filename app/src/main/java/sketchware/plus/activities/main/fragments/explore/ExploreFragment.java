@@ -14,8 +14,12 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.SearchView;
 import androidx.core.view.MenuProvider;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.viewpager2.widget.ViewPager2;
+import android.app.Activity;
+import android.content.Intent;
+import dev.chrisbanes.insetter.Insetter;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
@@ -143,8 +147,31 @@ public class ExploreFragment extends Fragment {
     }
 
     public void setupMainFab() {
-        if (getActivity() != null) {
-            ExtendedFloatingActionButton fab = getActivity().findViewById(R.id.create_new_project);
+        Activity activity = getActivity();
+        if (activity == null || !isAdded() || isHidden()) return;
+
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isExploreGlassFabEnabled(activity)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+
+        ExtendedFloatingActionButton fab = activity.findViewById(R.id.create_new_project);
+        androidx.compose.ui.platform.ComposeView glassFabContainer = activity.findViewById(R.id.compose_glass_fab_container);
+
+        if (isGlass && glassFabContainer != null) {
+            if (fab != null) fab.setVisibility(View.GONE);
+            glassFabContainer.setVisibility(View.VISIBLE);
+            Insetter.builder().margin(WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
+
+            sketchware.plus.ui.glass.ExploreGlassFabHelper.setupGlassFab(
+                glassFabContainer,
+                this::handleUploadPackClick,
+                () -> {
+                    Intent intent = new Intent(activity, sketchware.plus.activities.settings.SettingsActivity.class);
+                    intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
+                    activity.startActivity(intent);
+                }
+            );
+        } else {
+            if (glassFabContainer != null) glassFabContainer.setVisibility(View.GONE);
             if (fab != null) {
                 fab.setText("Upload Pack");
                 fab.setIconResource(R.drawable.ic_add_white_24dp);
@@ -152,6 +179,7 @@ public class ExploreFragment extends Fragment {
                     v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     handleUploadPackClick();
                 });
+                Insetter.builder().margin(WindowInsetsCompat.Type.navigationBars()).applyToView(fab);
                 fab.show();
                 fab.extend();
             }
@@ -164,6 +192,10 @@ public class ExploreFragment extends Fragment {
         if (getActivity() == null) return;
         if (hidden) {
             removeMenuProviderSafely();
+            View glassFabContainer = getActivity().findViewById(R.id.compose_glass_fab_container);
+            if (glassFabContainer != null) glassFabContainer.setVisibility(View.GONE);
+            View fab = getActivity().findViewById(R.id.create_new_project);
+            if (fab != null) fab.setVisibility(View.GONE);
         } else {
             addMenuProviderSafely();
             setupMainFab();

@@ -180,9 +180,9 @@ public class ProjectsFragment extends DA {
 
     public void setupFab() {
         Activity activity = getActivity();
-        if (activity == null || !isAdded()) return;
+        if (activity == null || !isAdded() || isHidden()) return;
 
-        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(activity)
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isProjectsGlassFabEnabled(activity)
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
 
         ExtendedFloatingActionButton fab = activity.findViewById(R.id.create_new_project);
@@ -298,6 +298,10 @@ public class ProjectsFragment extends DA {
         if (getActivity() == null) return;
         if (hidden) {
             removeMenuProviderSafely();
+            View glassFabContainer = getActivity().findViewById(R.id.compose_glass_fab_container);
+            if (glassFabContainer != null) glassFabContainer.setVisibility(View.GONE);
+            View fab = getActivity().findViewById(R.id.create_new_project);
+            if (fab != null) fab.setVisibility(View.GONE);
         } else {
             addMenuProviderSafely();
             setupFab();

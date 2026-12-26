@@ -3,6 +3,7 @@ package com.besome.sketch.editor.manage.sound;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.activity.OnBackPressedCallback;
@@ -106,12 +107,37 @@ public class ManageSoundActivity extends BaseAppCompatActivity implements ViewPa
     public void onPageSelected(int position) {
         projectSounds.setSelecting(false);
         collectionSounds.resetSelection();
-        if (position == 0) {
-            binding.fab.show();
-            collectionSounds.stopPlayback();
+
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isManagementGlassFabEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        if (isGlass && binding.composeGlassFabContainer != null) {
+            binding.fab.setVisibility(View.GONE);
+            if (position == 0) {
+                binding.composeGlassFabContainer.setVisibility(View.VISIBLE);
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(binding.composeGlassFabContainer);
+                sketchware.plus.ui.glass.ManagementGlassFabHelper.setupGlassFab(
+                    binding.composeGlassFabContainer,
+                    () -> binding.fab.performClick(),
+                    () -> {
+                        android.content.Intent intent = new android.content.Intent(this, sketchware.plus.activities.settings.SettingsActivity.class);
+                        intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
+                        startActivity(intent);
+                    },
+                    "Add Sound"
+                );
+                collectionSounds.stopPlayback();
+            } else {
+                binding.composeGlassFabContainer.setVisibility(View.GONE);
+                projectSounds.stopPlayback();
+            }
         } else {
-            binding.fab.hide();
-            projectSounds.stopPlayback();
+            if (position == 0) {
+                binding.fab.show();
+                collectionSounds.stopPlayback();
+            } else {
+                binding.fab.hide();
+                projectSounds.stopPlayback();
+            }
         }
     }
 

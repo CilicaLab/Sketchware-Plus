@@ -79,6 +79,12 @@
         app:srcCompat="@drawable/ic_add_white_36dp"
         tools:ignore="ContentDescription" />
 
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/compose_glass_fab_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
 </RelativeLayout>
 
 

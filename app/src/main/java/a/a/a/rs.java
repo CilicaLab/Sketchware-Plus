@@ -394,6 +394,25 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
                     return true;
                 });
         fab = parent.findViewById(R.id.fab);
+        androidx.compose.ui.platform.ComposeView glassFabContainer = parent.findViewById(R.id.compose_glass_fab_container);
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isEventComponentGlassFabEnabled(parent.getContext())
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        if (isGlass && glassFabContainer != null) {
+            if (fab != null) fab.setVisibility(View.GONE);
+            glassFabContainer.setVisibility(View.VISIBLE);
+            dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
+            sketchware.plus.ui.glass.EventComponentGlassFabHelper.setupGlassFab(
+                glassFabContainer,
+                () -> fab.performClick(),
+                () -> {
+                    android.content.Context ctx = parent.getContext();
+                    android.content.Intent intent = new android.content.Intent(ctx, sketchware.plus.activities.settings.SettingsActivity.class);
+                    intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
+                    ctx.startActivity(intent);
+                },
+                "Add Event"
+            );
+        }
         noEvents.setVisibility(View.GONE);
         noEvents.setText(R.string.event_message_no_events);
         eventList.setLayoutManager(new LinearLayoutManager(null, RecyclerView.VERTICAL, false));

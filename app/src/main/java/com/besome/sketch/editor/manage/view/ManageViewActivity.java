@@ -344,6 +344,27 @@ public class ManageViewActivity extends BaseAppCompatActivity implements OnClick
                 });
             }
         });
+
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isDesignGlassFabEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        androidx.compose.ui.platform.ComposeView glassFabContainer = findViewById(R.id.compose_glass_fab_container);
+        if (isGlass && glassFabContainer != null) {
+            if (s != null) s.setVisibility(View.GONE);
+            if (optionsLayout != null) optionsLayout.setVisibility(View.GONE);
+            glassFabContainer.setVisibility(View.VISIBLE);
+            dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
+
+            sketchware.plus.ui.glass.DesignGlassFabHelper.setupGlassFab(
+                glassFabContainer,
+                () -> createNewButton.performClick(),
+                () -> importNewButton.performClick(),
+                () -> {
+                    Intent intent = new Intent(this, sketchware.plus.activities.settings.SettingsActivity.class);
+                    intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
+                    startActivity(intent);
+                }
+            );
+        }
     }
 
     private void hideShowOptionsButton(boolean isHide) {

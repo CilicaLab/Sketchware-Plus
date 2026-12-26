@@ -126,14 +126,40 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
         binding.layoutBtnGroup.setVisibility(View.GONE);
         binding.layoutBtnImport.setVisibility(View.GONE);
 
-        if (position == 0) {
-            binding.fab.animate().translationY(0F).setDuration(200L).start();
-            binding.fab.show();
-            collectionImagesFragment.unselectAll();
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isManagementGlassFabEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        if (binding.composeGlassFabContainer != null) {
+            binding.composeGlassFabContainer.setVisibility(isGlass && position == 0 ? View.VISIBLE : View.GONE);
+            if (isGlass && position == 0) {
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(binding.composeGlassFabContainer);
+                sketchware.plus.ui.glass.ManagementGlassFabHelper.setupGlassFab(
+                    binding.composeGlassFabContainer,
+                    () -> binding.fab.performClick(),
+                    () -> {
+                        android.content.Intent intent = new android.content.Intent(this, sketchware.plus.activities.settings.SettingsActivity.class);
+                        intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
+                        startActivity(intent);
+                    },
+                    "Add Image"
+                );
+                collectionImagesFragment.unselectAll();
+            } else if (position != 0) {
+                projectImagesFragment.a(false);
+            }
+        }
+        if (isGlass) {
+            binding.fab.setVisibility(View.GONE);
         } else {
-            binding.fab.animate().translationY(400F).setDuration(200L).start();
-            binding.fab.hide();
-            projectImagesFragment.a(false);
+            if (position == 0) {
+                binding.fab.setVisibility(View.VISIBLE);
+                binding.fab.animate().translationY(0F).setDuration(200L).start();
+                binding.fab.show();
+                collectionImagesFragment.unselectAll();
+            } else {
+                binding.fab.animate().translationY(400F).setDuration(200L).start();
+                binding.fab.hide();
+                projectImagesFragment.a(false);
+            }
         }
     }
 
