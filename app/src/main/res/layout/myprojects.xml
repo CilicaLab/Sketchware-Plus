@@ -80,6 +80,22 @@
                         <include layout="@layout/myprojects_item_skeleton" />
 
                         <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
+
+                        <include layout="@layout/myprojects_item_skeleton" />
                     </LinearLayout>
 
                     <androidx.recyclerview.widget.RecyclerView
