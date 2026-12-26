@@ -52,6 +52,16 @@ public class ThemeManager {
         getPreferences(context).edit().putInt(THEME_KEY, theme).apply();
     }
 
+    public static final String KEY_MATERIAL_GLASS_ENABLED = "material_glass_enabled";
+
+    public static boolean isMaterialGlassEnabled(Context context) {
+        return getPreferences(context).getBoolean(KEY_MATERIAL_GLASS_ENABLED, true);
+    }
+
+    public static void setMaterialGlassEnabled(Context context, boolean enabled) {
+        getPreferences(context).edit().putBoolean(KEY_MATERIAL_GLASS_ENABLED, enabled).apply();
+    }
+
     private static SharedPreferences getPreferences(Context context) {
         return context.getSharedPreferences(THEME_PREF, Context.MODE_PRIVATE);
     }

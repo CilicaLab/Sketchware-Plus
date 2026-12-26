@@ -40,6 +40,7 @@ public class SettingsAppearanceFragment extends qA {
         super.onViewCreated(view, savedInstanceState);
         setupToolbar();
         initializeThemeSettings();
+        initializeGlassSettings();
         initializeIconSettings();
         initializePatternSettings();
         setupClickListeners();
@@ -92,6 +93,19 @@ public class SettingsAppearanceFragment extends qA {
         setThemeCardsEnabled(!isSystemTheme);
     }
 
+    private void initializeGlassSettings() {
+        boolean isSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        boolean isGlassEnabled = ThemeManager.isMaterialGlassEnabled(requireContext());
+
+        binding.switchMaterialGlass.setChecked(isGlassEnabled && isSupported);
+        binding.switchMaterialGlass.setEnabled(isSupported);
+        binding.cardMaterialGlass.setEnabled(isSupported);
+
+        if (!isSupported) {
+            binding.textMaterialGlassDesc.setText("Requires Android 13+ (API 33) for AGSL runtime glass shaders");
+        }
+    }
+
     private void setupClickListeners() {
         binding.themeSystem.setOnClickListener(v -> binding.switchSystem.setChecked(!binding.switchSystem.isChecked()));
 
@@ -120,6 +134,17 @@ public class SettingsAppearanceFragment extends qA {
                 updateThemeCardSelection(ThemeManager.THEME_DARK);
                 ThemeManager.applyTheme(requireContext(), ThemeManager.THEME_DARK);
             }
+        });
+
+        binding.cardMaterialGlass.setOnClickListener(v -> {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                binding.switchMaterialGlass.setChecked(!binding.switchMaterialGlass.isChecked());
+            }
+        });
+
+        binding.switchMaterialGlass.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            HapticManager.vibrateSwitch(buttonView);
+            ThemeManager.setMaterialGlassEnabled(requireContext(), isChecked);
         });
     }
 
