@@ -128,6 +128,19 @@ public class ViewCodeEditorActivity extends BaseAppCompatActivity {
         });
         binding.noteCard.setOnClickListener(v -> toAppCompat());
 
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+
+        if (isGlass) {
+            binding.composeGlassEditorToolbar.setVisibility(View.VISIBLE);
+            sketchware.plus.ui.glass.EditorGlassToolbarHelper.setupEditorToolbar(
+                binding.composeGlassEditorToolbar,
+                () -> editor.undo(),
+                () -> editor.redo(),
+                this::save
+            );
+        }
+
         sketchware.plus.utility.UI.addSystemWindowInsetToPadding(binding.getRoot(), true, true, true, true);
     }
 

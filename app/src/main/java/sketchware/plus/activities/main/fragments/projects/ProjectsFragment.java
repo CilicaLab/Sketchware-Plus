@@ -181,17 +181,40 @@ public class ProjectsFragment extends DA {
     public void setupFab() {
         Activity activity = getActivity();
         if (activity == null || !isAdded()) return;
+
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(activity)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+
         ExtendedFloatingActionButton fab = activity.findViewById(R.id.create_new_project);
-        if (fab != null) {
-            fab.setText("New project");
-            fab.setIconResource(R.drawable.ic_mtrl_add);
-            fab.setOnClickListener((v) -> {
-                v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                toProjectSettingsActivity();
-            });
-            Insetter.builder().margin(WindowInsetsCompat.Type.navigationBars()).applyToView(fab);
-            fab.show();
-            fab.extend();
+        androidx.compose.ui.platform.ComposeView glassFabContainer = activity.findViewById(R.id.compose_glass_fab_container);
+
+        if (isGlass && glassFabContainer != null) {
+            if (fab != null) fab.setVisibility(View.GONE);
+            glassFabContainer.setVisibility(View.VISIBLE);
+            Insetter.builder().margin(WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
+
+            sketchware.plus.ui.glass.ProjectsGlassFabHelper.setupGlassFab(
+                glassFabContainer,
+                this::toProjectSettingsActivity,
+                () -> {
+                    Intent intent = new Intent(activity, sketchware.plus.activities.settings.SettingsActivity.class);
+                    intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
+                    activity.startActivity(intent);
+                }
+            );
+        } else {
+            if (glassFabContainer != null) glassFabContainer.setVisibility(View.GONE);
+            if (fab != null) {
+                fab.setText("New project");
+                fab.setIconResource(R.drawable.ic_mtrl_add);
+                fab.setOnClickListener((v) -> {
+                    v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                    toProjectSettingsActivity();
+                });
+                Insetter.builder().margin(WindowInsetsCompat.Type.navigationBars()).applyToView(fab);
+                fab.show();
+                fab.extend();
+            }
         }
     }
 
