@@ -345,7 +345,7 @@ public class ManageViewActivity extends BaseAppCompatActivity implements OnClick
             }
         });
 
-        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isDesignGlassFabEnabled(this)
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
         androidx.compose.ui.platform.ComposeView glassFabContainer = findViewById(R.id.compose_glass_fab_container);
         if (isGlass && glassFabContainer != null) {
@@ -357,12 +357,7 @@ public class ManageViewActivity extends BaseAppCompatActivity implements OnClick
             sketchware.plus.ui.glass.DesignGlassFabHelper.setupGlassFab(
                 glassFabContainer,
                 () -> createNewButton.performClick(),
-                () -> importNewButton.performClick(),
-                () -> {
-                    Intent intent = new Intent(this, sketchware.plus.activities.settings.SettingsActivity.class);
-                    intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
-                    startActivity(intent);
-                }
+                () -> importNewButton.performClick()
             );
         }
     }

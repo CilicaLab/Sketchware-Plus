@@ -182,7 +182,7 @@ public class ProjectsFragment extends DA {
         Activity activity = getActivity();
         if (activity == null || !isAdded() || isHidden()) return;
 
-        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isProjectsGlassFabEnabled(activity)
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(activity)
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
 
         ExtendedFloatingActionButton fab = activity.findViewById(R.id.create_new_project);

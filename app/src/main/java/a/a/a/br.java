@@ -140,6 +140,19 @@ public class br extends qA implements View.OnClickListener {
             return false;
 
         });
+
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        if (isGlass && binding.composeGlassFabContainer != null) {
+            binding.fab.setVisibility(View.GONE);
+            binding.composeGlassFabContainer.setVisibility(View.VISIBLE);
+            dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(binding.composeGlassFabContainer);
+            sketchware.plus.ui.glass.EventComponentGlassFabHelper.setupGlassFab(
+                binding.composeGlassFabContainer,
+                () -> binding.fab.performClick(),
+                "Add Component"
+            );
+        }
     }
 
     private void showCustomImportsDialog() {

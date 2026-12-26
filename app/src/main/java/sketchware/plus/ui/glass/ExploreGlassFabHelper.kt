@@ -26,8 +26,7 @@ object ExploreGlassFabHelper {
     @JvmStatic
     fun setupGlassFab(
         composeView: ComposeView,
-        onUploadPackClick: Runnable,
-        onSettingsClick: Runnable
+        onUploadPackClick: Runnable
     ) {
         composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         composeView.setContent {
@@ -55,15 +54,6 @@ object ExploreGlassFabHelper {
                                     },
                                     text = { Text("Upload Pack") },
                                     icon = { Icon(painterResource(R.drawable.ic_add_white_24dp), contentDescription = null) }
-                                )
-
-                                GlassFabMenuItem(
-                                    onClick = {
-                                        expanded = false
-                                        onSettingsClick.run()
-                                    },
-                                    text = { Text("App Settings") },
-                                    icon = { Icon(painterResource(R.drawable.ic_mtrl_settings), contentDescription = null) }
                                 )
                             }
                         }

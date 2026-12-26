@@ -150,7 +150,7 @@ public class ExploreFragment extends Fragment {
         Activity activity = getActivity();
         if (activity == null || !isAdded() || isHidden()) return;
 
-        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isExploreGlassFabEnabled(activity)
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(activity)
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
 
         ExtendedFloatingActionButton fab = activity.findViewById(R.id.create_new_project);
@@ -163,12 +163,7 @@ public class ExploreFragment extends Fragment {
 
             sketchware.plus.ui.glass.ExploreGlassFabHelper.setupGlassFab(
                 glassFabContainer,
-                this::handleUploadPackClick,
-                () -> {
-                    Intent intent = new Intent(activity, sketchware.plus.activities.settings.SettingsActivity.class);
-                    intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
-                    activity.startActivity(intent);
-                }
+                this::handleUploadPackClick
             );
         } else {
             if (glassFabContainer != null) glassFabContainer.setVisibility(View.GONE);

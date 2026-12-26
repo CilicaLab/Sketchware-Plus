@@ -126,7 +126,7 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
         binding.layoutBtnGroup.setVisibility(View.GONE);
         binding.layoutBtnImport.setVisibility(View.GONE);
 
-        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isManagementGlassFabEnabled(this)
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
         if (binding.composeGlassFabContainer != null) {
             binding.composeGlassFabContainer.setVisibility(isGlass && position == 0 ? View.VISIBLE : View.GONE);
@@ -135,11 +135,6 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
                 sketchware.plus.ui.glass.ManagementGlassFabHelper.setupGlassFab(
                     binding.composeGlassFabContainer,
                     () -> binding.fab.performClick(),
-                    () -> {
-                        android.content.Intent intent = new android.content.Intent(this, sketchware.plus.activities.settings.SettingsActivity.class);
-                        intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
-                        startActivity(intent);
-                    },
                     "Add Image"
                 );
                 collectionImagesFragment.unselectAll();

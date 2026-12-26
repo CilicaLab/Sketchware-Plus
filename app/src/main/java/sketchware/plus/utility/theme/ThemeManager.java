@@ -53,11 +53,6 @@ public class ThemeManager {
     }
 
     public static final String KEY_MATERIAL_GLASS_ENABLED = "material_glass_enabled";
-    public static final String KEY_PROJECTS_GLASS_FAB_ENABLED = "projects_glass_fab_enabled";
-    public static final String KEY_EXPLORE_GLASS_FAB_ENABLED = "explore_glass_fab_enabled";
-    public static final String KEY_DESIGN_GLASS_FAB_ENABLED = "design_glass_fab_enabled";
-    public static final String KEY_EVENT_COMPONENT_GLASS_FAB_ENABLED = "event_component_glass_fab_enabled";
-    public static final String KEY_MANAGEMENT_GLASS_FAB_ENABLED = "management_glass_fab_enabled";
 
     public static boolean isMaterialGlassEnabled(Context context) {
         return getPreferences(context).getBoolean(KEY_MATERIAL_GLASS_ENABLED, true);
@@ -65,46 +60,6 @@ public class ThemeManager {
 
     public static void setMaterialGlassEnabled(Context context, boolean enabled) {
         getPreferences(context).edit().putBoolean(KEY_MATERIAL_GLASS_ENABLED, enabled).apply();
-    }
-
-    public static boolean isProjectsGlassFabEnabled(Context context) {
-        return isMaterialGlassEnabled(context) && getPreferences(context).getBoolean(KEY_PROJECTS_GLASS_FAB_ENABLED, true);
-    }
-
-    public static void setProjectsGlassFabEnabled(Context context, boolean enabled) {
-        getPreferences(context).edit().putBoolean(KEY_PROJECTS_GLASS_FAB_ENABLED, enabled).apply();
-    }
-
-    public static boolean isExploreGlassFabEnabled(Context context) {
-        return isMaterialGlassEnabled(context) && getPreferences(context).getBoolean(KEY_EXPLORE_GLASS_FAB_ENABLED, true);
-    }
-
-    public static void setExploreGlassFabEnabled(Context context, boolean enabled) {
-        getPreferences(context).edit().putBoolean(KEY_EXPLORE_GLASS_FAB_ENABLED, enabled).apply();
-    }
-
-    public static boolean isDesignGlassFabEnabled(Context context) {
-        return isMaterialGlassEnabled(context) && getPreferences(context).getBoolean(KEY_DESIGN_GLASS_FAB_ENABLED, true);
-    }
-
-    public static void setDesignGlassFabEnabled(Context context, boolean enabled) {
-        getPreferences(context).edit().putBoolean(KEY_DESIGN_GLASS_FAB_ENABLED, enabled).apply();
-    }
-
-    public static boolean isEventComponentGlassFabEnabled(Context context) {
-        return isMaterialGlassEnabled(context) && getPreferences(context).getBoolean(KEY_EVENT_COMPONENT_GLASS_FAB_ENABLED, true);
-    }
-
-    public static void setEventComponentGlassFabEnabled(Context context, boolean enabled) {
-        getPreferences(context).edit().putBoolean(KEY_EVENT_COMPONENT_GLASS_FAB_ENABLED, enabled).apply();
-    }
-
-    public static boolean isManagementGlassFabEnabled(Context context) {
-        return isMaterialGlassEnabled(context) && getPreferences(context).getBoolean(KEY_MANAGEMENT_GLASS_FAB_ENABLED, true);
-    }
-
-    public static void setManagementGlassFabEnabled(Context context, boolean enabled) {
-        getPreferences(context).edit().putBoolean(KEY_MANAGEMENT_GLASS_FAB_ENABLED, enabled).apply();
     }
 
     private static SharedPreferences getPreferences(Context context) {

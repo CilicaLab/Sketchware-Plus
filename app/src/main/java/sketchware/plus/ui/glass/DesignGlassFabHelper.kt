@@ -27,8 +27,7 @@ object DesignGlassFabHelper {
     fun setupGlassFab(
         composeView: ComposeView,
         onCreateViewClick: Runnable,
-        onImportViewClick: Runnable,
-        onSettingsClick: Runnable
+        onImportViewClick: Runnable
     ) {
         composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         composeView.setContent {
@@ -65,15 +64,6 @@ object DesignGlassFabHelper {
                                     },
                                     text = { Text("Import view") },
                                     icon = { Icon(painterResource(R.drawable.ic_import_white_24dp), contentDescription = null) }
-                                )
-
-                                GlassFabMenuItem(
-                                    onClick = {
-                                        expanded = false
-                                        onSettingsClick.run()
-                                    },
-                                    text = { Text("App Settings") },
-                                    icon = { Icon(painterResource(R.drawable.ic_mtrl_settings), contentDescription = null) }
                                 )
                             }
                         }

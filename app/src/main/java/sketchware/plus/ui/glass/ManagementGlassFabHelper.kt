@@ -27,7 +27,6 @@ object ManagementGlassFabHelper {
     fun setupGlassFab(
         composeView: ComposeView,
         onAddClick: Runnable,
-        onSettingsClick: Runnable,
         actionLabel: String = "Add Item"
     ) {
         composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
@@ -56,15 +55,6 @@ object ManagementGlassFabHelper {
                                     },
                                     text = { Text(actionLabel) },
                                     icon = { Icon(painterResource(R.drawable.ic_mtrl_add), contentDescription = null) }
-                                )
-
-                                GlassFabMenuItem(
-                                    onClick = {
-                                        expanded = false
-                                        onSettingsClick.run()
-                                    },
-                                    text = { Text("App Settings") },
-                                    icon = { Icon(painterResource(R.drawable.ic_mtrl_settings), contentDescription = null) }
                                 )
                             }
                         }

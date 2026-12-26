@@ -108,28 +108,24 @@ public class ManageSoundActivity extends BaseAppCompatActivity implements ViewPa
         projectSounds.setSelecting(false);
         collectionSounds.resetSelection();
 
-        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isManagementGlassFabEnabled(this)
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
-        if (isGlass && binding.composeGlassFabContainer != null) {
-            binding.fab.setVisibility(View.GONE);
-            if (position == 0) {
-                binding.composeGlassFabContainer.setVisibility(View.VISIBLE);
+        if (binding.composeGlassFabContainer != null) {
+            binding.composeGlassFabContainer.setVisibility(isGlass && position == 0 ? View.VISIBLE : View.GONE);
+            if (isGlass && position == 0) {
                 dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(binding.composeGlassFabContainer);
                 sketchware.plus.ui.glass.ManagementGlassFabHelper.setupGlassFab(
                     binding.composeGlassFabContainer,
                     () -> binding.fab.performClick(),
-                    () -> {
-                        android.content.Intent intent = new android.content.Intent(this, sketchware.plus.activities.settings.SettingsActivity.class);
-                        intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
-                        startActivity(intent);
-                    },
                     "Add Sound"
                 );
                 collectionSounds.stopPlayback();
-            } else {
-                binding.composeGlassFabContainer.setVisibility(View.GONE);
+            } else if (position != 0) {
                 projectSounds.stopPlayback();
             }
+        }
+        if (isGlass) {
+            binding.fab.setVisibility(View.GONE);
         } else {
             if (position == 0) {
                 binding.fab.show();
