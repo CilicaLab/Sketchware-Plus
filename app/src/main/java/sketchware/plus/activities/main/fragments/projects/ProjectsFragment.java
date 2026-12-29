@@ -27,6 +27,7 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.recyclerview.widget.DiffUtil;
 
 import com.besome.sketch.adapters.ProjectsAdapter;
+import sketchware.plus.activities.main.activities.MainActivity;
 import com.besome.sketch.design.DesignActivity;
 import com.besome.sketch.editor.manage.library.ProjectComparator;
 import com.besome.sketch.projects.MyProjectSettingActivity;
@@ -186,23 +187,14 @@ public class ProjectsFragment extends DA {
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
 
         ExtendedFloatingActionButton fab = activity.findViewById(R.id.create_new_project);
-        androidx.compose.ui.platform.ComposeView glassFabContainer = activity.findViewById(R.id.compose_glass_fab_container);
 
-        if (isGlass && glassFabContainer != null) {
+        if (isGlass) {
             if (fab != null) fab.setVisibility(View.GONE);
-            glassFabContainer.setVisibility(View.VISIBLE);
-            Insetter.builder().margin(WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
-
-            sketchware.plus.ui.glass.ProjectsGlassFabHelper.setupGlassFab(
-                glassFabContainer,
-                this::toProjectSettingsActivity,
-                () -> {
-                    Intent intent = new Intent(activity, sketchware.plus.activities.settings.SettingsActivity.class);
-                    intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
-                    activity.startActivity(intent);
-                }
-            );
+            if (activity instanceof MainActivity) {
+                ((MainActivity) activity).updateGlassBottomNav();
+            }
         } else {
+            View glassFabContainer = activity.findViewById(R.id.compose_glass_fab_container);
             if (glassFabContainer != null) glassFabContainer.setVisibility(View.GONE);
             if (fab != null) {
                 fab.setText("New project");

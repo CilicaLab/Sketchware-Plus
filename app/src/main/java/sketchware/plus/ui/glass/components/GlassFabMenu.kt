@@ -420,6 +420,64 @@ fun GlassScope.GlassFabMenu(
 }
 
 @Composable
+fun GlassScope.GlassMenuItem(
+    onClick: () -> Unit,
+    text: @Composable () -> Unit,
+    icon: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val press = remember { Animatable(0f) }
+    PressSpring(
+        interactionSource = interactionSource,
+        press = press,
+        spatialSpec = spring(stiffness = Spring.StiffnessLow),
+    )
+    val squish by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
+    )
+
+    Box(
+        modifier = modifier
+            .glass(
+                corners = GlassCorners(lerp(GlassFabMenuDefaults.ItemCorner, PressShape.corner(GlassFabMenuDefaults.ItemHeight), squish)),
+                tint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                appearance = GlassFabMenuDefaults.Appearance,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                start = GlassFabMenuDefaults.ItemLeadingPadding,
+                end = GlassFabMenuDefaults.ItemTrailingPadding,
+                top = 10.dp,
+                bottom = 10.dp,
+            ),
+            horizontalArrangement = Arrangement.spacedBy(GlassFabMenuDefaults.ItemIconLabelSpacing),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(GlassFabMenuDefaults.ItemIconSize), contentAlignment = Alignment.Center) {
+                icon()
+            }
+            CompositionLocalProvider(
+                LocalTextStyle provides MaterialTheme.typography.titleMedium,
+                LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+            ) {
+                text()
+            }
+        }
+    }
+}
+
+@Composable
 fun GlassFabMenuScope.GlassFabMenuItem(
     onClick: () -> Unit,
     text: @Composable () -> Unit,

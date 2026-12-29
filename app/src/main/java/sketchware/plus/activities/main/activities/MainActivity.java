@@ -373,6 +373,7 @@ public class MainActivity extends BasePermissionAppCompatActivity {
 
         activeFragment = projectsFragment;
         currentNavItemId = R.id.item_projects;
+        updateGlassBottomNav();
     }
 
     private void navigateToExploreFragment() {
@@ -401,10 +402,14 @@ public class MainActivity extends BasePermissionAppCompatActivity {
 
         if (exploreFragment != null) {
             exploreFragment.refresh();
+            if (exploreFragment.isAdded()) {
+                exploreFragment.setupMainFab();
+            }
         }
 
         activeFragment = exploreFragment;
         currentNavItemId = R.id.item_explore;
+        updateGlassBottomNav();
     }
 
     private void performTabHapticAndAnimation(int itemId) {
@@ -442,9 +447,11 @@ public class MainActivity extends BasePermissionAppCompatActivity {
                 for (int i = 0; i < menuView.getChildCount(); i++) {
                     View itemView = menuView.getChildAt(i);
                     if (itemView.getId() == itemId) {
-                        View iconView = itemView.findViewById(com.google.android.material.R.id.navigation_bar_item_icon_container);
-                        if (iconView == null) {
-                            iconView = itemView.findViewById(com.google.android.material.R.id.navigation_bar_item_icon_view);
+                        int iconContainerId = getResources().getIdentifier("navigation_bar_item_icon_container", "id", getPackageName());
+                        int iconViewId = getResources().getIdentifier("navigation_bar_item_icon_view", "id", getPackageName());
+                        View iconView = iconContainerId != 0 ? itemView.findViewById(iconContainerId) : null;
+                        if (iconView == null && iconViewId != 0) {
+                            iconView = itemView.findViewById(iconViewId);
                         }
                         if (iconView == null) {
                             iconView = findImageView(itemView);
@@ -531,6 +538,66 @@ public class MainActivity extends BasePermissionAppCompatActivity {
         bundle.putString(FirebaseAnalytics.Param.SCREEN_CLASS, "MainActivity");
         if (mAnalytics != null) {
             mAnalytics.logEvent(FirebaseAnalytics.Event.SCREEN_VIEW, bundle);
+        }
+        updateGlassBottomNav();
+    }
+
+    public void updateGlassBottomNav() {
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        androidx.compose.ui.platform.ComposeView glassBottomNavContainer = findViewById(R.id.compose_glass_bottom_nav_container);
+        View bottomNavParent = (View) binding.bottomNav.getParent();
+
+        if (glassBottomNavContainer != null) {
+            if (isGlass) {
+                if (bottomNavParent != null) bottomNavParent.setVisibility(View.GONE);
+                if (binding.createNewProject != null) binding.createNewProject.setVisibility(View.GONE);
+                glassBottomNavContainer.setVisibility(View.VISIBLE);
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(glassBottomNavContainer);
+
+                int selectedTab = (currentNavItemId == R.id.item_explore) ? 1 : 0;
+
+                Runnable primaryAction;
+                Runnable secondaryAction = null;
+
+                if (selectedTab == 0) {
+                    primaryAction = () -> {
+                        if (projectsFragment != null) projectsFragment.toProjectSettingsActivity();
+                    };
+                    secondaryAction = () -> {
+                        Intent intent = new Intent(MainActivity.this, sketchware.plus.activities.settings.SettingsActivity.class);
+                        intent.putExtra(sketchware.plus.activities.settings.SettingsActivity.FRAGMENT_TAG_EXTRA, sketchware.plus.activities.settings.SettingsActivity.SETTINGS_APPEARANCE_FRAGMENT);
+                        startActivity(intent);
+                    };
+                } else {
+                    primaryAction = () -> {
+                        if (exploreFragment != null) exploreFragment.handleUploadPackClick();
+                    };
+                }
+
+                sketchware.plus.ui.glass.MainGlassBottomNavHelper.setupMainGlassUi(
+                    glassBottomNavContainer,
+                    selectedTab,
+                    tabIndex -> {
+                        if (tabIndex == 0) {
+                            if (currentNavItemId != R.id.item_projects) {
+                                navigateToProjectsFragment();
+                            }
+                        } else if (tabIndex == 1) {
+                            if (currentNavItemId != R.id.item_explore) {
+                                navigateToExploreFragment();
+                            } else if (exploreFragment != null) {
+                                exploreFragment.refresh();
+                            }
+                        }
+                    },
+                    primaryAction,
+                    secondaryAction
+                );
+            } else {
+                glassBottomNavContainer.setVisibility(View.GONE);
+                if (bottomNavParent != null) bottomNavParent.setVisibility(View.VISIBLE);
+            }
         }
     }
 

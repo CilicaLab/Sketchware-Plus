@@ -190,6 +190,9 @@ public class ViewEditorFragment extends qA {
             }
 
             isPropertyViewVisible = var1;
+            if (getActivity() instanceof com.besome.sketch.design.DesignActivity) {
+                ((com.besome.sketch.design.DesignActivity) getActivity()).updateRunButtonGlass();
+            }
         }
     }
 

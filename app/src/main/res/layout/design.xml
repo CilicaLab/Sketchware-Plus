@@ -152,6 +152,7 @@
                 </com.google.android.material.card.MaterialCardView>
 
                 <com.google.android.material.button.MaterialSplitButton
+                    android:id="@+id/split_button_run"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
@@ -184,6 +185,16 @@
             android:layout_height="170dp"
             android:layout_alignParentBottom="true"
             android:translationY="170dp" />
+
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/compose_glass_run_split_button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_alignParentBottom="true"
+            android:layout_marginEnd="8dp"
+            android:layout_marginBottom="8dp"
+            android:visibility="gone" />
 
     </RelativeLayout>
 

@@ -141,6 +141,7 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
     private void handleFab() {
         var optionsButton = binding.showOptionsButton;
         optionsButton.setText("Create or import");
+        updateGlassFab();
     }
 
     private void initToolbar() {
@@ -157,6 +158,31 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
             hideShowOptionsButton(true);
         });
 
+        updateGlassFab();
+    }
+
+    private void updateGlassFab() {
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        androidx.compose.ui.platform.ComposeView glassFabContainer = findViewById(R.id.compose_glass_fab_container);
+        if (glassFabContainer != null) {
+            if (isGlass) {
+                binding.showOptionsButton.setVisibility(View.GONE);
+                binding.optionsLayout.setVisibility(View.GONE);
+                glassFabContainer.setVisibility(View.VISIBLE);
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
+                sketchware.plus.ui.glass.DesignGlassFabHelper.setupGlassFab(
+                    glassFabContainer,
+                    () -> createNewDialog(isInMainDirectory()),
+                    () -> dialog.show(getSupportFragmentManager(), "filePicker"),
+                    "Create " + (isInMainDirectory() ? "folder" : "file"),
+                    "Import resource"
+                );
+            } else {
+                glassFabContainer.setVisibility(View.GONE);
+                binding.showOptionsButton.setVisibility(View.VISIBLE);
+            }
+        }
     }
 
     private void hideShowOptionsButton(boolean isHide) {
@@ -180,6 +206,7 @@ public class ManageResourceActivity extends BaseAppCompatActivity {
         if (binding != null && binding.filesListRecyclerView != null && binding.filesListRecyclerView.getAdapter() != null) {
             binding.filesListRecyclerView.getAdapter().notifyDataSetChanged();
         }
+        updateGlassFab();
     }
 
     @Override

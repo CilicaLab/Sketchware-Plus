@@ -771,6 +771,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 } else {
                     SketchwareUtil.toast("Still stopping previous build...");
                 }
+                updateRunButtonGlass();
                 return;
             }
 
@@ -779,10 +780,12 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             ActivityTracker.recordActivity(ActivityTracker.DEFAULT_FILE_PATH);
             currentBuildTask = buildTask;
             buildTask.execute();
+            updateRunButtonGlass();
         });
 
         btnOptions = findViewById(R.id.btn_options);
         btnOptions.setOnClickListener(v -> bottomPopupMenu.show());
+        updateRunButtonGlass();
 
         bottomPopupMenu = new PopupMenu(this, btnOptions);
         bottomMenu = bottomPopupMenu.getMenu();
@@ -903,6 +906,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 }
                 refresh(false);
                 currentTabNumber = position;
+                updateRunButtonGlass();
             }
         });
         viewPager.getAdapter().notifyDataSetChanged();
@@ -1070,6 +1074,79 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
                 TabLayout tabLayout = findViewById(R.id.tab_layout);
                 if (tabLayout != null) {
                     tabLayout.setupWithViewPager(viewPager);
+                }
+            }
+        }
+        updateRunButtonGlass();
+    }
+
+    public void updateRunButtonGlass() {
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        androidx.compose.ui.platform.ComposeView glassRunButton = findViewById(R.id.compose_glass_run_split_button);
+        View splitButtonRun = findViewById(R.id.split_button_run);
+
+        int currentPosition = (viewPager != null) ? viewPager.getCurrentItem() : 0;
+        boolean isAssistantTab = currentPosition == 3;
+        boolean isPropertyViewVisible = (viewTabAdapter != null && viewTabAdapter.isPropertyViewVisible());
+
+        boolean shouldHideRunButton = isAssistantTab || (currentPosition == 0 && isPropertyViewVisible);
+
+        boolean isBuilding = currentBuildTask != null && !currentBuildTask.isBuildFinished;
+        boolean isStopping = isBuilding && (currentBuildTask.isCanceled || (buildService != null && buildService.isStopping()));
+
+        String label = isBuilding ? (isStopping ? "Stopping..." : "Stop") : "Run";
+        int iconRes = isBuilding ? (isStopping ? R.drawable.ic_mtrl_sync : R.drawable.ic_mtrl_stop) : R.drawable.ic_mtrl_run;
+
+        boolean apkExists = q != null && FileUtil.isExistFile(q.finalToInstallApkPath);
+
+        Runnable installApkAction = apkExists ? () -> {
+            if (q != null && FileUtil.isExistFile(q.finalToInstallApkPath)) {
+                installBuiltApk();
+            } else SketchwareUtil.toast("APK doesn't exist anymore");
+        } : null;
+
+        Runnable showSignaturesAction = apkExists ? () -> {
+            if (q != null) {
+                ApkSignatures apkSignatures = new ApkSignatures(this, q.finalToInstallApkPath);
+                apkSignatures.showSignaturesDialog();
+            }
+        } : null;
+
+        if (glassRunButton != null) {
+            if (isGlass && !shouldHideRunButton) {
+                if (splitButtonRun != null) {
+                    splitButtonRun.setVisibility(View.GONE);
+                }
+                glassRunButton.setVisibility(View.VISIBLE);
+
+                sketchware.plus.ui.glass.DesignRunGlassSplitButtonHelper.setupRunGlassSplitButton(
+                    glassRunButton,
+                    () -> {
+                        if (btnRun != null) btnRun.performClick();
+                    },
+                    () -> {
+                        BuildSettingsBottomSheet sheet = BuildSettingsBottomSheet.newInstance(sc_id);
+                        sheet.show(getSupportFragmentManager(), BuildSettingsBottomSheet.TAG);
+                    },
+                    () -> {
+                        new Thread(() -> {
+                            FileUtil.deleteFile(q.projectMyscPath);
+                            updateBottomMenu();
+                            runOnUiThread(() -> SketchwareUtil.toast("Done cleaning temporary files :)!"));
+                        }).start();
+                    },
+                    () -> new CompileErrorSaver(sc_id).showLastErrors(this),
+                    this::showCurrentActivitySrcCode,
+                    installApkAction,
+                    showSignaturesAction,
+                    label,
+                    iconRes
+                );
+            } else {
+                glassRunButton.setVisibility(View.GONE);
+                if (splitButtonRun != null) {
+                    splitButtonRun.setVisibility(shouldHideRunButton ? View.GONE : View.VISIBLE);
                 }
             }
         }
@@ -1865,6 +1942,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
             btnRun.setEnabled(targetEnabled);
             
             activity.setProgressContainerVisible(isRunning, true);
+            activity.runOnUiThread(activity::updateRunButtonGlass);
         }
     }
 

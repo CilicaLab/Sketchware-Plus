@@ -7,7 +7,6 @@ import android.util.Log
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -109,13 +108,17 @@ fun LiveScreenBackdrop(
 
     Box(
         modifier = modifier
-            .fillMaxSize()
             .drawWithContent {
                 captureBackdrop()
                 val bmp = backdropHolder.bitmap
                 if (bmp != null && !bmp.isRecycled) {
+                    val location = IntArray(2)
+                    view.getLocationOnScreen(location)
+                    val offsetX = -location[0].toFloat()
+                    val offsetY = -location[1].toFloat()
+
                     drawIntoCanvas { canvas ->
-                        canvas.nativeCanvas.drawBitmap(bmp, 0f, 0f, null)
+                        canvas.nativeCanvas.drawBitmap(bmp, offsetX, offsetY, null)
                     }
                 } else {
                     Log.w(TAG, "drawWithContent: bitmap is null or recycled")

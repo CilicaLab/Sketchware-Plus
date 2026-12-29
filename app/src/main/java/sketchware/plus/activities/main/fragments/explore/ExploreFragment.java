@@ -17,6 +17,7 @@ import androidx.core.view.MenuProvider;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.viewpager2.widget.ViewPager2;
+import sketchware.plus.activities.main.activities.MainActivity;
 import android.app.Activity;
 import android.content.Intent;
 import dev.chrisbanes.insetter.Insetter;
@@ -154,18 +155,14 @@ public class ExploreFragment extends Fragment {
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
 
         ExtendedFloatingActionButton fab = activity.findViewById(R.id.create_new_project);
-        androidx.compose.ui.platform.ComposeView glassFabContainer = activity.findViewById(R.id.compose_glass_fab_container);
 
-        if (isGlass && glassFabContainer != null) {
+        if (isGlass) {
             if (fab != null) fab.setVisibility(View.GONE);
-            glassFabContainer.setVisibility(View.VISIBLE);
-            Insetter.builder().margin(WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
-
-            sketchware.plus.ui.glass.ExploreGlassFabHelper.setupGlassFab(
-                glassFabContainer,
-                this::handleUploadPackClick
-            );
+            if (activity instanceof MainActivity) {
+                ((MainActivity) activity).updateGlassBottomNav();
+            }
         } else {
+            View glassFabContainer = activity.findViewById(R.id.compose_glass_fab_container);
             if (glassFabContainer != null) glassFabContainer.setVisibility(View.GONE);
             if (fab != null) {
                 fab.setText("Upload Pack");
@@ -251,7 +248,7 @@ public class ExploreFragment extends Fragment {
         }
     }
 
-    private void handleUploadPackClick() {
+    public void handleUploadPackClick() {
         if (getContext() == null) return;
         if (!isLoggedIn()) {
             Toast.makeText(requireContext(), "Please log in to upload packs", Toast.LENGTH_SHORT).show();
