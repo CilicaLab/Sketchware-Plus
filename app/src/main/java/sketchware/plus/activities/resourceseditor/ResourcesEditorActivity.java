@@ -8,6 +8,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.SparseBooleanArray;
 import android.view.MenuItem;
+import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.ListView;
 
@@ -153,6 +154,7 @@ public class ResourcesEditorActivity extends BaseAppCompatActivity {
                 case 4 -> arraysEditor.showAddArrayDialog();
             }
         });
+        updateGlassFab();
     }
 
     private void startBackgroundTask() {
@@ -308,6 +310,37 @@ public class ResourcesEditorActivity extends BaseAppCompatActivity {
         }
         isComingFromSrcCodeEditor = false;
         super.onResume();
+        updateGlassFab();
+    }
+
+    private void updateGlassFab() {
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        if (binding.composeGlassFabContainer != null) {
+            if (isGlass) {
+                binding.fab.setVisibility(View.GONE);
+                binding.composeGlassFabContainer.setVisibility(View.VISIBLE);
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(binding.composeGlassFabContainer);
+                sketchware.plus.ui.glass.ManagementGlassFabHelper.setupGlassFab(
+                    binding.composeGlassFabContainer,
+                    () -> {
+                        int currentItem = binding.viewPager.getCurrentItem();
+                        switch (currentItem) {
+                            case 0 -> stringsEditor.showAddStringDialog();
+                            case 1 -> colorsEditor.showColorEditDialog(null, -1);
+                            case 2 -> stylesEditor.showAddStyleDialog();
+                            case 3 -> themesEditor.showAddThemeDialog();
+                            case 4 -> arraysEditor.showAddArrayDialog();
+                        }
+                    },
+                    "Add Resource"
+                );
+            } else {
+                binding.composeGlassFabContainer.setVisibility(View.GONE);
+                binding.fab.setVisibility(View.VISIBLE);
+                binding.fab.show();
+            }
+        }
     }
 
     @Override

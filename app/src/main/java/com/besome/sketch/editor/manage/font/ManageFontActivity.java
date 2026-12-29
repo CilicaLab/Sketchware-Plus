@@ -130,6 +130,8 @@ public class ManageFontActivity extends BaseAppCompatActivity {
         super.onResume();
         if (!isStoragePermissionGranted()) {
             finish();
+        } else {
+            changeFabState(binding.viewPager.getCurrentItem() == 0);
         }
     }
 

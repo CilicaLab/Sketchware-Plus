@@ -94,6 +94,8 @@ public class ManageSoundActivity extends BaseAppCompatActivity implements ViewPa
         super.onResume();
         if (!super.isStoragePermissionGranted()) {
             finish();
+        } else {
+            onPageSelected(binding.viewPager.getCurrentItem());
         }
     }
 
@@ -105,8 +107,8 @@ public class ManageSoundActivity extends BaseAppCompatActivity implements ViewPa
 
     @Override
     public void onPageSelected(int position) {
-        projectSounds.setSelecting(false);
-        collectionSounds.resetSelection();
+        if (projectSounds != null) projectSounds.setSelecting(false);
+        if (collectionSounds != null) collectionSounds.resetSelection();
 
         boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
@@ -119,9 +121,9 @@ public class ManageSoundActivity extends BaseAppCompatActivity implements ViewPa
                     () -> binding.fab.performClick(),
                     "Add Sound"
                 );
-                collectionSounds.stopPlayback();
+                if (collectionSounds != null) collectionSounds.stopPlayback();
             } else if (position != 0) {
-                projectSounds.stopPlayback();
+                if (projectSounds != null) projectSounds.stopPlayback();
             }
         }
         if (isGlass) {
@@ -129,10 +131,10 @@ public class ManageSoundActivity extends BaseAppCompatActivity implements ViewPa
         } else {
             if (position == 0) {
                 binding.fab.show();
-                collectionSounds.stopPlayback();
+                if (collectionSounds != null) collectionSounds.stopPlayback();
             } else {
                 binding.fab.hide();
-                projectSounds.stopPlayback();
+                if (projectSounds != null) projectSounds.stopPlayback();
             }
         }
     }

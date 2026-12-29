@@ -345,20 +345,29 @@ public class ManageViewActivity extends BaseAppCompatActivity implements OnClick
             }
         });
 
+        updateGlassFab();
+    }
+
+    private void updateGlassFab() {
         boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
         androidx.compose.ui.platform.ComposeView glassFabContainer = findViewById(R.id.compose_glass_fab_container);
-        if (isGlass && glassFabContainer != null) {
-            if (s != null) s.setVisibility(View.GONE);
-            if (optionsLayout != null) optionsLayout.setVisibility(View.GONE);
-            glassFabContainer.setVisibility(View.VISIBLE);
-            dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
+        if (glassFabContainer != null) {
+            if (isGlass) {
+                if (s != null) s.setVisibility(View.GONE);
+                if (optionsLayout != null) optionsLayout.setVisibility(View.GONE);
+                glassFabContainer.setVisibility(View.VISIBLE);
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
 
-            sketchware.plus.ui.glass.DesignGlassFabHelper.setupGlassFab(
-                glassFabContainer,
-                () -> createNewButton.performClick(),
-                () -> importNewButton.performClick()
-            );
+                sketchware.plus.ui.glass.DesignGlassFabHelper.setupGlassFab(
+                    glassFabContainer,
+                    () -> createNewButton.performClick(),
+                    () -> importNewButton.performClick()
+                );
+            } else {
+                glassFabContainer.setVisibility(View.GONE);
+                if (s != null) s.setVisibility(View.VISIBLE);
+            }
         }
     }
 
@@ -394,6 +403,8 @@ public class ManageViewActivity extends BaseAppCompatActivity implements OnClick
         super.onResume();
         if (!super.isStoragePermissionGranted()) {
             finish();
+        } else {
+            updateGlassFab();
         }
     }
 

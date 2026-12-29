@@ -24,10 +24,13 @@ import sketchware.plus.ui.glass.components.GlassFabMenuItem
 object DesignGlassFabHelper {
 
     @JvmStatic
+    @JvmOverloads
     fun setupGlassFab(
         composeView: ComposeView,
         onCreateViewClick: Runnable,
-        onImportViewClick: Runnable
+        onImportViewClick: Runnable,
+        createLabel: String = "Create view",
+        importLabel: String = "Import view"
     ) {
         composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         composeView.setContent {
@@ -53,7 +56,7 @@ object DesignGlassFabHelper {
                                         expanded = false
                                         onCreateViewClick.run()
                                     },
-                                    text = { Text("Create view") },
+                                    text = { Text(createLabel) },
                                     icon = { Icon(painterResource(R.drawable.ic_mtrl_add), contentDescription = null) }
                                 )
 
@@ -62,7 +65,7 @@ object DesignGlassFabHelper {
                                         expanded = false
                                         onImportViewClick.run()
                                     },
-                                    text = { Text("Import view") },
+                                    text = { Text(importLabel) },
                                     icon = { Icon(painterResource(R.drawable.ic_import_white_24dp), contentDescription = null) }
                                 )
                             }

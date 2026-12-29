@@ -87,7 +87,7 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
     private ArrayList<WidgetCollectionBean> widgets;
     private ArrayList<BlockCollectionBean> blocks;
     private ArrayList<MoreBlockCollectionBean> moreBlocks;
-    private int currentItemId = 1;
+    private int currentItemId = -1;
     private TextView noItemsNote;
     private FloatingActionButton fab;
     private String sc_id;
@@ -136,11 +136,9 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
             actionButtonGroup.setVisibility(View.VISIBLE);
         } else {
             actionButtonGroup.setVisibility(View.GONE);
-            if (currentItemId == 3 || currentItemId == 4) {
-                fab.setVisibility(View.GONE);
-            }
         }
 
+        updateGlassFab();
         collectionAdapter.notifyDataSetChanged();
     }
 
@@ -241,15 +239,10 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
 
                 if (collectionAdapter.currentViewType == 0) {
                     collection.setLayoutManager(new GridLayoutManager(getApplicationContext(), getGridLayoutColumnCount()));
-                    fab.show();
                 } else {
                     collection.setLayoutManager(new LinearLayoutManager(getApplicationContext(), RecyclerView.VERTICAL, false));
-                    if (collectionAdapter.currentViewType != 1 && collectionAdapter.currentViewType != 2) {
-                        fab.hide();
-                    } else {
-                        fab.show();
-                    }
                 }
+                updateGlassFab();
 
                 collectionAdapter.notifyDataSetChanged();
             }
@@ -502,6 +495,45 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
         if (collectionAdapter != null) {
             collectionAdapter.notifyDataSetChanged();
         }
+        updateGlassFab();
+    }
+
+    private void updateGlassFab() {
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        androidx.compose.ui.platform.ComposeView glassFabContainer = findViewById(R.id.compose_glass_fab_container);
+        boolean shouldShowFab = !selectingToBeDeletedItems && (currentItemId == 0 || currentItemId == 1 || currentItemId == 2);
+        if (glassFabContainer != null) {
+            if (isGlass && shouldShowFab) {
+                if (fab != null) fab.setVisibility(View.GONE);
+                glassFabContainer.setVisibility(View.VISIBLE);
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
+                String label = switch (currentItemId) {
+                    case 0 -> "Add Image";
+                    case 1 -> "Add Sound";
+                    case 2 -> "Add Font";
+                    default -> "Add Collection";
+                };
+                sketchware.plus.ui.glass.ManagementGlassFabHelper.setupGlassFab(
+                    glassFabContainer,
+                    () -> {
+                        changeDeletingItemsState(false);
+                        handleFabOnClick(currentItemId);
+                    },
+                    label
+                );
+            } else {
+                glassFabContainer.setVisibility(View.GONE);
+                if (fab != null) {
+                    if (shouldShowFab) {
+                        fab.setVisibility(View.VISIBLE);
+                        fab.show();
+                    } else {
+                        fab.setVisibility(View.GONE);
+                    }
+                }
+            }
+        }
     }
 
     @Override
@@ -643,13 +675,17 @@ public class ManageCollectionActivity extends BaseAppCompatActivity implements V
                     if (currentViewType == 3 || currentViewType == 4 || currentViewType == 5) {
                         return;
                     }
-                    if (dy > 2) {
-                        if (!fab.isEnabled()) {
-                            return;
+                    boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(ManageCollectionActivity.this)
+                            && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+                    if (!isGlass) {
+                        if (dy > 2) {
+                            if (!fab.isEnabled()) {
+                                return;
+                            }
+                            fab.hide();
+                        } else if (dy < -2 && fab.isEnabled()) {
+                            fab.show();
                         }
-                        fab.hide();
-                    } else if (dy < -2 && fab.isEnabled()) {
-                        fab.show();
                     }
                 }
             });

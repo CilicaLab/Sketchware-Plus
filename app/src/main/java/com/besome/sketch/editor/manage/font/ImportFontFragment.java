@@ -325,19 +325,27 @@ public class ImportFontFragment extends qA {
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 super.onScrolled(recyclerView, dx, dy);
 
-                if (dy > 2) {
-                    if (actBinding.fab.isEnabled()) {
-                        actBinding.fab.hide();
-                    }
-                } else if (dy < -2) {
-                    if (actBinding.fab.isEnabled()) {
-                        actBinding.fab.show();
+                boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
+                        && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+                if (!isGlass) {
+                    if (dy > 2) {
+                        if (actBinding.fab.isEnabled()) {
+                            actBinding.fab.hide();
+                        }
+                    } else if (dy < -2) {
+                        if (actBinding.fab.isEnabled()) {
+                            actBinding.fab.show();
+                        }
                     }
                 }
             }
         });
 
-        actBinding.fab.setVisibility(View.VISIBLE);
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        if (!isGlass) {
+            actBinding.fab.setVisibility(View.VISIBLE);
+        }
         actBinding.fab.setOnClickListener(view -> {
             setSelectingMode(false);
             toFontActivity();

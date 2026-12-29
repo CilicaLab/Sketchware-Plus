@@ -277,10 +277,14 @@ public class ow extends qA {
         unselectAll();
         if (isSelecting) {
             stopPlayback();
-            actBinding.fab.hide();
+            boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
+                    && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+            if (!isGlass) actBinding.fab.hide();
             actBinding.layoutBtnGroup.setVisibility(View.VISIBLE);
         } else {
-            actBinding.fab.show();
+            boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
+                    && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+            if (!isGlass) actBinding.fab.show();
             actBinding.layoutBtnGroup.setVisibility(View.GONE);
         }
         adapter.notifyDataSetChanged();
@@ -388,10 +392,14 @@ public class ow extends qA {
                     @Override
                     public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                         super.onScrolled(recyclerView, dx, dy);
-                        if (dy > 2 && actBinding.fab.isEnabled()) {
-                            actBinding.fab.hide();
-                        } else if (dy < -2 && actBinding.fab.isEnabled()) {
-                            actBinding.fab.show();
+                        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
+                                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+                        if (!isGlass) {
+                            if (dy > 2 && actBinding.fab.isEnabled()) {
+                                actBinding.fab.hide();
+                            } else if (dy < -2 && actBinding.fab.isEnabled()) {
+                                actBinding.fab.show();
+                            }
                         }
                     }
                 });

@@ -112,6 +112,8 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
         super.onResume();
         if (!super.isStoragePermissionGranted()) {
             finish();
+        } else {
+            onPageSelected(binding.viewPager.getCurrentItem());
         }
     }
 
@@ -137,9 +139,9 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
                     () -> binding.fab.performClick(),
                     "Add Image"
                 );
-                collectionImagesFragment.unselectAll();
+                if (collectionImagesFragment != null) collectionImagesFragment.unselectAll();
             } else if (position != 0) {
-                projectImagesFragment.a(false);
+                if (projectImagesFragment != null) projectImagesFragment.a(false);
             }
         }
         if (isGlass) {
@@ -149,11 +151,11 @@ public class ManageImageActivity extends BaseAppCompatActivity implements ViewPa
                 binding.fab.setVisibility(View.VISIBLE);
                 binding.fab.animate().translationY(0F).setDuration(200L).start();
                 binding.fab.show();
-                collectionImagesFragment.unselectAll();
+                if (collectionImagesFragment != null) collectionImagesFragment.unselectAll();
             } else {
                 binding.fab.animate().translationY(400F).setDuration(200L).start();
                 binding.fab.hide();
-                projectImagesFragment.a(false);
+                if (projectImagesFragment != null) projectImagesFragment.a(false);
             }
         }
     }

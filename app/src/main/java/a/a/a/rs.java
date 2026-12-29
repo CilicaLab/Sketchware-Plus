@@ -146,6 +146,7 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
     public void onResume() {
         super.onResume();
         updateEditClassButton();
+        updateGlassFab();
     }
 
     @Override
@@ -174,6 +175,34 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
                 btnEditClass.setVisibility(View.VISIBLE);
             } else {
                 btnEditClass.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    private void updateGlassFab() {
+        if (getView() == null || getContext() == null) return;
+        fab = getView().findViewById(R.id.fab);
+        androidx.compose.ui.platform.ComposeView glassFabContainer = getView().findViewById(R.id.compose_glass_fab_container);
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        if (isGlass) {
+            if (fab != null) fab.setVisibility(View.GONE);
+            if (glassFabContainer != null) {
+                glassFabContainer.setVisibility(View.VISIBLE);
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
+                sketchware.plus.ui.glass.EventComponentGlassFabHelper.setupGlassFab(
+                    glassFabContainer,
+                    () -> {
+                        if (fab != null) fab.performClick();
+                    },
+                    "Add Event"
+                );
+            }
+        } else {
+            if (glassFabContainer != null) glassFabContainer.setVisibility(View.GONE);
+            if (fab != null) {
+                fab.setVisibility(View.VISIBLE);
+                fab.show();
             }
         }
     }
@@ -394,19 +423,7 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
                     return true;
                 });
         fab = parent.findViewById(R.id.fab);
-        androidx.compose.ui.platform.ComposeView glassFabContainer = parent.findViewById(R.id.compose_glass_fab_container);
-        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(parent.getContext())
-                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
-        if (isGlass && glassFabContainer != null) {
-            if (fab != null) fab.setVisibility(View.GONE);
-            glassFabContainer.setVisibility(View.VISIBLE);
-            dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
-            sketchware.plus.ui.glass.EventComponentGlassFabHelper.setupGlassFab(
-                glassFabContainer,
-                () -> fab.performClick(),
-                "Add Event"
-            );
-        }
+        updateGlassFab();
         noEvents.setVisibility(View.GONE);
         noEvents.setText(R.string.event_message_no_events);
         eventList.setLayoutManager(new LinearLayoutManager(null, RecyclerView.VERTICAL, false));
@@ -717,7 +734,11 @@ public class rs extends qA implements View.OnClickListener, MoreblockImporterDia
                                         deleteMoreBlock(eventBean, getLayoutPosition());
                                     }
                                 }
-                                fab.show();
+                                boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
+                                        && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+                                if (!isGlass && fab != null) {
+                                    fab.show();
+                                }
                             }
                         }
                     }

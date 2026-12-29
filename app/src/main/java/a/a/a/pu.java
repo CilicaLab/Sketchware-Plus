@@ -327,7 +327,9 @@ public class pu extends qA {
                 a(false);
                 updateGuideVisibility();
                 bB.a(requireActivity(), getString(R.string.common_message_complete_delete), bB.TOAST_WARNING).show();
-                fab.show();
+                boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
+                        && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+                if (!isGlass && fab != null) fab.show();
             }
         });
         cancel.setOnClickListener(view -> {
@@ -336,11 +338,17 @@ public class pu extends qA {
             }
         });
         fab = requireActivity().findViewById(R.id.fab);
-        fab.setVisibility(View.VISIBLE);
-        fab.setOnClickListener(view -> {
-            a(false);
-            showAddImageDialog();
-        });
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        if (fab != null) {
+            if (!isGlass) {
+                fab.setVisibility(View.VISIBLE);
+            }
+            fab.setOnClickListener(view -> {
+                a(false);
+                showAddImageDialog();
+            });
+        }
         kC.z();
         return binding.getRoot();
     }
@@ -458,13 +466,17 @@ public class pu extends qA {
                     @Override
                     public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                         super.onScrolled(recyclerView, dx, dy);
-                        if (dy > 2) {
-                            if (fab.isEnabled()) {
-                                fab.hide();
-                            }
-                        } else if (dy < -2) {
-                            if (fab.isEnabled()) {
-                                fab.show();
+                        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
+                                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+                        if (!isGlass && fab != null) {
+                            if (dy > 2) {
+                                if (fab.isEnabled()) {
+                                    fab.hide();
+                                }
+                            } else if (dy < -2) {
+                                if (fab.isEnabled()) {
+                                    fab.show();
+                                }
                             }
                         }
                     }

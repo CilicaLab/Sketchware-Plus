@@ -141,17 +141,36 @@ public class br extends qA implements View.OnClickListener {
 
         });
 
+        updateGlassFab();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        updateGlassFab();
+    }
+
+    private void updateGlassFab() {
+        if (binding == null || getContext() == null) return;
         boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(requireContext())
                 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
-        if (isGlass && binding.composeGlassFabContainer != null) {
-            binding.fab.setVisibility(View.GONE);
-            binding.composeGlassFabContainer.setVisibility(View.VISIBLE);
-            dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(binding.composeGlassFabContainer);
-            sketchware.plus.ui.glass.EventComponentGlassFabHelper.setupGlassFab(
-                binding.composeGlassFabContainer,
-                () -> binding.fab.performClick(),
-                "Add Component"
-            );
+        if (isGlass) {
+            if (binding.composeGlassFabContainer != null) {
+                binding.fab.setVisibility(View.GONE);
+                binding.composeGlassFabContainer.setVisibility(View.VISIBLE);
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(binding.composeGlassFabContainer);
+                sketchware.plus.ui.glass.EventComponentGlassFabHelper.setupGlassFab(
+                    binding.composeGlassFabContainer,
+                    () -> binding.fab.performClick(),
+                    "Add Component"
+                );
+            }
+        } else {
+            if (binding.composeGlassFabContainer != null) {
+                binding.composeGlassFabContainer.setVisibility(View.GONE);
+            }
+            binding.fab.setVisibility(View.VISIBLE);
+            binding.fab.show();
         }
     }
 

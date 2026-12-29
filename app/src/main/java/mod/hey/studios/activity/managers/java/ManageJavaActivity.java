@@ -144,6 +144,37 @@ public class ManageJavaActivity extends BaseAppCompatActivity {
             hideShowOptionsButton(true);
         });
 
+        updateGlassFab();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        updateGlassFab();
+    }
+
+    private void updateGlassFab() {
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        androidx.compose.ui.platform.ComposeView glassFabContainer = findViewById(R.id.compose_glass_fab_container);
+        if (glassFabContainer != null) {
+            if (isGlass) {
+                binding.showOptionsButton.setVisibility(View.GONE);
+                binding.optionsLayout.setVisibility(View.GONE);
+                glassFabContainer.setVisibility(View.VISIBLE);
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
+                sketchware.plus.ui.glass.DesignGlassFabHelper.setupGlassFab(
+                    glassFabContainer,
+                    this::showCreateDialog,
+                    this::showImportDialog,
+                    "Create file",
+                    "Import file"
+                );
+            } else {
+                glassFabContainer.setVisibility(View.GONE);
+                binding.showOptionsButton.setVisibility(View.VISIBLE);
+            }
+        }
     }
 
     private void hideShowOptionsButton(boolean isHide) {

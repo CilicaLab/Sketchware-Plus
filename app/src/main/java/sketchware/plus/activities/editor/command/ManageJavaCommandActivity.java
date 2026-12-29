@@ -105,6 +105,7 @@ public class ManageJavaCommandActivity extends BaseAppCompatActivity {
                     }
                 });
         binding.fab.setOnClickListener(v -> dialog(false, 0));
+        updateGlassFab();
         if (savedInstanceState == null) {
             sc_id = getIntent().getStringExtra("sc_id");
         } else {
@@ -173,6 +174,34 @@ public class ManageJavaCommandActivity extends BaseAppCompatActivity {
         binding.list.setAdapter(adapter);
         fetchCommand();
         generateCommand();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        updateGlassFab();
+    }
+
+    private void updateGlassFab() {
+        boolean isGlass = sketchware.plus.utility.theme.ThemeManager.isMaterialGlassEnabled(this)
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU;
+        androidx.compose.ui.platform.ComposeView glassFabContainer = findViewById(R.id.compose_glass_fab_container);
+        View fab = findViewById(R.id.fab);
+        if (glassFabContainer != null) {
+            if (isGlass) {
+                if (fab != null) fab.setVisibility(View.GONE);
+                glassFabContainer.setVisibility(View.VISIBLE);
+                dev.chrisbanes.insetter.Insetter.builder().margin(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).applyToView(glassFabContainer);
+                sketchware.plus.ui.glass.ManagementGlassFabHelper.setupGlassFab(
+                    glassFabContainer,
+                    () -> dialog(false, 0),
+                    "Add Command"
+                );
+            } else {
+                glassFabContainer.setVisibility(View.GONE);
+                if (fab != null) fab.setVisibility(View.VISIBLE);
+            }
+        }
     }
 
     @Override
