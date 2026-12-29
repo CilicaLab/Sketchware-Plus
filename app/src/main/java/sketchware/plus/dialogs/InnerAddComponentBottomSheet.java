@@ -34,6 +34,7 @@ import a.a.a.uq;
 import mod.hey.studios.util.Helper;
 import mod.hilal.saif.components.ComponentsHandler;
 import sketchware.plus.R;
+import sketchware.plus.ai.ComponentMatcher;
 import sketchware.plus.databinding.LogicAddComponentDialogBinding;
 import sketchware.plus.lib.DebouncedClickListener;
 
@@ -251,7 +252,7 @@ public class InnerAddComponentBottomSheet extends BottomSheetDialogFragment {
                 if (!componentFirebasePathValidator.b()) {
                     return false;
                 }
-                if (jC.c(scId).d().useYn.equals(ProjectLibraryBean.LIB_USE_N)) {
+                if (!ComponentMatcher.isFirebaseOn(scId)) {
                     bB.b(getContext(), Helper.getResString(R.string.design_library_guide_setup_first), bB.TOAST_WARNING).show();
                     return false;
                 }
@@ -259,10 +260,10 @@ public class InnerAddComponentBottomSheet extends BottomSheetDialogFragment {
                 break;
 
             case ComponentBean.COMPONENT_TYPE_FIREBASE_AUTH:
-                if (jC.c(scId).d().useYn.equals(ProjectLibraryBean.LIB_USE_N)) {
+                if (!ComponentMatcher.isFirebaseOn(scId)) {
                     bB.b(getContext(), Helper.getResString(R.string.design_library_guide_setup_first), bB.TOAST_WARNING).show();
                     return false;
-                } else if (jC.c(scId).d().reserved2.trim().isEmpty()) {
+                } else if (jC.c(scId).d() == null || jC.c(scId).d().reserved2 == null || jC.c(scId).d().reserved2.trim().isEmpty()) {
                     bB.b(getContext(), Helper.getResString(R.string.design_library_firebase_guide_setup_first), bB.TOAST_WARNING).show();
                     return false;
                 } else {

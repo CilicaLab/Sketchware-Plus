@@ -312,7 +312,13 @@ public class ComponentMatcher {
             iC libraryManager = jC.c(scId);
             if (libraryManager == null) return false;
             ProjectLibraryBean firebaseLib = libraryManager.d();
-            return firebaseLib != null && ProjectLibraryBean.LIB_USE_Y.equals(firebaseLib.useYn);
+            if (firebaseLib == null) return false;
+            if (ProjectLibraryBean.LIB_USE_Y.equalsIgnoreCase(firebaseLib.useYn)) return true;
+            String r1 = firebaseLib.reserved1 != null ? firebaseLib.reserved1.trim() : "";
+            String r2 = firebaseLib.reserved2 != null ? firebaseLib.reserved2.trim() : "";
+            String data = firebaseLib.data != null ? firebaseLib.data.trim() : "";
+            String appId = firebaseLib.appId != null ? firebaseLib.appId.trim() : "";
+            return !r1.isEmpty() || !r2.isEmpty() || !data.isEmpty() || !appId.isEmpty();
         } catch (Exception e) {
             return false;
         }

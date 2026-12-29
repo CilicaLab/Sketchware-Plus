@@ -509,22 +509,42 @@ public final class McpToolOrchestrator {
                 }
                 String requestedId = args.optString("id", null);
                 if (requestedId != null && requestedId.trim().isEmpty()) requestedId = null;
-                String compTargetJava = args.optString("javaName", "");
+                String rawJavaName = args.optString("javaName", "");
+                String defaultJava = "MainActivity.java";
+                String javaName = ProjectStructureAide.findActivityJavaName(scId, rawJavaName, defaultJava);
+                if (javaName == null) javaName = defaultJava;
                 int count = args.optInt("count", 1);
+                int actualCount = Math.max(1, Math.min(count, 1000));
 
                 eC manager = jC.a(scId);
                 List<String> added = new ArrayList<>();
                 synchronized (manager) {
-                    for (int i = 0; i < count; i++) {
-                        String id = requestedId != null && count == 1 ? requestedId : resolveUniqueComponentId(scId, compTargetJava, ComponentBean.getComponentTypeName(typeId).toLowerCase());
-                        ComponentBean cb = new ComponentBean(typeId, id);
-                        if (manager.e(compTargetJava).stream().noneMatch(existing -> existing.componentId.equals(id))) {
-                            manager.a(compTargetJava, cb);
+                    for (int i = 0; i < actualCount; i++) {
+                        String baseId = requestedId != null && actualCount == 1 ? requestedId : (requestedId != null ? (requestedId + (i + 1)) : ComponentBean.getComponentTypeName(typeId).toLowerCase());
+                        String id = resolveUniqueComponentId(scId, javaName, baseId);
+
+                        String param = null;
+                        if (typeId == ComponentBean.COMPONENT_TYPE_SHAREDPREF ||
+                                typeId == ComponentBean.COMPONENT_TYPE_FIREBASE ||
+                                typeId == ComponentBean.COMPONENT_TYPE_FIREBASE_STORAGE ||
+                                typeId == ComponentBean.COMPONENT_TYPE_FIREBASE_AUTH) {
+                            param = id;
+                        } else if (typeId == ComponentBean.COMPONENT_TYPE_FILE_PICKER) {
+                            param = "image/*";
+                        }
+
+                        if (manager.e(javaName).stream().noneMatch(existing -> existing != null && existing.componentId.equals(id))) {
+                            if (param == null || param.isEmpty()) {
+                                manager.a(javaName, typeId, id);
+                            } else {
+                                manager.a(javaName, typeId, id, param);
+                            }
                             added.add(id);
                         }
                     }
+                    manager.k();
                 }
-                return added.isEmpty() ? "Failed to add component." : "Successfully added components to " + compTargetJava + ": " + added.toString();
+                return added.isEmpty() ? "Failed to add component." : "Successfully added components to " + javaName + ": " + added.toString();
             }
             case "remove_sketchware_component":
             case "remove_component":
@@ -534,13 +554,19 @@ public final class McpToolOrchestrator {
                 if (componentId == null || componentId.trim().isEmpty()) {
                     return "Error: Component ID is required.";
                 }
-                String remTargetJava = args.optString("javaName", "");
+                String rawJavaName = args.optString("javaName", "");
+                String defaultJava = "MainActivity.java";
+                String remTargetJava = ProjectStructureAide.findActivityJavaName(scId, rawJavaName, defaultJava);
+                if (remTargetJava == null) remTargetJava = defaultJava;
                 eC manager = jC.a(scId);
                 boolean removed = false;
                 synchronized (manager) {
                     ArrayList<ComponentBean> list = manager.e(remTargetJava);
                     if (list != null) {
                         removed = list.removeIf(cb -> cb != null && cb.componentId.equals(componentId));
+                    }
+                    if (removed) {
+                        manager.k();
                     }
                 }
                 return removed ? "Component '" + componentId + "' removed successfully from " + remTargetJava + "." : "Error: Component '" + componentId + "' not found in " + remTargetJava + ".";
