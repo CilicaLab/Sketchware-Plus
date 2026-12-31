@@ -233,17 +233,26 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
     private LoadingDialog loadingDialog;
 
     private void showLoadingDialog() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
         if (loadingDialog == null) {
             loadingDialog = new LoadingDialog(this);
         }
         if (!loadingDialog.isShowing()) {
-            loadingDialog.show();
+            try {
+                loadingDialog.show();
+            } catch (Exception ignored) {
+            }
         }
     }
 
     private void hideLoadingDialog() {
         if (loadingDialog != null && loadingDialog.isShowing()) {
-            loadingDialog.dismiss();
+            try {
+                loadingDialog.dismiss();
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -2208,6 +2217,7 @@ public class LogicEditorActivity extends BaseAppCompatActivity implements View.O
 
     @Override
     public void onDestroy() {
+        hideLoadingDialog();
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }

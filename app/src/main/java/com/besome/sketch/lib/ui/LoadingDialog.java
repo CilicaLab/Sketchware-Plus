@@ -1,5 +1,6 @@
 package com.besome.sketch.lib.ui;
 
+import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Color;
@@ -30,6 +31,32 @@ public class LoadingDialog extends Dialog {
             window.setStatusBarColor(Color.TRANSPARENT);
             window.setNavigationBarColor(Color.TRANSPARENT);
             WindowCompat.setDecorFitsSystemWindows(window, false);
+        }
+    }
+
+    @Override
+    public void show() {
+        Context context = getContext();
+        if (context instanceof Activity activity) {
+            if (activity.isFinishing() || activity.isDestroyed()) {
+                return;
+            }
+        }
+        try {
+            if (!isShowing()) {
+                super.show();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    public void dismiss() {
+        try {
+            if (isShowing()) {
+                super.dismiss();
+            }
+        } catch (Exception ignored) {
         }
     }
 

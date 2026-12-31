@@ -322,17 +322,26 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
      * Saves the app's version information to the currently opened Sketchware project file.
      */
     private void showLoadingDialog() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
         if (loadingDialog == null) {
             loadingDialog = new LoadingDialog(this);
         }
         if (!loadingDialog.isShowing()) {
-            loadingDialog.show();
+            try {
+                loadingDialog.show();
+            } catch (Exception ignored) {
+            }
         }
     }
 
     private void hideLoadingDialog() {
         if (loadingDialog != null && loadingDialog.isShowing()) {
-            loadingDialog.dismiss();
+            try {
+                loadingDialog.dismiss();
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -987,6 +996,7 @@ public class DesignActivity extends BaseAppCompatActivity implements View.OnClic
 
     @Override
     public void onDestroy() {
+        hideLoadingDialog();
         if (activeInstance != null && activeInstance.get() == this) {
             activeInstance = null;
         }

@@ -50,9 +50,30 @@ public class BuildingDialog extends Dialog {
     }
 
     @Override
+    public void show() {
+        Context context = getContext();
+        if (context instanceof android.app.Activity activity) {
+            if (activity.isFinishing() || activity.isDestroyed()) {
+                return;
+            }
+        }
+        try {
+            if (!isShowing()) {
+                super.show();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
     public void dismiss() {
-        quizBoard.a();
-        super.dismiss();
+        try {
+            quizBoard.a();
+            if (isShowing()) {
+                super.dismiss();
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
