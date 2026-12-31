@@ -72,9 +72,9 @@ object AiClient {
     private val cooldowns = ConcurrentHashMap<String, Long>()
 
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(120, TimeUnit.SECONDS)
+        .readTimeout(300, TimeUnit.SECONDS)
         .build()
 
     private enum class Kind { GROQ, GOOGLE, OTHER }
@@ -201,6 +201,10 @@ object AiClient {
         fun onSuccess(response: String, promptTokens: Int, completionTokens: Int, totalTokens: Int) {
             onSuccess(response)
         }
+        fun onSuccess(response: String, promptTokens: Int, completionTokens: Int, totalTokens: Int, finishReason: String?) {
+            onSuccess(response, promptTokens, completionTokens, totalTokens)
+        }
+        fun onChunk(chunk: String) {}
         fun onToolCall(toolCalls: JSONArray, content: String?) {}
         fun onToolCall(toolCalls: JSONArray, content: String?, promptTokens: Int, completionTokens: Int, totalTokens: Int) {
             onToolCall(toolCalls, content)
@@ -366,33 +370,49 @@ object AiClient {
                 val call = client.newCall(request)
                 currentCall = call
 
-                val result = call.execute().use { response ->
-                    HttpResult(
-                        response.isSuccessful,
-                        response.code,
-                        response.body?.string() ?: "",
-                        response.header("retry-after"),
-                        limitTokens = response.header("x-ratelimit-limit-tokens")?.toIntOrNull() ?: -1,
-                        remainingTokens = response.header("x-ratelimit-remaining-tokens")?.toIntOrNull() ?: -1,
-                        limitRequests = response.header("x-ratelimit-limit-requests")?.toIntOrNull() ?: -1,
-                        remainingRequests = response.header("x-ratelimit-remaining-requests")?.toIntOrNull() ?: -1
-                    )
-                }
+                val response = call.execute()
+                val isSuccessful = response.isSuccessful
+                val code = response.code
+                val retryAfterHeader = response.header("retry-after")
+                val limitTokens = response.header("x-ratelimit-limit-tokens")?.toIntOrNull() ?: -1
+                val remainingTokens = response.header("x-ratelimit-remaining-tokens")?.toIntOrNull() ?: -1
+                val limitRequests = response.header("x-ratelimit-limit-requests")?.toIntOrNull() ?: -1
+                val remainingRequests = response.header("x-ratelimit-remaining-requests")?.toIntOrNull() ?: -1
 
                 tpmTracker.syncFromHeaders(
-                    result.limitTokens,
-                    result.remainingTokens,
-                    result.limitRequests,
-                    result.remainingRequests
+                    limitTokens,
+                    remainingTokens,
+                    limitRequests,
+                    remainingRequests
                 )
 
-                // ---------------- success ----------------
-                if (result.successful) {
-                    deliverSuccess(result.body, target.model, reservation, callback)
+                if (isSuccessful) {
+                    try {
+                        processStreamResponse(response, target.model, reservation, callback)
+                    } finally {
+                        try { response.close() } catch (ignored: Exception) {}
+                    }
                     return
                 }
 
-                val code = result.code
+                val responseBodyString = try {
+                    response.body?.string() ?: ""
+                } catch (e: Exception) {
+                    ""
+                } finally {
+                    try { response.close() } catch (ignored: Exception) {}
+                }
+
+                val result = HttpResult(
+                    false,
+                    code,
+                    responseBodyString,
+                    retryAfterHeader,
+                    limitTokens,
+                    remainingTokens,
+                    limitRequests,
+                    remainingRequests
+                )
 
                 // ---------------- rate limit / unavailable ----------------
                 if (code == 429 || code == 413 || code == 404 || code == 503) {
@@ -680,6 +700,8 @@ object AiClient {
         return JSONObject().apply {
             put("model", model)
             put("max_tokens", 8192)
+            put("max_completion_tokens", 8192)
+            put("stream", true)
             val effectiveTemp = if (tools != null && tools.length() > 0) {
                 temperature.coerceAtMost(0.1f)
             } else {
@@ -714,10 +736,188 @@ object AiClient {
         return total
     }
 
+    private fun processStreamResponse(
+        response: Response,
+        targetModel: String,
+        reservation: TPM.Reservation?,
+        callback: AiCallback
+    ) {
+        val body = response.body
+        if (body == null) {
+            callback.onError("Empty response body")
+            return
+        }
+
+        val source = body.source()
+        val fullContentBuilder = StringBuilder()
+        val accumulatedToolCallsMap = HashMap<Int, JSONObject>()
+
+        var promptTokens = 0
+        var completionTokens = 0
+        var totalTokens = 0
+        var isSseStream = false
+        var finishReason: String? = null
+
+        try {
+            while (!source.exhausted()) {
+                if (isCanceledByUser) {
+                    callback.onError("Canceled")
+                    return
+                }
+
+                val line = source.readUtf8Line() ?: break
+                val trimmed = line.trim()
+                if (trimmed.isEmpty()) {
+                    continue
+                }
+
+                if (trimmed.startsWith("data:")) {
+                    isSseStream = true
+                    val jsonStr = trimmed.substring(5).trim()
+                    if (jsonStr == "[DONE]") {
+                        break
+                    }
+
+                    try {
+                        val chunkObj = JSONObject(jsonStr)
+                        val (pTok, cTok, tTok) = extractTokenUsage(chunkObj)
+                        if (pTok > 0) promptTokens = pTok
+                        if (cTok > 0) completionTokens = cTok
+                        if (tTok > 0) totalTokens = tTok
+
+                        val choices = chunkObj.optJSONArray("choices")
+                        if (choices != null && choices.length() > 0) {
+                            val choice = choices.optJSONObject(0)
+                            if (choice != null) {
+                                val fReason = choice.optString("finish_reason", "")
+                                if (fReason.isNotEmpty() && fReason != "null") {
+                                    finishReason = fReason
+                                }
+                                val delta = choice.optJSONObject("delta")
+                                if (delta != null) {
+                                    if (delta.has("content") && !delta.isNull("content")) {
+                                        val contentChunk = delta.optString("content", "")
+                                        if (contentChunk.isNotEmpty()) {
+                                            fullContentBuilder.append(contentChunk)
+                                            callback.onChunk(contentChunk)
+                                        }
+                                    }
+                                    if (delta.has("tool_calls")) {
+                                        val toolCallsArray = delta.optJSONArray("tool_calls")
+                                        if (toolCallsArray != null) {
+                                            for (k in 0 until toolCallsArray.length()) {
+                                                val tcChunk = toolCallsArray.optJSONObject(k) ?: continue
+                                                val idx = tcChunk.optInt("index", k)
+                                                val existingTc = accumulatedToolCallsMap.getOrPut(idx) {
+                                                    JSONObject().apply {
+                                                        put("id", "")
+                                                        put("type", "function")
+                                                        put("function", JSONObject().apply {
+                                                            put("name", "")
+                                                            put("arguments", StringBuilder())
+                                                        })
+                                                    }
+                                                }
+                                                if (tcChunk.has("id")) {
+                                                    val idVal = tcChunk.optString("id", "")
+                                                    if (idVal.isNotEmpty()) existingTc.put("id", idVal)
+                                                }
+                                                if (tcChunk.has("type")) {
+                                                    val typeVal = tcChunk.optString("type", "")
+                                                    if (typeVal.isNotEmpty()) existingTc.put("type", typeVal)
+                                                }
+                                                if (tcChunk.has("function")) {
+                                                    val fnChunk = tcChunk.optJSONObject("function")
+                                                    if (fnChunk != null) {
+                                                        val fnObj = existingTc.getJSONObject("function")
+                                                        if (fnChunk.has("name") && !fnChunk.isNull("name")) {
+                                                            val nameStr = fnChunk.optString("name", "")
+                                                            if (nameStr.isNotEmpty()) {
+                                                                fnObj.put("name", sanitizeToolName(nameStr))
+                                                            }
+                                                        }
+                                                        if (fnChunk.has("arguments") && !fnChunk.isNull("arguments")) {
+                                                            val argsChunk = fnChunk.optString("arguments", "")
+                                                            (fnObj.get("arguments") as StringBuilder).append(argsChunk)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        // Ignore malformed individual SSE JSON lines safely
+                    }
+                } else if (!isSseStream && trimmed.startsWith("{")) {
+                    fullContentBuilder.append(trimmed)
+                    while (!source.exhausted()) {
+                        val restLine = source.readUtf8Line() ?: break
+                        fullContentBuilder.append(restLine)
+                    }
+                    deliverSuccess(fullContentBuilder.toString(), targetModel, reservation, callback)
+                    return
+                }
+            }
+        } catch (e: Exception) {
+            if (isCanceledByUser) {
+                callback.onError("Canceled")
+                return
+            }
+        }
+
+        if (!isSseStream && fullContentBuilder.isNotEmpty()) {
+            deliverSuccess(fullContentBuilder.toString(), targetModel, reservation, callback)
+            return
+        }
+
+        val effectiveTokens = if (totalTokens > 0) totalTokens else (promptTokens + completionTokens)
+        val tracker = TPM.forModel(targetModel)
+        if (effectiveTokens > 0) {
+            if (reservation != null && reservation.granted) {
+                tracker.settle(reservation, effectiveTokens)
+            } else {
+                tracker.recordTokens(effectiveTokens)
+            }
+        }
+
+        val finalToolCalls = JSONArray()
+        for (entry in accumulatedToolCallsMap.entries.sortedBy { it.key }) {
+            val tcObj = entry.value
+            val fnObj = tcObj.optJSONObject("function")
+            if (fnObj != null) {
+                val argsSb = fnObj.get("arguments")
+                val argsStr = argsSb?.toString() ?: ""
+                fnObj.put("arguments", argsStr)
+            }
+            if (tcObj.optString("id", "").isEmpty()) {
+                tcObj.put("id", "call_stream_${entry.key}")
+            }
+            finalToolCalls.put(tcObj)
+        }
+
+        val fullContentStr = fullContentBuilder.toString().trim()
+
+        if (finalToolCalls.length() > 0) {
+            val content = fullContentStr.ifEmpty { null }
+            callback.onToolCall(finalToolCalls, content, promptTokens, completionTokens, totalTokens)
+        } else {
+            val xmlToolCalls = parseXmlToolCalls(fullContentStr)
+            if (xmlToolCalls != null && xmlToolCalls.length() > 0) {
+                callback.onToolCall(xmlToolCalls, null, promptTokens, completionTokens, totalTokens)
+            } else {
+                callback.onSuccess(fullContentStr, promptTokens, completionTokens, totalTokens, finishReason)
+            }
+        }
+    }
+
     private fun deliverSuccess(responseData: String, targetModel: String, reservation: TPM.Reservation?, callback: AiCallback) {
         val responseObject = JSONObject(responseData)
         val choice = responseObject.getJSONArray("choices").getJSONObject(0)
         val message = choice.getJSONObject("message")
+        val finishReason = if (choice.has("finish_reason") && !choice.isNull("finish_reason")) choice.getString("finish_reason") else null
 
         val (promptTokens, completionTokens, totalTokens) = extractTokenUsage(responseObject)
 
@@ -751,7 +951,7 @@ object AiClient {
             if (xmlToolCalls != null && xmlToolCalls.length() > 0) {
                 callback.onToolCall(xmlToolCalls, null, promptTokens, completionTokens, totalTokens)
             } else {
-                callback.onSuccess(content, promptTokens, completionTokens, totalTokens)
+                callback.onSuccess(content, promptTokens, completionTokens, totalTokens, finishReason)
             }
         }
     }

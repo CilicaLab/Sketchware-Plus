@@ -189,11 +189,43 @@ public class ToolOrchestrator {
 
         AiClient.askAi(context, finalSystemPrompt, chatHistory, AiClient.AiTemperatureType.ASSISTANT_MODE, tools, new AiClient.AiCallback() {
             @Override
-            public void onSuccess(String response, int promptTokens, int completionTokens, int totalTokens) {
+            public void onChunk(String chunk) {
+                if (isCanceled || chunk == null || chunk.isEmpty()) return;
+                mainHandler.post(() -> {
+                    if (isCanceled) return;
+                    if (fragment != null) {
+                        fragment.appendAssistantChunk(chunk);
+                    }
+                });
+            }
+
+            @Override
+            public void onSuccess(String response, int promptTokens, int completionTokens, int totalTokens, String finishReason) {
                 if (isCanceled) return;
                 lastAssistantMessage = response;
                 executionMetrics.recordApiCall(promptTokens, completionTokens, totalTokens);
-                
+
+                if ("length".equals(finishReason)) {
+                    try {
+                        JSONObject assistantMsg = new JSONObject();
+                        assistantMsg.put("role", "assistant");
+                        assistantMsg.put("content", response);
+                        chatHistory.put(assistantMsg);
+
+                        JSONObject continuePrompt = new JSONObject();
+                        continuePrompt.put("role", "user");
+                        continuePrompt.put("content", "Your previous response was cut off due to max output length limit. Continue writing from the exact character/word where you stopped. Do NOT repeat what you already wrote.");
+                        chatHistory.put(continuePrompt);
+
+                        mainHandler.post(() -> {
+                            if (isCanceled) return;
+                            fragment.setStatus("Continuing text generation...");
+                            executeLoop(chatHistory);
+                        });
+                        return;
+                    } catch (JSONException ignored) {}
+                }
+
                 mainHandler.post(() -> {
                     if (isCanceled) return;
                     fragment.updateTokenUsage(promptTokens, completionTokens, totalTokens);

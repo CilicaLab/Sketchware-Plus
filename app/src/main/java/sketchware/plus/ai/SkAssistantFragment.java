@@ -19,6 +19,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -182,6 +183,7 @@ public class SkAssistantFragment extends Fragment {
     private volatile boolean isAiRunning = false;
     private boolean isSendButtonThinking = false;
     private boolean userHasScrolledUp = false;
+    private Message activeStreamingMessage = null;
 
     public long aiRunStartTime = 0;
     private final Handler elapsedTimerHandler = new Handler(Looper.getMainLooper());
@@ -792,9 +794,9 @@ public class SkAssistantFragment extends Fragment {
                                 adapter.notifyItemChanged(existingStatusIndex, "payload_steps");
                             }
                         } else {
-                            if (!isAiRunning) {
-                                messages.remove(existingStatusIndex);
-                                fullHistoryList.remove(statusMsg);
+                            messages.remove(existingStatusIndex);
+                            fullHistoryList.remove(statusMsg);
+                            if (adapter != null) {
                                 adapter.notifyItemRemoved(existingStatusIndex);
                             }
                         }
@@ -815,6 +817,11 @@ public class SkAssistantFragment extends Fragment {
 
     public void finishAiRun() {
         isAiRunning = false;
+        isFrameFlushScheduled = false;
+        synchronized (streamingChunkBuffer) {
+            streamingChunkBuffer.setLength(0);
+        }
+        activeStreamingMessage = null;
         stopElapsedTimer();
         setStatus(null);
         if (getActivity() != null) {
@@ -874,6 +881,11 @@ public class SkAssistantFragment extends Fragment {
     public void cancelCurrentRequest() {
         isRequestCanceled = true;
         isAiRunning = false;
+        isFrameFlushScheduled = false;
+        synchronized (streamingChunkBuffer) {
+            streamingChunkBuffer.setLength(0);
+        }
+        activeStreamingMessage = null;
         stopElapsedTimer();
         if (toolOrchestrator != null) {
             toolOrchestrator.cancel();
@@ -1357,9 +1369,120 @@ public class SkAssistantFragment extends Fragment {
         }
     }
 
+    private final StringBuilder streamingChunkBuffer = new StringBuilder();
+    private boolean isFrameFlushScheduled = false;
+
+    private final Choreographer.FrameCallback frameCallback = new Choreographer.FrameCallback() {
+        @Override
+        public void doFrame(long frameTimeNanos) {
+            isFrameFlushScheduled = false;
+            String textToFlush;
+            synchronized (streamingChunkBuffer) {
+                if (streamingChunkBuffer.length() == 0) return;
+                textToFlush = streamingChunkBuffer.toString();
+                streamingChunkBuffer.setLength(0);
+            }
+            flushStreamingChunk(textToFlush);
+        }
+    };
+
+    public void appendAssistantChunk(String chunk) {
+        if (chunk == null || chunk.isEmpty()) return;
+        synchronized (streamingChunkBuffer) {
+            streamingChunkBuffer.append(chunk);
+        }
+        if (!isFrameFlushScheduled) {
+            isFrameFlushScheduled = true;
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                Choreographer.getInstance().postFrameCallback(frameCallback);
+            } else {
+                new Handler(Looper.getMainLooper()).post(() -> Choreographer.getInstance().postFrameCallback(frameCallback));
+            }
+        }
+    }
+
+    private void dismissSimpleStatusMessage() {
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            Message m = messages.get(i);
+            if ("status".equals(m.role) && (m.steps == null || m.steps.isEmpty())) {
+                messages.remove(i);
+                fullHistoryList.remove(m);
+                if (adapter != null) {
+                    adapter.notifyItemRemoved(i);
+                }
+                break;
+            }
+        }
+    }
+
+    private void flushStreamingChunk(String textToAppend) {
+        if (getActivity() == null || !isAdded()) return;
+
+        getActivity().runOnUiThread(() -> {
+            if (getActivity() == null || !isAdded()) return;
+
+            dismissSimpleStatusMessage();
+
+            if (activeStreamingMessage == null || !messages.contains(activeStreamingMessage)) {
+                activeStreamingMessage = new Message("assistant", textToAppend, null, true);
+                activeStreamingMessage.isMessageExpanded = true;
+                messages.add(activeStreamingMessage);
+                if (!fullHistoryList.contains(activeStreamingMessage)) {
+                    fullHistoryList.add(activeStreamingMessage);
+                }
+                if (adapter != null) {
+                    adapter.notifyItemInserted(messages.size() - 1);
+                }
+            } else {
+                activeStreamingMessage.content += textToAppend;
+                activeStreamingMessage.isMessageExpanded = true;
+                int index = messages.indexOf(activeStreamingMessage);
+                if (index >= 0 && adapter != null) {
+                    adapter.notifyItemChanged(index, "payload_chunk");
+                }
+            }
+            scrollToBottom(true);
+        });
+    }
+
     public void addAssistantMessage(String content) {
         if (content == null || content.trim().isEmpty()) return;
-        appendAssistantMessage(new Message("assistant", content));
+
+        String remainingText = "";
+        synchronized (streamingChunkBuffer) {
+            if (streamingChunkBuffer.length() > 0) {
+                remainingText = streamingChunkBuffer.toString();
+                streamingChunkBuffer.setLength(0);
+            }
+        }
+        if (!remainingText.isEmpty() && activeStreamingMessage != null) {
+            activeStreamingMessage.content += remainingText;
+        }
+
+        finalizeAssistantMessage(content);
+    }
+
+    private void finalizeAssistantMessage(String content) {
+        if (getActivity() == null || !isAdded()) return;
+        getActivity().runOnUiThread(() -> {
+            if (activeStreamingMessage != null && messages.contains(activeStreamingMessage)) {
+                if (content != null && !content.trim().isEmpty() && content.length() > activeStreamingMessage.content.length()) {
+                    activeStreamingMessage.content = content;
+                }
+                activeStreamingMessage.isMessageExpanded = true;
+                activeStreamingMessage.xmlBlocks = Message.extractAllXml(activeStreamingMessage.content);
+                activeStreamingMessage.actions = Message.extractActions(content);
+                int index = messages.indexOf(activeStreamingMessage);
+                if (index >= 0 && adapter != null) {
+                    adapter.notifyItemChanged(index);
+                }
+                activeStreamingMessage = null;
+                saveHistory();
+                HapticManager.vibrateAssistantDone();
+            } else {
+                appendAssistantMessage(new Message("assistant", content));
+            }
+        });
     }
 
     void appendAssistantMessage(Message msg) {
@@ -2423,7 +2546,7 @@ public class SkAssistantFragment extends Fragment {
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, @NonNull List<Object> payloads) {
             if (!payloads.isEmpty() && holder instanceof ActivityLogViewHolder) {
                 ActivityLogViewHolder logHolder = (ActivityLogViewHolder) holder;
-                int pos = holder.getAdapterPosition() != RecyclerView.NO_POSITION ? holder.getAdapterPosition() : position;
+                int pos = holder.getBindingAdapterPosition() != RecyclerView.NO_POSITION ? holder.getBindingAdapterPosition() : position;
                 Message msg = messages.get(pos);
 
                 int elapsed = msg.elapsedSeconds;
@@ -2449,8 +2572,16 @@ public class SkAssistantFragment extends Fragment {
                     } else {
                         logHolder.rvSteps.setAdapter(new ActivityLogAdapter(msg.steps));
                     }
+                    return;
                 }
-                return;
+                if (holder instanceof ViewHolder && payloads.contains("payload_chunk")) {
+                    ViewHolder msgHolder = (ViewHolder) holder;
+                    msgHolder.tvContentLeft.setText(msg.content);
+                    if (fragment != null) {
+                        fragment.scrollToBottom(true);
+                    }
+                    return;
+                }
             }
             super.onBindViewHolder(holder, position, payloads);
         }
@@ -2460,7 +2591,7 @@ public class SkAssistantFragment extends Fragment {
             if (holder instanceof ActivityLogViewHolder) {
                 ActivityLogViewHolder logHolder = (ActivityLogViewHolder) holder;
                 logHolder.setupBlurViews(recyclerView);
-                int pos = holder.getAdapterPosition() != RecyclerView.NO_POSITION ? holder.getAdapterPosition() : position;
+                int pos = holder.getBindingAdapterPosition() != RecyclerView.NO_POSITION ? holder.getBindingAdapterPosition() : position;
                 Message msg = messages.get(pos);
 
                 ThinkingOrbHelper.setHeaderTitleContent(logHolder.composeHeaderTitle, getHeaderTitleForMessage(msg), !msg.isLogFinished);
@@ -2678,27 +2809,9 @@ public class SkAssistantFragment extends Fragment {
                     msgHolder.tvContentLeft.setText(contentText);
                 }
 
-                if (isLong) {
-                    msgHolder.btnToggleLeft.setVisibility(View.VISIBLE);
-                    if (msg.isMessageExpanded) {
-                        msgHolder.tvContentLeft.setMaxLines(Integer.MAX_VALUE);
-                        msgHolder.tvContentLeft.setEllipsize(null);
-                        msgHolder.btnToggleLeft.setText("Show less ▴");
-                    } else {
-                        msgHolder.tvContentLeft.setMaxLines(7);
-                        msgHolder.tvContentLeft.setEllipsize(TextUtils.TruncateAt.END);
-                        msgHolder.btnToggleLeft.setText("Show more ▾");
-                    }
-                    msgHolder.btnToggleLeft.setOnClickListener(v -> {
-                        HapticManager.vibrateRun(v);
-                        msg.isMessageExpanded = !msg.isMessageExpanded;
-                        notifyItemChanged(position);
-                    });
-                } else {
-                    msgHolder.btnToggleLeft.setVisibility(View.GONE);
-                    msgHolder.tvContentLeft.setMaxLines(Integer.MAX_VALUE);
-                    msgHolder.tvContentLeft.setEllipsize(null);
-                }
+                msgHolder.btnToggleLeft.setVisibility(View.GONE);
+                msgHolder.tvContentLeft.setMaxLines(Integer.MAX_VALUE);
+                msgHolder.tvContentLeft.setEllipsize(null);
 
                 // Set up actions
                 boolean hasActions = false;
