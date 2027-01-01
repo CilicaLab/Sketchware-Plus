@@ -76,7 +76,7 @@ async def send_file(file_path):
         "file": file_path,
         "parse_mode": 'markdown',
         "caption": message,
-        "progress_callback": progress,
+        "progress_callback": lambda c, t: print(f"{c*100//t}%", flush=True),
     }
     if reply_to is not None:
         send_args["reply_to"] = reply_to
