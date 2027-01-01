@@ -71,7 +71,7 @@ public class McpService extends Service implements TunnelManager.Listener {
 
         Notification notification = buildNotification(scId);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
         } else {
             startForeground(NOTIFICATION_ID, notification);
         }
@@ -99,6 +99,21 @@ public class McpService extends Service implements TunnelManager.Listener {
         McpServer.getInstance().stop();
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
+    }
+
+    @Override
+    public void onTimeout(int startId) {
+        super.onTimeout(startId);
+        TunnelManager.getInstance().stop();
+        McpServer.getInstance().stop();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf(startId);
+    }
+
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        super.onTimeout(startId, fgsType);
+        onTimeout(startId);
     }
 
     @Override

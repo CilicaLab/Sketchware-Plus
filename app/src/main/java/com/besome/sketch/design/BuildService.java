@@ -121,6 +121,20 @@ public class BuildService extends Service implements BuildProgressReceiver {
         }
     }
 
+    @Override
+    public void onTimeout(int startId) {
+        super.onTimeout(startId);
+        cancelBuild();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf(startId);
+    }
+
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        super.onTimeout(startId, fgsType);
+        onTimeout(startId);
+    }
+
     public void setReceiver(BuildProgressReceiver receiver) {
         this.activityReceiver = receiver;
     }

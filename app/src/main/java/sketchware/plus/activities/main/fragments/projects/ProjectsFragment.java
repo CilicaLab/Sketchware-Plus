@@ -54,6 +54,7 @@ import sketchware.plus.activities.main.activities.MainActivity;
 import sketchware.plus.databinding.MyprojectsBinding;
 import sketchware.plus.databinding.SortProjectDialogBinding;
 import sketchware.plus.utility.ProjectAppNameSyncManager;
+import sketchware.plus.utility.ProjectCacheManager;
 import sketchware.plus.utility.UI;
 
 public class ProjectsFragment extends DA {
@@ -207,6 +208,21 @@ public class ProjectsFragment extends DA {
         binding.myprojects.setAdapter(projectsAdapter);
         binding.myprojects.setHasFixedSize(true);
 
+        List<HashMap<String, Object>> cachedProjects = ProjectCacheManager.loadCache(requireContext());
+        if (!cachedProjects.isEmpty()) {
+            projectsList.clear();
+            projectsList.addAll(cachedProjects);
+            projectsAdapter.updateData(projectsList, "");
+            binding.loadingContainer.setVisibility(View.GONE);
+            binding.myprojects.setVisibility(View.VISIBLE);
+            binding.myprojects.setAlpha(1f);
+        } else {
+            binding.loadingContainer.setVisibility(View.VISIBLE);
+            binding.loadingContainer.setAlpha(1f);
+            binding.myprojects.setVisibility(View.GONE);
+            binding.myprojects.setAlpha(0f);
+        }
+
         binding.myprojects.post(this::refreshProjectsList); // wait for RecyclerView to be ready
         UI.addSystemWindowInsetToPadding(binding.specialActionContainer, true, false, true, false);
         UI.addSystemWindowInsetToPadding(binding.loadingContainer, true, false, true, true);
@@ -328,6 +344,7 @@ public class ProjectsFragment extends DA {
                 }
 
                 loadedProjects.sort(new ProjectComparator(preference.d("sortBy")));
+                ProjectCacheManager.saveCache(getContext(), loadedProjects);
 
                 Activity activity = getActivity();
                 if (activity != null && isAdded()) {
@@ -389,6 +406,7 @@ public class ProjectsFragment extends DA {
                         projectsList.add(0, newProject);
                         projectsAdapter.notifyDataSetChanged();
                         binding.myprojects.scrollToPosition(0);
+                        ProjectCacheManager.saveCache(getContext(), new ArrayList<>(projectsList));
                     });
                 }
             }
@@ -411,6 +429,7 @@ public class ProjectsFragment extends DA {
                         if (!isAdded() || binding == null) return;
                         String query = (projectsSearchView != null) ? projectsSearchView.getQuery().toString() : "";
                         projectsAdapter.updateData(projectsList, query);
+                        ProjectCacheManager.saveCache(getContext(), new ArrayList<>(projectsList));
                     });
                 }
             }
