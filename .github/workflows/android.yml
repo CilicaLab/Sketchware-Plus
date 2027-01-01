@@ -154,6 +154,7 @@ jobs:
           fi
 
       - name: Send APKs to Telegram
+        timeout-minutes: 15
         env:
           API_ID: ${{ secrets.TELEGRAM_API_ID }}
           API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
