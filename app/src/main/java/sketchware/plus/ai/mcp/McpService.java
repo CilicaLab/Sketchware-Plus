@@ -25,6 +25,7 @@ public class McpService extends Service implements TunnelManager.Listener {
 
     public static final String ACTION_START = "sketchware.plus.ai.mcp.ACTION_START";
     public static final String ACTION_STOP = "sketchware.plus.ai.mcp.ACTION_STOP";
+    public static final String ACTION_DISMISSED = "sketchware.plus.ai.mcp.ACTION_DISMISSED";
     public static final String EXTRA_SC_ID = "sc_id";
     public static final String EXTRA_PORT = "port";
     public static final String EXTRA_API_KEY = "api_key";
@@ -35,6 +36,7 @@ public class McpService extends Service implements TunnelManager.Listener {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private String activeScId;
     private int activePort = McpServer.DEFAULT_PORT;
+    private long onlineStartTimeMs = 0L;
 
     @Override
     public void onCreate() {
@@ -46,10 +48,19 @@ public class McpService extends Service implements TunnelManager.Listener {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            onlineStartTimeMs = 0L;
             TunnelManager.getInstance().stop();
             McpServer.getInstance().stop();
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        if (intent != null && ACTION_DISMISSED.equals(intent.getAction())) {
+            String publicUrl = TunnelManager.getInstance().getPublicMcpUrl();
+            if (!publicUrl.isEmpty() || TunnelManager.getInstance().isRunning() || McpServer.getInstance().isRunning()) {
+                updateNotification();
+            }
             return START_NOT_STICKY;
         }
 
@@ -128,10 +139,14 @@ public class McpService extends Service implements TunnelManager.Listener {
     @Override
     public void onTunnelStateChanged(boolean running, String statusText, String publicBaseUrl) {
         if (!running) {
+            onlineStartTimeMs = 0L;
             McpServer.getInstance().stop();
             stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf();
         } else {
+            if (onlineStartTimeMs == 0L && publicBaseUrl != null && !publicBaseUrl.isEmpty()) {
+                onlineStartTimeMs = System.currentTimeMillis();
+            }
             updateNotification();
         }
     }
@@ -175,9 +190,21 @@ public class McpService extends Service implements TunnelManager.Listener {
         stopIntent.setAction(ACTION_STOP);
         PendingIntent stopPi = PendingIntent.getService(this, 1, stopIntent, piFlags);
 
+        Intent dismissIntent = new Intent(this, McpService.class);
+        dismissIntent.setAction(ACTION_DISMISSED);
+        PendingIntent dismissPi = PendingIntent.getService(this, 2, dismissIntent, piFlags);
+
         String publicUrl = TunnelManager.getInstance().getPublicMcpUrl();
         boolean isOnline = !publicUrl.isEmpty();
         boolean renewed = TunnelManager.getInstance().isDomainRenewed();
+
+        if (isOnline) {
+            if (onlineStartTimeMs == 0L) {
+                onlineStartTimeMs = System.currentTimeMillis();
+            }
+        } else {
+            onlineStartTimeMs = 0L;
+        }
 
         String title = isOnline
                 ? (renewed ? "AI Remote Bridge (New Endpoint URL)" : "AI Remote Bridge (Online)")
@@ -188,15 +215,23 @@ public class McpService extends Service implements TunnelManager.Listener {
                 ? (renewed ? "NEW Endpoint URL Generated:\n" + publicUrl + "\n\nTap to open manager & copy new config." : "Public Endpoint:\n" + publicUrl + "\n\nConnected & ready for Gemini, Claude, Cursor, or Windsurf.")
                 : "Connecting secure tunnel for AI Remote Bridge...\nProject: " + (scId != null ? scId : "Global");
 
-        return new NotificationCompat.Builder(this, CHANNEL_ID)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_mcp_server)
                 .setContentTitle(title)
                 .setContentText(contentText)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(bigText))
                 .setOngoing(true)
                 .setContentIntent(contentPi)
+                .setDeleteIntent(dismissPi)
                 .addAction(0, "Open Manager", contentPi)
-                .addAction(0, "Stop Bridge", stopPi)
-                .build();
+                .addAction(0, "Stop Bridge", stopPi);
+
+        if (isOnline && onlineStartTimeMs > 0L) {
+            builder.setWhen(onlineStartTimeMs)
+                    .setUsesChronometer(true)
+                    .setShowWhen(true);
+        }
+
+        return builder.build();
     }
 }
